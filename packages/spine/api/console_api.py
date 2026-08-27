@@ -100,15 +100,40 @@ name by a caller — the confession least of all, because its approver is read
 back out of the SEALED CHAIN and not even this router's own session may
 supply it.
 
-**AND SINCE D-078 THERE ARE ~~EIGHT~~ NINE, BECAUSE THE SEAT HAD ONLY ONE
-EXIT** — `POST /notices/{id}/reject`, the sixth council's ruling (2026-08-14):
-*"refusal is signing's EQUAL"*. **NINE, MEASURED ON MAIN 2026-08-21** off the
+**AND SINCE D-078 THERE ARE ~~EIGHT~~ ~~NINE~~ ~~TEN~~ ~~ELEVEN~~ ~~TWELVE~~
+THIRTEEN, BECAUSE THE SEAT HAD ONLY ONE EXIT and then had no hands on a CARD
+at all.**
+`POST /notices/{id}/reject` was the sixth council's ruling (2026-08-14):
+*"refusal is signing's EQUAL"*. **THIRTEEN, MEASURED 2026-08-27** (by counting `^@router.post(` lines,
+anchored — an unanchored grep also catches this docstring's own prose
+mentions of the decorator and misleads; a number is measured or it is
+remembered) off the
 route table rather than from memory: readmit · withdraw · approve · reject ·
-resolve · freeze · freeze/lift · corrections · confessions — every
-`@router.post` on this router, every one behind `Depends(require_operator)`,
-and nothing else. (The gated READS are four — `/health`, `/escalations`,
-`/quarantine`, `/cards/{id}/export`; `console/escalation_read.py` records them
-beside the three that stay open under the declared T0 posture.)
+resolve · freeze · freeze/lift · corrections · confessions · instruction ·
+**ratify · not-campus · route** — every `@router.post` on this router, every
+one behind `Depends(require_operator)`, and nothing else.
+
+**THE COUNT WAS TWO BEHIND WHEN THIS ARC FOUND IT, and that is worth a
+sentence rather than a silent correction:** `instruction` landed and this
+paragraph was not re-measured, so a docstring that says "MEASURED" was
+carrying a remembered number. It is re-measured here.
+
+**THE LAST THREE ARE THE FIRST ACTS ON A CARD, EVER** (THE THIRTEENTH COUNCIL,
+2026-08-27). Every act above them moves a NOTICE, a quarantine row, a
+restore-reach task, or campus posture; not one touched `spine.cards.base`, so
+every card the mind could not finish stopped in `triage_review` forever.
+`ratify` and `not-campus` are §5.9's two triage exits — the surface `walk.py`
+said did not exist — and `route` is §5.2's override, whose function had been
+written, guarded and witnessed with ZERO callers since routing landed. It ships
+WITH them because the triage path's own success can end in `routing_exception`
+(a rota gap has its own reason string in `resolve.py`), and exits that carried
+a card into a state with no door would have rebuilt the dead end one state
+further down.
+
+(The gated READS are five — `/health`, `/escalations`, `/quarantine`,
+`/cards/{id}/export`, and `/cards/{id}/ledger` since the reporter-shield ruling
+of 2026-08-27; `console/escalation_read.py` records them beside those that stay
+open under the declared T0 posture.)
 
 `reject_notice` was written at D6 and called by nothing, so
 a named human could sign or stay silent and there was no third thing; the
@@ -147,6 +172,9 @@ from packages.spine.notify.lifecycle import (
     reject_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.notify.templates import PersonDataInNotice, render_body
+from packages.spine.route.apply import override
+from packages.spine.triage.ratify import (
+    dispose_not_campus, ratify)
 from packages.spine.pii import non_fictional_pii
 from packages.spine.proof.export import export_card
 from packages.spine.reasons import has_visible_character
@@ -820,6 +848,187 @@ def console_card_notices(card_id: uuid.UUID) -> CardNotices:
         except LookupError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS_NOTICE) from None
+
+
+#: The database refuses some card acts by CHECK constraint rather than by
+#: exception class, and a door proved what that costs: an engaged emergency
+#: overlay made `not-campus` raise `CheckViolation`, which no `except
+#: ValueError` caught, and the ONE refusal that matters most came back as a
+#: 500. A refusal a person cannot read is not a refusal — it is a crash
+#: wearing one. So the integrity errors this edge can provoke are translated
+#: into the sentence they actually mean.
+_OVERLAY_REFUSAL = (
+    "this card's emergency overlay is still engaged, and an engaged overlay "
+    "blocks every terminal state (the store's own `overlay_blocks_terminals` "
+    "check). It cannot be closed as 'not ours' until the emergency is "
+    "released — until that act exists, ratification is an emergency card's "
+    "only lawful exit.")
+
+
+def _a_refusal(exc: Exception) -> str:
+    """The refusal a person reads, never the driver's sentence."""
+    text = str(exc)
+    if "overlay_blocks_terminals" in text:
+        return _OVERLAY_REFUSAL
+    if isinstance(exc, ValueError):
+        return text
+    # NAMED, not echoed: a constraint name is a fact about our schema, and a
+    # driver message can carry a row's values with it.
+    return ("the store refused this act — the card is not in a state where "
+            "it is lawful. Nothing was written.")
+
+
+class RatifyIn(BaseModel):
+    """The three claims §5.1 could not close, plus the one flag only a
+    person can own."""
+    model_config = ConfigDict(extra="forbid")
+    issue_class: str = Field(min_length=1, max_length=200)
+    entity_ref: str = Field(min_length=1, max_length=200)
+    urgency: Literal["routine", "elevated", "urgent", "critical"]
+    #: NOT derivable from urgency, and NOT defaulted. `notices.safety_
+    #: adjacent` is what Q-38's ratified carve-out reads to override a
+    #: member's ROUTINE opt-out, so a machine default would silently
+    #: un-reach the exact person the carve-out exists for. Required, so the
+    #: named human answers it.
+    safety_adjacent: bool
+    reason: str = Field(min_length=1, max_length=512)
+
+
+class ManualRouteIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    owner_ref: str = Field(min_length=1, max_length=200)
+    reason: str = Field(min_length=1, max_length=512)
+
+
+class DispositionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+
+
+@router.post("/cards/{card_id}/ratify")
+def console_ratify_card(
+    card_id: uuid.UUID, body: RatifyIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE FIRST HANDS THIS MACHINE HAS EVER HAD ON A CARD** (founder
+    ruling, THE THIRTEENTH COUNCIL, 2026-08-27).
+
+    Until this route existed, no endpoint anywhere moved a card out of any
+    base state. Every card the mind could not finish — and, under D-137's
+    two-phase landing, very nearly every card at production latency — went
+    to `triage_review` and stopped there forever. `walk.py` named the hole
+    in its own voice: *"a NAMED HUMAN ratifies it (`operator_ratify`) on a
+    triage surface that does not exist yet."* This is that surface's door.
+
+    **THE HUMAN RATIFIES THE CLAIMS; THE MACHINE ROUTES.** This act moves
+    `triage_review → triaged` and stops, because §5.9 models
+    `triaged → active` as its own transition against the campus calendar
+    (which seat is answering *now*). The worker's `ratified` organ carries
+    it on — route, then draft — so the operator owns the judgment and the
+    deterministic graph owns the owner. E6.1's ladder ends exactly where it
+    says: *"ratified (a named human owned it)."*
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs);
+      * an unknown field, a blank claim, an urgency outside U4's four
+        bands, or a missing `safety_adjacent` → 422 at the model;
+      * a card this seat cannot see, or one not in `triage_review` → 409
+        carrying the CAS's own sentence. **The compare-and-swap is the
+        authority, not a pre-read**: `commit_action` refuses rather than
+        writing over whatever else moved the card, and a second spelling of
+        that law here is how the two would drift.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            ratify(conn, tenant_id=tenant_id, card_id=str(card_id),
+                   issue_class=body.issue_class, entity_ref=body.entity_ref,
+                   urgency=body.urgency,
+                   safety_adjacent=body.safety_adjacent,
+                   actor_ref=operator.handle, reason=body.reason)
+        except (ValueError, psycopg.errors.IntegrityError) as exc:
+            raise HTTPException(status_code=409,
+                                detail=_a_refusal(exc)) from None
+    return {"ratified": True, "card_id": str(card_id)}
+
+
+@router.post("/cards/{card_id}/route")
+def console_route_card_manually(
+    card_id: uuid.UUID, body: ManualRouteIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**§5.2's "a human can always override (override recorded with
+    reason)" — and until now there was nowhere to say it.**
+
+    `route/apply.py::override` has been written, guarded and witnessed
+    since §5.2 landed: it refuses a blank reason, refuses an unnamed
+    actor, and is the ONE place in that module sealing `{"type": "human"}`
+    rather than `system_job`, because there a person decided. It had no
+    caller. This is it.
+
+    **WHY IT LANDS WITH THE TRIAGE EXITS RATHER THAN LATER.** A door put
+    the question exactly right: the ratify arc's own SUCCESS path can end
+    in `routing_exception` — `resolve.py` carries a dedicated reason for
+    it (*"an owning desk was reached and no seat in its chain answers the
+    window — a rota gap, not a missing owner"*), so it is a first-class
+    expected outcome, not an edge. Shipping the exits without this route
+    would have carried a card out of one dead end and into another whose
+    only declared exit was called by nobody — and `ARCHITECTURE.md:1406`
+    names that sin in its own words: *"the old row named a target state
+    with no exits, a specified dead-end."*
+
+    The refusals: no session → 401; unknown field, blank owner or blank
+    reason → 422 at the model; a card not in `routing_exception`, or one
+    the store refuses → 409 carrying the CAS's own sentence.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            override(conn, tenant_id=tenant_id, card_id=str(card_id),
+                     owner_ref=body.owner_ref, actor_ref=operator.handle,
+                     reason=body.reason)
+        except (ValueError, psycopg.errors.IntegrityError) as exc:
+            raise HTTPException(status_code=409,
+                                detail=_a_refusal(exc)) from None
+    return {"routed": "manual", "card_id": str(card_id),
+            "owner_ref": body.owner_ref}
+
+
+@router.post("/cards/{card_id}/not-campus")
+def console_dispose_not_campus(
+    card_id: uuid.UUID, body: DispositionIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE HONEST SECOND EXIT** — "this is not ours", said by a name,
+    with a reason, and recorded.
+
+    Without this door ratification would be the ONLY way out of triage, and
+    a report that is genuinely not the campus's would have to be falsely
+    ratified to leave — a lie entering an append-only store. ARCHITECTURE
+    §5.9 is explicit that this is operator-ratified and that **rejection is
+    a verdict too**.
+
+    **AN ENGAGED EMERGENCY OVERLAY IS REFUSED HERE — BY THE STORE, NOT BY
+    THE STATESPEC, and the first cut of this docstring credited the wrong
+    layer.** `commit_action` evaluates an act's guard against a card state
+    whose non-`base` axes are DEFAULTS, so `early_not_campus`'s
+    `terminals_unblocked` clause is vacuously true and never fires. The
+    real refusal is 0003's `overlay_blocks_terminals` CHECK, at the write —
+    which raised `CheckViolation`, was caught by nothing, and returned 500
+    until a door measured it. It is a 409 now, in the constraint's own
+    meaning. Until the overlay can be advanced (THE THIRTEENTH COUNCIL's
+    ruling ④), ratification is an emergency card's only lawful exit.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            dispose_not_campus(conn, tenant_id=tenant_id,
+                               card_id=str(card_id),
+                               actor_ref=operator.handle, reason=body.reason)
+        except (ValueError, psycopg.errors.IntegrityError) as exc:
+            raise HTTPException(status_code=409,
+                                detail=_a_refusal(exc)) from None
+    return {"disposed": "not_campus", "card_id": str(card_id)}
 
 
 @router.get("/cards/{card_id}/export")

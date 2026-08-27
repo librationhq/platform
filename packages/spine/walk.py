@@ -171,7 +171,7 @@ def _advance_to_triaged(conn, *, tenant_id: str, card_id: str) -> None:
             "the statespec forbids pipeline_complete from 'understanding'")
     after = act.effect(before)
     with conn.cursor() as cur:
-        # **COMPARE-AND-SWAP on `understanding`** — the lesson `_commit`
+        # **COMPARE-AND-SWAP on `understanding`** — the lesson `commit_action`
         # and `enter_understanding` each earned from a door: on an
         # autocommit connection a SELECT-then-UPDATE lets a concurrent
         # writer slip between the read and the write. If the card is not

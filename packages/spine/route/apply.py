@@ -68,10 +68,34 @@ def _guard_and_effect(action_name, base_now):
     return after
 
 
-def _commit(conn, tenant_id, card_id, action_name, payload, expect_base,
-            implicated_refs=None):
+def commit_action(conn, tenant_id, card_id, action_name, payload, expect_base,
+                  implicated_refs=None):
     """One transaction, §5.7: the card moves and its proof event stages
     together, or neither happens.
+
+    **PUBLIC because it is the statespec's engine, not routing's private
+    helper** (renamed from `_commit`, 2026-08-27). It computes the state
+    change from `statespec/model.py`'s own effect function and seals the
+    literal `REFINEMENT` maps, and §5.9's triage exits (`triage/ratify.py`)
+    drive it too.
+
+    **⚠ ITS CONTRACT IS NARROWER THAN "ANY DECLARED ACTION", and the first
+    version of this paragraph said otherwise.** `_guard_and_effect` builds
+    `CardState(base=Base(base_now))` — every axis but `base` at its DEFAULT
+    — so a guard clause reading `overlay`, `audiences`, `notices` or
+    `stale_pending` is evaluated against a fiction and passes vacuously.
+    `early_not_campus` is exactly such an action: its `terminals_unblocked`
+    clause never fires here, and an engaged-overlay card is refused by the
+    store's CHECK instead (0003, `overlay_blocks_terminals`) — a real
+    refusal at a layer whose exception class is not `ValueError`. So: this
+    engine is correct for actions whose guard reads `base` alone, and every
+    other action must know that the DATABASE is its guard. Widening it
+    means reading the whole card, which is a change to what a CAS costs and
+    is not made in passing. The
+    alternative was a second copy of the CAS-and-seal, which this module's
+    own header calls out: "A second copy of a state machine is a second
+    thing to keep true; when they disagree, the one that moves real cards
+    wins and the proven one becomes decoration."
 
     **COMPARE-AND-SWAP, not select-then-update.** On an AUTOCOMMIT
     connection each statement is its own transaction, so a `SELECT … FOR
@@ -174,7 +198,7 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
             "graph_release": outcome.release_id,
             **_actor("route.resolve"),
         }
-        _commit(conn, tenant_id, card_id, "routing_exception", payload,
+        commit_action(conn, tenant_id, card_id, "routing_exception", payload,
                 expect_base="triaged", implicated_refs=scope)
         # `partial_path=()` on purpose: returning the walk would hand
         # the caller the chain hop by hop. The sealed record names the
@@ -216,7 +240,7 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
             "unknown_entities": list(outcome.unknown_entities),
             **_actor("route.resolve"),
         }
-        _commit(conn, tenant_id, card_id, "routing_success", payload,
+        commit_action(conn, tenant_id, card_id, "routing_success", payload,
                 expect_base="triaged")
     else:
         payload = {
@@ -227,7 +251,7 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
             "graph_release": outcome.release_id,
             **_actor("route.resolve"),
         }
-        _commit(conn, tenant_id, card_id, "routing_exception", payload,
+        commit_action(conn, tenant_id, card_id, "routing_exception", payload,
                 expect_base="triaged")
     return outcome
 
@@ -255,11 +279,17 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
         raise ValueError(
             "an override needs a named human: 'a human can always "
             "override' is only a governance fact if the record says WHICH")
+    if not has_visible_character(owner_ref):
+        raise ValueError(
+            "an override places the card ON a named desk: a blank owner_ref "
+            "would seal a placement owned by nobody into an unrepairable "
+            "record — the same absence-wearing-a-field's-shape this function "
+            "already refuses in a reason")
     payload = {
         "owner_ref": owner_ref,
         "override_reason": reason,
         "overrides": "routing_exception",
         "_actor": {"type": "human", "ref": actor_ref},
     }
-    _commit(conn, tenant_id, card_id, "manual_route", payload,
+    commit_action(conn, tenant_id, card_id, "manual_route", payload,
             expect_base="routing_exception")

@@ -193,6 +193,13 @@ HUMAN_ACTOR_SITES = {
     # ONE mention (`actor_type: str = "human"`), FIVE literals, derived.
     "notify/lifecycle.py": (1, _LIFECYCLE_LITERALS),
     "route/apply.py": (1, ("route.resolved",)),
+    # THE PIN'S SECOND TOOTH FIRED, AND THIS IS THE ANSWER IT DEMANDED.
+    # `fold.py` held `claim.ratified` out of HUMAN_ACT_LITERALS because no
+    # producer existed and its payload shape was unspecified; THE THIRTEENTH
+    # COUNCIL specified it (ruling ②) and `triage/ratify.py` is the producer.
+    # TWO mentions: `ratify` and `dispose_not_campus` each seal their own
+    # named human, and neither may be a system job.
+    "triage/ratify.py": (2, ("claim.ratified", "report.dispositioned")),
     "workorder/store.py": (1, ("workorder.linked",)),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # `store/fold.py` is the refusal itself — the one site that ASKS the
@@ -222,6 +229,15 @@ _HUMAN_ACT_PAYLOADS = {
                           "harmed_recipients": []},
     "restore_reach.resolved": {"task_id": "t-1",
                                "resolved_by": "dean-rivera"},
+    # §5.9's two triage exits (2026-08-27). The ratification's shape is the
+    # founder's own (THE THIRTEENTH COUNCIL, ruling ②): the claims a human
+    # closed, in the event's payload, with no projection row invented.
+    "claim.ratified": {"issue_class": "access.egress_blocked",
+                       "entities": ["space-halvorsen-1"],
+                       "urgency": "urgent", "safety_adjacent": True,
+                       "ratification_reason": "the only step-free route"},
+    "report.dispositioned": {"disposition": "not_campus",
+                             "disposition_reason": "the city's road, not ours"},
 }
 
 
