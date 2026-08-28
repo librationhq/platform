@@ -87,6 +87,28 @@ it, record as noise yourself.
 
 ---
 
+### 0.5 · THE THIRTEENTH COUNCIL'S CORRECTIONS (2026-08-28, RATIFIED)
+
+**This book was sealed against a machine whose loop was severed. Ten
+landings later (#45–#54; the ratified sheet's preamble said "eight" — the
+checkable count is ten, and per §0.2 the deviation is shown, not
+smoothed), four things are true that were never true when these blocks
+were written** — shown corrected below rather than silently
+updated, in this book's own §0.2 style, each correction ratified by the
+founder at the window-hour sitting of 2026-08-28 from
+`sheets/BOOK_DELTAS_FOR_RATIFICATION.md`:
+
+- **The stale wall FIRED** (M2, `evals/records/door-m2-the-clock-2026-08-27.md`) — floor 4's quiet veto ends in a visible, logged escalation that blocks closure until a named human answers.
+- **RLS BOUND, live, on the app's own role** (M3, `door-m3-the-floor-2026-08-27.md`) — the 12-statement unscoped census closed; `spine_app` proven by four probes.
+- **The meter PRICED the storm** (M4, `door-m4-the-purse-2026-08-27.md`) — terminated calls seal flagged estimates; the ceiling speaks as your word.
+- **An emergency card CLOSED** (M5a, `door-m5a-the-release-2026-08-28.md`) — §5.8's hold releases only by a named human, sealed through the fold.
+
+Blocks corrected in place: **V-F07 · V-M01 · V-M04 · V-M07** (each carries
+its dated correction). The campaign's own residue is appended to V-U09's
+list, marked ⌁2026-08-28. The foreign lineage attacks a CURRENT list.
+
+---
+
 ## §1 · THE DOUBTS — what we believe and have not proven
 
 *These are not gaps in the build. They are gaps in our knowledge about the
@@ -409,6 +431,15 @@ Today's line — invention refused, declaration folded — is **pinned by witnes
 Two literals in the closed taxonomy that nothing writes. The derivation tooth
 **reds the day one is wired**. *"seating them here would assert law over a
 payload shape nobody has specified."* **SOURCE** `store/fold.py:45-59`.
+
+**CORRECTED 2026-08-28 (ratified, Thirteenth Council): SPLIT.**
+`claim.ratified` now HAS its producer (`triage/ratify.py`, D-142 — the
+ratify route's own docstring: *"THE FIRST HANDS THIS MACHINE HAS EVER
+HAD ON A CARD"*), its founder-specified
+payload shape (ruling ②), and its HUMAN seat — the tooth fired exactly as
+this block predicted, and was answered. `protect.obligation_discharged`
+remains as written: no producer, and the fold still reds the day one is
+wired.
 
 ### V-F08 · The OVERFLOW branch's un-sealed re-admission
 
@@ -805,6 +836,16 @@ Each is named-and-not-built in the source or in canon. None is hidden.
 | **TRV-1's reconciler** | `fix_plan.md:648-650` | a law with a function and no production caller |
 | **E10.6's SEE half** | `fix_plan.md:6481-6482` | *"the commit said the promise 'is enforced' — only REVOCABLE is"* |
 | **The intake worker at Gate A** | `DEPLOY_RUNBOOK.md:348` | deferred; *"required the day real intake arrives"* |
+| ⌁2026-08-28 **The assignment lane** | `escalation.py` + the rewritten F-W21 sentinel | writer + ack sweep unbuilt; held loudly by both |
+| ⌁2026-08-28 **Seed #16's correction lane** | M2 banner | its policy row withheld until its sweep exists — a row nothing reads is a half-handshake |
+| ⌁2026-08-28 **The calendar seam** | `worker.py` (the D-094-ratified organ) | `triaged → active` rides `window_at=None` — routes at any hour; the campus-calendar gate is modeled, unwired |
+| ⌁2026-08-28 **Screen 2** | console | the second screen unfetched |
+| ⌁2026-08-28 **Abort-discarded frames** | `client.py:634,668` + 0117 header | a hard-timeout's visibly-crossed deltas are not in H5's estimate |
+| ⌁2026-08-28 **Deep-SET-list scoping residual** | `test_tenancy_guard` bound statement | named blind spot; no live instance |
+| ⌁2026-08-28 **`contact_attempted` retry cadence + floor-4 clock member** | §5.8's own src + M5a banner | one attempt ships under the "Auto-attempt" re-scope; the cadence and clock are OWED |
+| ⌁2026-08-28 **Per-engagement deflection dedup** | `app.py` advance comment | owed the day a reengage performer lands |
+| ⌁2026-08-28 **Pre-M5a engaged cards** | `app.py` advance comment | heal only on a re-confirmed render — no backfill |
+| ⌁2026-08-28 **The wire-tier decision** | `GATE_A_REVIEW_SHEET.md` | at Gate A, on corrected numbers (≈$1,060–1,230/mo business-hours) |
 
 ---
 
@@ -822,6 +863,16 @@ version 1 with new rates**. `send_policy` has no insert-only covenant (unlike
 campus** (`0080:40`, docketed). And with `_month_window` (`spend.py:65-77`),
 whose tz-awareness check is an `assert` — **which vanishes under `python -O`**,
 silently mis-bucketing month boundaries.
+
+**ANNOTATED 2026-08-28 (ratified): the escape stands; a blindness this
+block never listed is CLOSED.** The row now speaks as **version 3**
+(0117: $200 the founder's twice over — card 7 and the re-affirmation —
+with a MANDATORY Gate-B re-ratification inside the word). The
+DELETE+re-INSERT escape above is **unchanged-open** (`send_policy` still
+has no insert-only covenant), and the `python -O` caveat stands. What DID
+close: the abort-path $0.00 undercount (H5, `door-m4-the-purse`) — every
+terminated call now seals flagged best-available tokens, so the meter
+prices the storm it exists for.
 
 ### V-M02 · A bcrypt-skip timing oracle, scoped rather than fixed
 
@@ -851,6 +902,16 @@ switch in the system.
 cross-tenant person-data leak with no second belt. The cross-tenant witness
 exists (F1's cure seeds a genuine second campus, "Rival College"), but it
 covers this module — sweep the siblings.
+
+**SUPERSEDED IN PART, 2026-08-28 (ratified, M3 `door-m3-the-floor`).**
+The siblings WERE swept: the 12-statement unscoped census is closed, and
+tooth two (`test_tenancy_guard`) holds the class at zero mechanically —
+every SQL constant, both FORCE-RLS schemas, exemption list EMPTY. The
+second belt now EXISTS and is PROVEN: `spine_app` (0116, NOLOGIN
+NOSUPERUSER NOBYPASSRLS) — the wrong campus reads ZERO rows live in the
+apply harness. **Still true, and the ATTACK survives it:** today's
+connection remains the bypassing one; the swap to `spine_app` is Gate A's
+§II hands-list act (LOGIN + password, the founder's).
 
 ### V-M05 · The card export is not aggregate-only
 
@@ -884,6 +945,14 @@ state, **absent from the §5.1a floor queue**. Docketed as the third door's
 P2-1. And separately, §5.7's own sentence names a **reaper and a dead-letter**
 that do not exist: *"a stuck claim is a notification that silently never goes
 out."*
+
+**NARROWED 2026-08-28 (ratified, M2 `door-m2-the-clock`).** The
+waiting-card clock now times `received` / `triage_review` /
+`routing_exception` — the quiet-forever class for THOSE bases ends in a
+visible escalation that blocks closure until a named human answers.
+**Still open, exactly as written above:** the mid-pass strand into
+`understanding` is NOT among the clock's bases, and §5.7's reaper and
+dead-letter remain unbuilt.
 
 ### V-M08 · Confession throughput is one at a time, globally, with an unbounded wait
 

@@ -2283,6 +2283,30 @@ def main() -> int:
               "rows, and a cross-campus write is refused by the policy "
               "itself. Isolation is the database's now, not convention.")
 
+        # ── 0118: the window hour came, as the 0115 seeds promised ──
+        # Both clock rows must be VERSION 2 (the seeds' own promise: "his
+        # number at the window hour supersedes by a version-2 row"), the
+        # ratified_by must carry his 2026-08-28 word, and the VALUES must
+        # be byte-stable — the sitting moved the authority, not the
+        # numbers.
+        for key, want_val in (
+                ("approval_escalation",
+                 '{"urgent_minutes": 30, "routine_minutes": 240}'),
+                ("waiting_card_escalation", '{"minutes": 240}')):
+            got = psql(
+                f"SELECT version || '|' || (value::text = "
+                f"'{want_val}'::jsonb::text) || '|' || "
+                f"(ratified_by LIKE 'founder RATIFIED 2026-08-28%') "
+                f"FROM spine.send_policy WHERE policy_key = '{key}';",
+                user="postgres")
+            assert got == "2|true|true", (
+                f"0118: {key} is {got!r}, not the promised version-2 row "
+                "with his word and unmoved values — the window hour's "
+                "record is wrong")
+        print("• 0118: the window hour came — both clock rows are the "
+              "version-2 rows 0115 promised: his word, his authority, "
+              "the numbers unmoved.")
+
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
     finally:

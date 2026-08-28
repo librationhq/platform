@@ -121,8 +121,9 @@ BUDGETS = {
     "min_candidate_gap": 0.15,
 }
 
-#: All five INVENTED — §5.1 mandates a "rolling error + latency window"
-#: and names no numbers for it.
+#: Four INVENTED, one FOUNDER-RATIFIED — §5.1 mandates a "rolling
+#: error + latency window" and names no numbers for it; the latency
+#: threshold below carries his word since the window-hour sitting.
 BREAKER = {
     "window": 10,
     "error_rate_to_open": 0.5,
@@ -139,15 +140,17 @@ BREAKER = {
     #: successfully but glacially never opened the circuit and burned
     #: 3-4x spend with no operator signal). A call slower than this
     #: threshold counts toward opening exactly as an error does, over the
-    #: same window, floor and rate. 20s is INVENTED-DISCLOSED awaiting
-    #: his number — the checkable ground (the M4 door re-cited this: the
-    #: first cut said "D-137 measurements", whose record carries no
+    #: same window, floor and rate. 20s was INVENTED-DISCLOSED at M4 and
+    #: is **FOUNDER-RATIFIED since 2026-08-28** (the window-hour sitting,
+    #: in council: "Ratify 20 s" — the ruling's own words, committed in
+    #: `evals/records/door-wh1-the-window-hour-2026-08-28.md` — between
+    #: the measured healthy and degraded bands). The checkable ground (the M4 door re-cited this;
+    #: the first cut said "D-137 measurements", whose record carries no
     #: latency figures): `evals/records/the-62-2026-08-25-fire2-airuns.csv`
     #: measures a healthy completion at 8,845 ms and a degraded one at
     #: 18,450 ms, and fix_plan's D-137 section records router TTFT swings
     #: to 21-23 s. The 30s hard cap is the per-call backstop §5.1 says
-    #: must never be the detection mechanism — his window-hour numbers
-    #: supersede.
+    #: must never be the detection mechanism.
     "latency_to_open_ms": 20000.0,
     #: THE PROBE LEASE. A half-open probe (`DbProviderHealth.admit`) marks
     #: `probing=true` before the wire call; only `record`/`release_probe`

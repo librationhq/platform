@@ -35,12 +35,16 @@ covering it costs one word in a query over a populated table with no
 calm-campus risk — so it is swept, per D-081's one-class ruling, rather
 than listed here.)
 
-**THE CLOCKS ARE BORROWED, AND THE ROWS SAY SO** (0115): no approval-SLA
-number was ever ratified, so the approval clock borrows seed #12's
-RATIFIED ack pair (30 min urgent / 4 h routine) and the waiting-card
-clock borrows seed #17's ratified 4 h — each row's `ratified_by` naming
-the borrow, superseded by the founder's own numbers at the window hour as
-a version-2 row. An UNCLASSIFIED draft (urgency NULL) gets the URGENT
+**THE CLOCKS WERE BORROWED, AND THE WINDOW HOUR CAME** (0115 → 0118):
+no approval-SLA number was ever ratified when this engine shipped, so
+the approval clock borrowed seed #12's RATIFIED ack pair (30 min urgent
+/ 4 h routine) and the waiting-card clock borrowed seed #17's ratified
+4 h — each row's `ratified_by` naming the borrow and promising his
+numbers at the window hour as a version-2 row. **The sitting happened
+(2026-08-28, in council): he RATIFIED the borrowed numbers as his own —
+the values did not move, the authority did — and 0118 is the promised
+version-2 row, re-witnessed live by the apply harness. Gate B revisits
+with real volume.** An UNCLASSIFIED draft (urgency NULL) gets the URGENT
 clock: the direction of error on an unknown band is toward the person
 waiting. `elevated` takes the routine clock — the D-136 boundary put
 `elevated` below `urgent`, and a machine may not re-litigate that line

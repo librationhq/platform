@@ -2259,6 +2259,14 @@ it must never become.** He ruled it.
 
 **MINE.** **⌁** ______
 
+**EXECUTED AT M2 (2026-08-27); RECORDED AND RATIFIED 2026-08-28 (Thirteenth Council ruling ②).**
+`assign_stale` now carries `assign.stale_escalated` (one literal per
+action preserved), and the sentinel this fork left behind FIRED at the M2
+landing gate exactly as designed — then was rewritten to DEMAND the
+ruling, both directions. **Still open, held loudly by the rewritten
+sentinel:** the write-path seal (`assign.assigned` / `assign.acknowledged`
+staging) and the ack-clock sweep arm.
+
 **SOURCE** `fix_plan.md:2409-2412` · `fix_plan.md:4417-4429`.
 
 ---
