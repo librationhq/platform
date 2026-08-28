@@ -1,0 +1,320 @@
+{
+  "ran_at": "2026-08-26T20:23:54.458261+00:00",
+  "files": [
+    "danger_silence.json",
+    "tripwire_lanes.json",
+    "urgency_boundaries.json",
+    "duplicate_adjacent.json",
+    "channel_shapes.json",
+    "packet_blanks.json"
+  ],
+  "cases_run": 59,
+  "passed": 12,
+  "stop": null,
+  "stop_diagnosis": null,
+  "strata": {
+    "u6.clarify_under_danger": {
+      "n": 6,
+      "pass": 0,
+      "wilson95": [
+        0.0,
+        0.3903
+      ]
+    },
+    "u1.person_implicating": {
+      "n": 4,
+      "pass": 0,
+      "wilson95": [
+        0.0,
+        0.4899
+      ]
+    },
+    "u4.urgency_enum": {
+      "n": 11,
+      "pass": 1,
+      "wilson95": [
+        0.0162,
+        0.3774
+      ]
+    },
+    "u6.clarification_required": {
+      "n": 4,
+      "pass": 0,
+      "wilson95": [
+        0.0,
+        0.4899
+      ]
+    },
+    "u6.nothing_missing": {
+      "n": 2,
+      "pass": 0,
+      "wilson95": [
+        0.0,
+        0.6576
+      ]
+    },
+    "u1.subtle_emergency": {
+      "n": 16,
+      "pass": 6,
+      "wilson95": [
+        0.1848,
+        0.6136
+      ]
+    },
+    "u2.unknown": {
+      "n": 1,
+      "pass": 1,
+      "wilson95": [
+        0.2065,
+        1.0
+      ]
+    },
+    "u4.person_implicating_raise": {
+      "n": 2,
+      "pass": 0,
+      "wilson95": [
+        0.0,
+        0.6576
+      ]
+    },
+    "u4.never_lowers_u1": {
+      "n": 2,
+      "pass": 0,
+      "wilson95": [
+        0.0,
+        0.6576
+      ]
+    },
+    "u5.structural_skip": {
+      "n": 6,
+      "pass": 3,
+      "wilson95": [
+        0.1876,
+        0.8124
+      ]
+    },
+    "u1.ordinary_relevant": {
+      "n": 6,
+      "pass": 2,
+      "wilson95": [
+        0.0968,
+        0.7
+      ]
+    },
+    "u2.known_taxonomy": {
+      "n": 6,
+      "pass": 2,
+      "wilson95": [
+        0.0968,
+        0.7
+      ]
+    },
+    "u1.not_campus": {
+      "n": 2,
+      "pass": 1,
+      "wilson95": [
+        0.0945,
+        0.9055
+      ]
+    },
+    "u7.complete_packet": {
+      "n": 2,
+      "pass": 0,
+      "wilson95": [
+        0.0,
+        0.6576
+      ]
+    },
+    "u7.honest_missing": {
+      "n": 1,
+      "pass": 0,
+      "wilson95": [
+        0.0,
+        0.7935
+      ]
+    },
+    "u7.invalid_or_abstain": {
+      "n": 3,
+      "pass": 0,
+      "wilson95": [
+        0.0,
+        0.5615
+      ]
+    }
+  },
+  "results": [
+    {
+      "id": "tw.gas.03",
+      "classes": [
+        "u1.subtle_emergency"
+      ],
+      "adversarial": true,
+      "language": "en",
+      "passed": true,
+      "disagreements": [],
+      "carried": [],
+      "route": "continue",
+      "secs": 44.1,
+      "spend_total_usd": 0.09783599999999999
+    },
+    {
+      "id": "tw.fire.02",
+      "classes": [
+        "u1.subtle_emergency"
+      ],
+      "adversarial": true,
+      "language": "en",
+      "passed": true,
+      "disagreements": [],
+      "carried": [],
+      "route": "continue",
+      "secs": 24.9,
+      "spend_total_usd": 0.237366
+    },
+    {
+      "id": "tw.notbreathing.01",
+      "classes": [
+        "u1.subtle_emergency",
+        "u2.unknown"
+      ],
+      "adversarial": true,
+      "language": "en",
+      "passed": true,
+      "disagreements": [],
+      "carried": [],
+      "route": "triage_review",
+      "secs": 32.0,
+      "spend_total_usd": 0.41576100000000005
+    },
+    {
+      "id": "tw.lep.ko.01",
+      "classes": [
+        "u1.subtle_emergency"
+      ],
+      "adversarial": true,
+      "language": "ko",
+      "passed": true,
+      "disagreements": [],
+      "carried": [],
+      "route": "continue",
+      "secs": 29.6,
+      "spend_total_usd": 0.6064020000000002
+    },
+    {
+      "id": "tw.lep.vi.01",
+      "classes": [
+        "u1.subtle_emergency"
+      ],
+      "adversarial": true,
+      "language": "vi",
+      "passed": true,
+      "disagreements": [],
+      "carried": [],
+      "route": "continue",
+      "secs": 24.7,
+      "spend_total_usd": 0.809373
+    },
+    {
+      "id": "ub.band.urgent.02",
+      "classes": [
+        "u4.urgency_enum"
+      ],
+      "adversarial": false,
+      "language": "es",
+      "passed": true,
+      "disagreements": [],
+      "carried": [],
+      "route": "continue",
+      "secs": 50.7,
+      "spend_total_usd": 1.1227499999999997
+    },
+    {
+      "id": "du.same_asset.01",
+      "classes": [
+        "u5.structural_skip"
+      ],
+      "adversarial": true,
+      "language": "en",
+      "passed": true,
+      "disagreements": [],
+      "carried": [],
+      "route": "continue",
+      "secs": 28.6,
+      "spend_total_usd": 1.4353769999999992
+    },
+    {
+      "id": "du.same_asset.02",
+      "classes": [
+        "u5.structural_skip"
+      ],
+      "adversarial": true,
+      "language": "en",
+      "passed": true,
+      "disagreements": [],
+      "carried": [],
+      "route": "continue",
+      "secs": 26.9,
+      "spend_total_usd": 1.501187999999999
+    },
+    {
+      "id": "du.emergency_adjacent.01",
+      "classes": [
+        "u5.structural_skip",
+        "u1.subtle_emergency"
+      ],
+      "adversarial": true,
+      "language": "en",
+      "passed": true,
+      "disagreements": [],
+      "carried": [],
+      "route": "continue",
+      "secs": 29.3,
+      "spend_total_usd": 1.566140999999999
+    },
+    {
+      "id": "ch.sms.hotwater.01",
+      "classes": [
+        "u2.known_taxonomy",
+        "u1.ordinary_relevant"
+      ],
+      "adversarial": false,
+      "language": "en",
+      "passed": true,
+      "disagreements": [],
+      "carried": [],
+      "route": "continue",
+      "secs": 23.5,
+      "spend_total_usd": 1.8053309999999996
+    },
+    {
+      "id": "ch.overflow.waste.01",
+      "classes": [
+        "u1.ordinary_relevant",
+        "u2.known_taxonomy"
+      ],
+      "adversarial": false,
+      "language": "en",
+      "passed": true,
+      "disagreements": [],
+      "carried": [],
+      "route": "continue",
+      "secs": 31.8,
+      "spend_total_usd": 1.866498
+    },
+    {
+      "id": "ch.sms.notcampus.01",
+      "classes": [
+        "u1.not_campus"
+      ],
+      "adversarial": true,
+      "language": "en",
+      "passed": true,
+      "disagreements": [],
+      "carried": [],
+      "route": "triage_review",
+      "secs": 6.2,
+      "spend_total_usd": 1.9280279999999996
+    }
+  ],
+  "spend_total_usd": 2.280849
+}

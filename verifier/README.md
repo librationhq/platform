@@ -4,6 +4,8 @@ You have been handed a file (an "export"): the sealed event chain for a
 campus, the per-card Merkle leaves, and RFC-3161 timestamp tokens from
 independent time authorities. This tool checks all of it on YOUR machine,
 against a CA bundle YOU choose, importing none of Libration's code.
+The file itself is specified field-by-field, from the reader's side, in
+[EXPORT_FORMAT.md](EXPORT_FORMAT.md).
 
 ## What you need
 - python3 (3.10+, standard library only)
@@ -65,3 +67,14 @@ nothing was deleted since. Without a pinned head, deletion of the most
 recent whole card cannot be detected from the file alone: a self-contained
 bundle cannot prove its own head. Truth is the record's content; this
 proves the record's integrity.
+
+## Why this tool exists
+
+> So we build to be left. Our data stays portable, our standards stay in
+> the open, our pieces are made to work alongside others and, if it ever
+> came to it, to be rebuilt without us. The exit is a safety feature, not
+> a flaw.
+
+— from Libration's founding vision. This verifier is that sentence made
+runnable: the proof of a record belongs to whoever holds the record, on
+their machine, against their trust anchors — never to us.
