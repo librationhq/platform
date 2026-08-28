@@ -237,7 +237,8 @@ from packages.spine.understand.prompts import (
 from packages.spine.understand.router import (NoRatifiedRoute, PROVIDERS,
                                               UnpricedPair, build_call,
                                               price_in_force, route_in_force)
-from packages.spine.walk import understand_and_route
+from packages.spine.walk import (_advance_to_triaged,
+                                understand_and_route)
 
 log = logging.getLogger(__name__)
 
@@ -368,12 +369,81 @@ def _pending_cards(conn, *, tenant_id: str, limit: int) -> list[tuple]:
             "FROM spine.cards c "
             "JOIN spine.reports r ON r.tenant_id = c.tenant_id "
             "  AND r.card_id = c.card_id "
-            "WHERE c.tenant_id = %s AND c.base = 'received' "
+            # 'understanding' TOO (R-1, 2026-08-28 — REWRITTEN after
+            # the R-1 door's B1: a first cut blamed the dirty prompt,
+            # which F-11 cured 2026-08-15 — `run_pipeline`'s
+            # except-BaseException lands every in-pass raise in
+            # `triage_review`, witnessed by test_pii's later-round leg).
+            # The TRUE strand classes this pick covers: (a) PROCESS DEATH
+            # mid-pass (crash/OOM/SIGKILL — no except runs; no TERMINAL
+            # EVENT staged, so the full re-run mints no duplicate event —
+            # completed rounds' ai_runs step rows DO exist and a re-run
+            # adds fresh ones, real re-spent calls the meter rightly
+            # counts) and the
+            # same-shaped case where `_land_for_a_human`'s best-effort
+            # landing itself failed; (b) the seal/advance crash gap on
+            # the CONTINUE route, which takes walk.py's RULED narrow path
+            # (`_recover_sealed_strand`), never the re-run. With one
+            # worker (`run_forever` sleeps only after the synchronous
+            # beat returns) a card on 'understanding' at fetch time IS a
+            # prior beat's leaving. MULTI-worker residue, credited
+            # honestly: `_card_lease`'s advisory lock already refuses a
+            # truly-concurrent second pass loudly; what remains is the
+            # sequential-interleave duplicate (B picks, A finishes, B
+            # re-runs through `_MAY_START`'s tolerance) — owed WITH that
+            # deployment. A deterministic re-failing card burns real
+            # calls each beat, BOUNDED by two standing walls (the spend
+            # ceiling abstains the pass; an opening breaker degrades it
+            # to a human) and TIMED by the waiting clock.
+            "WHERE c.tenant_id = %s AND c.base IN ('received', "
+            "'understanding') "
             "GROUP BY c.card_id, c.created_at "
             "ORDER BY c.created_at, c.card_id LIMIT %s",
             (tenant_id, limit))
         return [(str(c), [f"report:{r}" for r in refs])
                 for c, refs in cur.fetchall()]
+
+
+def _recover_sealed_strand(conn, *, tenant_id: str, card_id: str) -> bool:
+    """walk.py's OWN ruled recovery, built (R-1, 2026-08-28 — the door's
+    B2): a crash between the pipeline's atomic seal+route and the
+    orchestrator's advance leaves a card in `understanding` WITH
+    `understand.pipeline_completed` already staged — and walk's residual
+    rules "THE NARROW RECOVERY IS THIS FUNCTION ALONE — never a re-run of
+    the whole orchestrator" (a re-run mints the forbidden SECOND completed
+    event plus re-spent provider calls). The discriminator needs no
+    payload read: the degraded and triage_review routes move the card in
+    the SAME transaction as their seal (`_seal_pipeline`), so a card
+    still in `understanding` beside a completed event can only be the
+    continue-route gap. True → `_advance_to_triaged` alone, no re-run."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT EXISTS (SELECT 1 FROM spine.event_staging WHERE "
+            "  tenant_id = %s AND card_id = %s "
+            "  AND literal = 'understand.pipeline_completed') "
+            "OR EXISTS (SELECT 1 FROM spine.events WHERE "
+            "  tenant_id = %s AND card_id = %s "
+            "  AND literal = 'understand.pipeline_completed')",
+            (tenant_id, card_id, tenant_id, card_id))
+        if not cur.fetchone()[0]:
+            return False
+    _advance_to_triaged(conn, tenant_id=tenant_id, card_id=card_id)
+    # **WHERE THE RECOVERED CARD LANDS, SAID PLAINLY (the R-1 re-door's
+    # B1):** `triaged` with no `claim.ratified` — the unclaimed backlog.
+    # Organ 6 COUNTS it (`unclaimed`) and never works it; no waiting
+    # clock times `triaged`; no route leads out but a human's ratify
+    # from... nowhere (ratify CAS's from `triage_review`). And this
+    # recovery typically fires on the FIRST beat after the crash — i.e.
+    # it removes the card from the understanding clock's reach before
+    # that clock can ever tell a human. The card is SAVED from a re-run
+    # and PARKED, visibly counted, quietly unworked. The onward member
+    # — a waiting-clock arm for unratified-`triaged`, or a
+    # deterministic re-route from the sealed claims — is a FOUNDER-LANE
+    # decision, DOCKETED in the R-1 banner and owed at his next
+    # sitting; slipping either in here would widen a ratified clock's
+    # scope over a pre-existing population without his word.
+    return True
 
 
 def _understand(conn, *, tenant_id: str, understanding: Understanding,
@@ -388,9 +458,21 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
     """
     understood = drafted = 0
     to_a_human = 0
+    recovered = 0
     failures = []
     for card_id, input_refs in _pending_cards(
             conn, tenant_id=tenant_id, limit=CARDS_PER_BEAT):
+        # the seal/advance crash gap takes the RULED narrow path — never
+        # the full re-run (walk.py's own law; _recover_sealed_strand).
+        try:
+            if _recover_sealed_strand(conn, tenant_id=tenant_id,
+                                      card_id=card_id):
+                recovered += 1
+                continue
+        except Exception as exc:   # noqa: BLE001 — per-card isolation
+            failures.append({"card_id": card_id,
+                             "error": f"recover: {type(exc).__name__}: {exc}"})
+            continue
         graph_release = graph_release_in_force(conn)
         try:
             walked = understand_and_route(
@@ -464,7 +546,7 @@ def _understand(conn, *, tenant_id: str, understanding: Understanding,
             # exception type are what a log may carry.
             failures.append({"card_id": card_id,
                              "error": f"{type(exc).__name__}: {exc}"})
-    return {"understood": understood, "drafted": drafted,
+    return {"understood": understood, "recovered": recovered, "drafted": drafted,
             "to_a_human": to_a_human, "failures": failures}
 
 

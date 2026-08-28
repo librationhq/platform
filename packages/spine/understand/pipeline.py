@@ -1307,14 +1307,21 @@ def _round_prompts(prompts, steps, claims: dict) -> dict[str, str]:
     of its own up-front precondition: one line is the wall, rather than
     two call sites that have to keep agreeing.
 
-    **THE RESIDUE, NAMED.** For a dict source the precondition still
-    raises before `enter_understanding` and the card never leaves
-    `received` (`test_pii`'s load-bearing witness). For a CALLABLE
-    source that is true of round 1 only: a dirty prompt built in round 2
-    or 3 raises mid-pass and strands the card in `understanding`,
-    exactly like the unratified-release check below (docketed as the
-    third door's P2-1). What is NOT traded away is the thing the guard
-    is for — no prompt reaches the model unchecked.
+    **THE RESIDUE'S HISTORY, TOLD STRAIGHT (the R-1 door's B1).** For a
+    dict source the precondition still raises before
+    `enter_understanding` and the card never leaves `received`
+    (`test_pii`'s load-bearing witness). For a CALLABLE source, a dirty
+    prompt built in round 2 or 3 raises mid-pass — which STRANDED the
+    card when this paragraph was first written (the third door's P2-1),
+    was CURED 2026-08-15 by F-11 (`run_pipeline`'s except-BaseException
+    lands every in-pass raise in `triage_review`, witnessed by
+    test_pii's later-round leg), and a first R-1 cut then re-told the
+    stale version as if this arc had cured it. What R-1 actually covers
+    is the CRASH-strand — process death where no except runs, a failed
+    best-effort landing, the seal/advance gap (recovered narrowly per
+    walk.py's own ruling) — retried or recovered by the beat and timed
+    by the waiting clock. What is NOT traded away is the thing the
+    guard is for — no prompt reaches the model unchecked.
     """
     if callable(prompts):
         built = {}
@@ -1579,12 +1586,14 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     # **THE EARLIER WORDING HERE WAS FALSE AND A DOOR CAUGHT IT.** It
     # said this fails "while the card is still UNTOUCHED" — but
     # `enter_understanding` on the line above has already moved the card
-    # off `received` AND COMMITTED (autocommit). So an unratified
-    # release strands the card in `understanding`: off its start state,
-    # never in `triage_review`, absent from the §5.1a floor queue, with
-    # no event and no signal. Measured by a door, and still open —
-    # docketed as the third door's P2-1. What this line buys is the
-    # `ai_runs` rows, which is real and is all it buys.
+    # off `received` AND COMMITTED (autocommit). ~~"So an unratified
+    # release strands the card in `understanding`… still open"~~ —
+    # RETIRED 2026-08-28 (the R-1 door's #6): that was true when written
+    # and F-11 (2026-08-15) cured the whole family — this raise, like
+    # every in-pass raise, is caught by `run_pipeline`'s
+    # except-BaseException and the card LANDS in `triage_review` with
+    # its degraded seal. What this line buys is the `ai_runs` rows,
+    # which is real and is all it buys.
     leaves = load_release(conn, taxonomy_release)
     # F-8: the release U3 will be SHOWN, read ONCE, so the seam can hold its
     # echo to it. Read from the same module that pastes the campus list into

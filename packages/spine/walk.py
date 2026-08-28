@@ -156,10 +156,18 @@ def _advance_to_triaged(conn, *, tenant_id: str, card_id: str) -> None:
     re-run minting a SECOND `understand.pipeline_completed` (the exact
     duplicate this docstring forbids, into the INSERT-only chain the
     console reads) plus eight re-spent provider calls in immutable
-    `ai_runs`. No automated recovery exists yet; when one is built it
-    calls `_advance_to_triaged` only. A stricter design would fold seal
-    and move into one transaction, which would require the pipeline to
-    defer the seal too.
+    `ai_runs`. ~~"No automated recovery exists yet"~~ — RETIRED
+    2026-08-28 (R-1): the recovery EXISTS and obeys this sentence —
+    `worker._recover_sealed_strand` finds the staged completed event and
+    calls `_advance_to_triaged` only, before any re-run can be
+    considered (the degraded/triage_review routes move atomically with
+    their seal, so a completed event beside an `understanding` card can
+    only be this gap). The recovered card lands in the UNCLAIMED
+    `triaged` backlog — counted by organ 6, worked by nothing, timed by
+    no clock; the onward member is founder-lane and docketed in the R-1
+    banner (the helper says this plainly at the call). A stricter design would fold seal and move into
+    one transaction, which would require the pipeline to defer the seal
+    too.
     """
     # Computed from the statespec, never hand-copied: a second copy of a
     # state machine is a second thing to keep true, and the one that

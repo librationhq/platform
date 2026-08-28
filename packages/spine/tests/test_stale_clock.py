@@ -218,6 +218,101 @@ class StaleClock(unittest.TestCase):
         self.assertEqual([lit for lit, _ in staged],
                          ["report.stale_escalated"])
 
+    # ── R-1 (the residue arc): the STRAND is retried and timed ────────
+    def test_a_STRANDED_card_is_PICKED_by_the_beats_queue(self):
+        """**V-M07's still-open half, closed (R-1, 2026-08-28 — the
+        cause REWRITTEN per the door's B1: the dirty prompt was
+        F-11-cured into triage_review; what rests in `understanding` is
+        the CRASH-strand).** `_pending_cards` selected `received` alone,
+        so a crash-stranded card sat off the floor queue forever.
+        RED-first: pre-change the card is ABSENT from the pick list.
+        Scope, named: this witnesses the QUEUE's membership; the pass
+        machinery a picked card then rides is witnessed piece-wise in
+        test_pipeline (enter-from-understanding, the re-run leg) — not
+        re-driven here."""
+        from packages.spine.worker import _pending_cards
+        card = self._card(base="understanding")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "reporter_ref, source_channel, verification_tier, "
+                "content_text, provenance, intake_priority) VALUES "
+                "(%s, %s, 'member-str@example.edu', 'member_web', "
+                "'unverified', 'the hallway light is out', '{}', "
+                "'normal')",
+                (TENANT, card))
+        picked = _pending_cards(self.conn, tenant_id=TENANT, limit=50)
+        self.assertIn(card, [c for c, _ in picked],
+                      "a stranded card is invisible to the beat — the "
+                      "strand is permanent again")
+
+    def test_a_STRANDED_card_past_the_clock_ESCALATES(self):
+        """The crash-strand nobody recovers — §5.7's repeatedly-failing
+        class — dead-letters VISIBLY through floor 4's wall: escalated,
+        blocking, resolved only by a named human. RED-first: pre-change
+        'understanding' was not among the waiting bases and the sweep
+        saw nothing."""
+        card = self._card(base="understanding", age_minutes=300)
+        self._sweep()
+        self.assertIn(("card_waiting_understanding", True),
+                      self._tasks(card))
+        self.assertTrue(self._stale(card))
+
+    def test_the_SEAL_ADVANCE_gap_takes_the_RULED_narrow_path(self):
+        """**walk.py's own law, executed (the R-1 door's B2).** A crash
+        between the pipeline's completed seal and the orchestrator's
+        advance leaves the card in `understanding` with the event
+        staged; walk's residual rules the recovery is
+        `_advance_to_triaged` ALONE — a re-run mints the forbidden
+        SECOND completed event. RED against the naive retry: the card
+        advances to `triaged` with NO second staging row and NO ai_runs
+        growth."""
+        from packages.spine.worker import _recover_sealed_strand
+        card = self._card(base="understanding")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, "
+                "'understand.pipeline_completed', %s)",
+                (TENANT, card,
+                 '{"degraded": false, "_actor": '
+                 '{"type": "ai_run", "ref": "understand.pipeline"}}'))
+        took = _recover_sealed_strand(self.conn, tenant_id=TENANT,
+                                      card_id=card)
+        self.assertTrue(took, "the sealed strand was not recognized")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base FROM spine.cards WHERE tenant_id=%s "
+                        "AND card_id=%s", (TENANT, card))
+            self.assertEqual(cur.fetchone()[0], "triaged",
+                             "the ruled narrow advance did not move it")
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging WHERE "
+                "tenant_id=%s AND card_id=%s AND "
+                "literal='understand.pipeline_completed'", (TENANT, card))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "a SECOND completed event was minted — the "
+                             "exact duplicate walk.py forbids")
+            cur.execute("SELECT count(*) FROM spine.ai_runs WHERE "
+                        "tenant_id=%s AND card_id=%s", (TENANT, card))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "the recovery re-spent provider calls")
+
+    def test_a_PRE_SEAL_strand_is_NOT_narrow_recovered(self):
+        """The discriminator's other leg: no completed event ⇒ not the
+        gap ⇒ the full re-run is lawful (nothing sealed to duplicate)
+        and `_recover_sealed_strand` must decline."""
+        from packages.spine.worker import _recover_sealed_strand
+        card = self._card(base="understanding")
+        self.assertFalse(
+            _recover_sealed_strand(self.conn, tenant_id=TENANT,
+                                   card_id=card),
+            "a pre-seal strand was narrow-advanced past the pass it "
+            "still needs")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base FROM spine.cards WHERE tenant_id=%s "
+                        "AND card_id=%s", (TENANT, card))
+            self.assertEqual(cur.fetchone()[0], "understanding")
+
     # ── THE WALL: stale_pending BLOCKS terminals, at the STORE ────────
     def test_an_OPEN_escalation_BLOCKS_closing_the_card_as_a_409(self):
         """**0115's `stale_blocks_terminals`, FIRED FOR THE FIRST TIME
