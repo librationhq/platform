@@ -55,7 +55,14 @@ The quoted premise — *"The application connects as `postgres` … so RLS does 
 
 Each section above, ratified or amended in your own words at the window hour:
 
-- §A (the closed list, the four firsts) — **⌁** ______
-- §B V-M04 · V-M07 · V-F07 · F-W21 · V-M01 deltas — **⌁** ______
-- §C (the new-open adds) — **⌁** ______
-- The books' edits themselves (BOOK_V + BOOK_IV), applied from this sheet after your marks — **⌁** ______
+- §A (the closed list, the four firsts) — **⌁ RATIFIED, 2026-08-28**
+- §B V-M04 · V-M07 · V-F07 · F-W21 · V-M01 deltas — **⌁ RATIFIED, 2026-08-28**
+- §C (the new-open adds) — **⌁ RATIFIED, 2026-08-28**
+- The books' edits themselves (BOOK_V + BOOK_IV), applied from this sheet after your marks — **⌁ RATIFIED, 2026-08-28 — applied in the same arc (0118)**
+
+*(All four ruled by the founder at the window-hour sitting of 2026-08-28,
+in council — "Ratify all four — apply the edits" — the ruling's own words,
+committed in `evals/records/door-wh1-the-window-hour-2026-08-28.md`;
+marked here by the build as his scribe. The same sitting
+ratified the borrowed clocks as his own [0118] and the 20 s latency line
+[pipeline.py].)*

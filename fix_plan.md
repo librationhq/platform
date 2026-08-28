@@ -16017,3 +16017,28 @@ V-M01 (version-3 note; the DELETE+re-INSERT escape unchanged-open) — in
 the books' own quoted words; §C the campaign's own honest residue, ten
 items; §D his ⌁ marks. `crucible/` itself untouched — the sheet is HIS
 to mark at the window hour, and the books' edits apply from it after.
+
+═══════════════════════════════════════════════════════════════════════
+WH-1 — THE WINDOW HOUR: the sitting the borrowed rows promised
+═══════════════════════════════════════════════════════════════════════
+He came, and ruled three decisions in council (2026-08-28, one at a
+time): R1 the borrowed clocks are HIS ("Ratify the borrowed numbers" —
+0118's two UPDATEs land the exact version-2 rows 0115's seeds promised,
+values unmoved, re-witnessed live) · R2 the latency line is HIS ("Ratify
+20 s" — pipeline's BREAKER now FOUNDER-RATIFIED, four invented values
+remaining) · R3 the books are ratified whole ("Ratify all four — apply
+the edits" — BOOK_V gains §0.5 with the four firsts + four in-place
+corrections + ten residue rows in V-U09; BOOK_IV F-W21 carries the
+executed-at-M2 note; the sheet's ⌁ marks filled by the build as scribe).
+The rulings' words are committed verbatim in the door record, which the
+in-code quotations cite (the v1.21 attribution rule, same-commit
+resolution judged sound). In the same sitting the founder took the §22
+seal act into his own hands (.env custody — steps given, his act, not
+this diff).
+
+DOORED: pass-1 REFUSE (a duplicate §0.3 in the canon — P1 by the book's
+own scale — plus five attribution/disclosure hairs; the ratification
+substance itself verified exact: nothing ratified beyond R1/R2/R3) →
+all six cured → pass-2 CONFIRM with the §0 sequence verified whole and
+delta confinement proven. Record:
+`evals/records/door-wh1-the-window-hour-2026-08-28.md`.
