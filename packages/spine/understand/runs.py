@@ -196,8 +196,9 @@ def prompt_hash(prompt: str | Prompt) -> bytes:
 
 #: The ancestry ref format, DEFINED HERE because until now it was not
 #: defined anywhere. Every `report:` string in this repo lived in a test
-#: file — `run_pipeline` takes `input_refs` from its caller and there is
-#: no production caller yet — so the shape was whatever a fixture typed,
+#: file — `run_pipeline` takes `input_refs` from its caller, and when
+#: this was written there was no production caller yet (~~true then~~ —
+#: the deployed worker calls it every beat (worker.py organ 1 → walk.understand_and_route → run_pipeline)) — so the shape was whatever a fixture typed,
 #: and what they typed was `"report:1"`, which is not a UUID while
 #: `spine.reports.report_id` is. X-2's read-time shield has to PARSE
 #: these refs to walk to each ancestor's CURRENT level, so the format

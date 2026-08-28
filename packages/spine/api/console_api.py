@@ -101,22 +101,32 @@ back out of the SEALED CHAIN and not even this router's own session may
 supply it.
 
 **AND SINCE D-078 THERE ARE ~~EIGHT~~ ~~NINE~~ ~~TEN~~ ~~ELEVEN~~ ~~TWELVE~~
-~~THIRTEEN~~ FOURTEEN, BECAUSE THE SEAT HAD ONLY ONE EXIT, then no hands on a
-CARD, then no way to answer a CLOCK.**
+~~THIRTEEN~~ ~~FOURTEEN~~ EIGHTEEN, BECAUSE THE SEAT HAD ONLY ONE EXIT, then
+no hands on a CARD, then no way to answer a CLOCK, then no way to answer a
+PAGE or hand out the WORK.**
 `POST /notices/{id}/reject` was the sixth council's ruling (2026-08-14):
-*"refusal is signing's EQUAL"*. **FOURTEEN, MEASURED 2026-08-27** (by counting `^@router.post(` lines,
+*"refusal is signing's EQUAL"*. **EIGHTEEN, MEASURED 2026-08-29** (by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
 remembered) off the
 route table rather than from memory: readmit · withdraw · approve · reject ·
 resolve · freeze · freeze/lift · corrections · confessions · instruction ·
-ratify · not-campus · route · **stale-resolve** — every `@router.post` on this
+ratify · not-campus · route · stale-resolve · handoff-confirmed ·
+**page-acknowledge · assign · assignment-acknowledge** (the dispatcher lane,
+the 2026-08-29 "one lane, both organs" ruling — §5.4's dispatcher and the
+page lane's answering hand, each a store that had ZERO production callers
+until this lane) — every `@router.post` on this
 router, every one behind `Depends(require_operator)`, and nothing else.
 
 **THE COUNT WAS TWO BEHIND WHEN THIS ARC FOUND IT, and that is worth a
 sentence rather than a silent correction:** `instruction` landed and this
 paragraph was not re-measured, so a docstring that says "MEASURED" was
-carrying a remembered number. It is re-measured here.
+carrying a remembered number. It is re-measured here. **AND IT WAS ONE
+BEHIND AGAIN when the dispatcher lane re-measured it (2026-08-29):
+`handoff-confirmed` (M5a's ruling-④ act) landed after the FOURTEEN sitting
+and the list above never named it — fifteen stood where FOURTEEN was
+written. Same defect, second instance, corrected the same way: measured,
+listed, dated.**
 
 **THE LAST THREE ARE THE FIRST ACTS ON A CARD, EVER** (THE THIRTEENTH COUNCIL,
 2026-08-27). Every act above them moves a NOTICE, a quarantine row, a
@@ -130,9 +140,10 @@ WITH them because the triage path's own success can end in `routing_exception`
 a card into a state with no door would have rebuilt the dead end one state
 further down.
 
-(The gated READS are six — `/health`, `/escalations`, `/quarantine`,
-`/cards/{id}/export`, `/cards/{id}/ledger` since the reporter-shield ruling of
-2026-08-27, and `/stale`, born gated with its acting sibling;
+(The gated READS are ~~six~~ SEVEN — `/health`, `/escalations`,
+`/quarantine`, `/cards/{id}/export`, `/cards/{id}/ledger` since the
+reporter-shield ruling of 2026-08-27, `/stale`, born gated with its acting
+sibling, and `/dispatch` since 2026-08-29, born gated with its three acts;
 `console/escalation_read.py` records them beside those that stay open under
 the declared T0 posture.)
 
@@ -149,7 +160,7 @@ import os
 import re
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 import psycopg
@@ -157,6 +168,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine.api.session import WitnessedOperator, require_operator
+from packages.spine.assign.store import assign_card
+from packages.spine.assign.store import acknowledge as acknowledge_assignment
+from packages.spine.console.dispatch_read import OpenDispatch, open_dispatch
 from packages.spine.console.escalation_read import (
     OpenEscalations, read_escalations)
 from packages.spine.console.ledger import CardLedger, read_ledger
@@ -174,6 +188,7 @@ from packages.spine.notify.lifecycle import (
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
+from packages.spine.paging import acknowledge_page
 from packages.spine.notify.templates import PersonDataInNotice, render_body
 from packages.spine.route.apply import override
 from packages.spine.triage.release import confirm_handoff
@@ -244,6 +259,23 @@ _FLAT_MISS_TASK = ("no open last-inch task is readable for that id from this "
 _FLAT_MISS_QUARANTINE = ("no quarantined row is readable for that id from "
                          "this seat — it may not exist or may belong to "
                          "another campus. This refusal does not say which, "
+                         "deliberately.")
+
+#: The dispatcher lane's two flat misses (the 2026-08-29 "one lane, both
+#: organs" ruling). FLAT for the family's standing reason — a refusal that
+#: distinguished "no such row" from "a row in another campus" would let a
+#: witnessed seat at one campus learn that some other campus is being paged,
+#: or how it hands out its work. A page names no member (0120's content-
+#: minimal law) so the stake is lower than the last-inch task's, but the
+#: discipline is one class and it is not re-decided per route. The
+#: already-answered case is NOT among either sentence's causes: it answers
+#: 409 with the store's own words, the route below says so.
+_FLAT_MISS_PAGE = ("no page is readable for that id from this seat — it may "
+                   "not exist or may belong to another campus. This refusal "
+                   "does not say which, deliberately.")
+_FLAT_MISS_ASSIGNMENT = ("no assignment is readable for that id from this "
+                         "seat — it may not exist or may belong to another "
+                         "campus. This refusal does not say which, "
                          "deliberately.")
 
 
@@ -2269,3 +2301,259 @@ def console_authorize_confession(
             approved_by = cur.fetchone()[0]
     return {"notice_id": notice_id, "state": "approved",
             "approved_by": approved_by, "authorized_by": operator.handle}
+
+
+# ── THE DISPATCHER LANE — one lane, both organs (founder, 2026-08-29) ────────
+#
+# **THE RULING, VERBATIM SHAPE:** *"one lane, both organs — open escalations'
+# pages and assignments in the Escalations grammar, the seat's name on every
+# act (acknowledge page · assign · acknowledge assignment); locked in the
+# same breath."* This closes the loudest half-handshake in the record:
+# `paging.acknowledge_page` and `assign/store.py`'s `assign_card`/
+# `acknowledge` had ZERO production callers — the on-call could be paged and
+# had no door to answer through; §5.4's dispatcher could be named by the
+# canon and had no seat to assign from — and the pages ledger rendered
+# nowhere. One gated read and three gated acts, the R4a mold exactly.
+
+
+@router.get("/dispatch", response_model=OpenDispatch)
+def console_dispatch(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> OpenDispatch:
+    """THE DISPATCHER LANE'S READ — the unanswered pages and the
+    unacknowledged assignments, together (`console/dispatch_read.py`).
+
+    **BEHIND `require_operator`, and for a reason ONE STEP from R3's.** This
+    read serves NO member data — a page is content-minimal by 0120's law and
+    every ref on it is STAFF — so the person-naming precedent does not bind
+    it. What binds it is the lane's own shape: its three acts below are gated
+    (every act on this router is), the read exists to put those acts under a
+    hand, and a signed-out browser offered the queue of buttons it cannot
+    press would be a walk nobody could be held to (DON'T 11), one layer up.
+    The seat that answers is the seat that sees: a witnessed seat gets the
+    lists or nothing.
+
+    Seat-scoped like `/escalations` — no id in the path, and **no flat
+    404**: both lists empty is §7.1's calm best-state (every page answered,
+    every assignment acknowledged), a truthful answer, not a missing record.
+    `operator` is bound for the gate alone: a read records nobody.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        return open_dispatch(conn, tenant_id=tenant_id)
+
+
+class AckIn(BaseModel):
+    """The acknowledge body — NOTHING, and forbidden to be more.
+
+    Both acknowledge acts (a page's, an assignment's) take no fields at all:
+    the page's actor is the SESSION's witnessed operator and the
+    assignment's statement-maker is the assignee already on the row
+    (`assign/store.py`: *"No `acknowledged_by`: the assignee is already on
+    the row"*). A body that tries to smuggle either name — or anything
+    else — is REFUSED (`extra="forbid"` → 422) rather than silently
+    dropped, the `ResolveIn` family's standing law, fifth instance.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+
+@router.post("/pages/{page_id}/acknowledge")
+def console_acknowledge_page(
+    page_id: uuid.UUID, body: AckIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE ON-CALL ANSWERS THE PAGE, BY NAME** (the lane ruling's first
+    act). `paging.acknowledge_page` sets `acked_at`/`acked_by` together
+    (0120's both-or-neither CHECK) and stages `page.acknowledged` as a
+    HUMAN act in the same transaction — the seam the page lane shipped with
+    zero production callers, called at last.
+
+    **WHAT AN ACK CLAIMS, EXACTLY:** the page stops waiting — a named human
+    saw it. It says NOTHING about the breach the page is about: the
+    escalation task, quarantine row or unreached person underneath keeps
+    its own open row and its own act, on its own surface. The surface's
+    weight-note says so rather than letting an answered page read as a
+    resolved breach (§5.6a's presumed-vs-confirmed line, staff edition).
+
+    **NO REASON, BY THE STORE'S OWN LAW** — `acknowledge_page` takes none
+    (an ack is an answer, not an account), so this route carries the empty
+    forbidden-extras body rather than inventing a field the record cannot
+    keep.
+
+    The refusals: no session → the guard's flat 401; a body carrying
+    anything → 422; a page this seat cannot see → 404 FLAT
+    (`_FLAT_MISS_PAGE`, asked of the database here because the store raises
+    one `ValueError` for absent-and-answered both — the approve route's
+    measured reason: string-matching would make the 404/409 boundary a
+    property of prose); a page already answered → 409 carrying the store's
+    own sentence, which names nobody. **The residual, named:** a page
+    answered between the ask and the act lands as that same 409 — honest,
+    since the sentence says what actually happened; nothing deletes a page
+    row, so the reverse race cannot fire.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM spine.pages WHERE tenant_id = %s "
+                        "AND page_id = %s", (tenant_id, str(page_id)))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404,
+                                    detail=_FLAT_MISS_PAGE) from None
+        try:
+            acknowledge_page(conn, tenant_id=tenant_id,
+                             page_id=str(page_id),
+                             actor_ref=operator.handle)
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+    # The witnessed name rides back so the surface can say who answered
+    # without re-asking — the server's own answer, never the client's claim.
+    return {"page_id": str(page_id), "acknowledged_by": operator.handle}
+
+
+class AssignIn(BaseModel):
+    """The assign body — the act's two facts and NOTHING else.
+
+    **THE DISPATCHER IS NOT HERE AND CANNOT BE** (`extra="forbid"` → 422,
+    the family's law): `assigned_by` is the session's witnessed operator.
+    §5.4: *"dispatcher assigns in v1"* — no ranking, no recommendation, no
+    default, so both fields are required and used.
+
+    `assignee_ref` is held to 0049's own CHECK
+    (`assignment_states_assignee_ref_is_a_name`, `^[!-~]{1,64}$`) at the
+    edge — the earlier, kinder refusal; a ref the store must refuse should
+    not die in the database as a 500. `ack_minutes` is bounded above at a
+    year: the schema bounds the deadline to a real-world clock
+    (`…_ack_deadline_is_a_real_world_clock`, < 2100), and this cap is that
+    refusal arriving with words rather than a policy this edge invents.
+    """
+    model_config = ConfigDict(extra="forbid")
+    assignee_ref: str = Field(min_length=1, max_length=64)
+    ack_minutes: int = Field(gt=0, le=525600)
+
+    @field_validator("assignee_ref")
+    @classmethod
+    def _a_seat_is_a_name(cls, v: str) -> str:
+        if not re.fullmatch(r"[!-~]{1,64}", v):
+            raise ValueError(
+                "an assignee ref is a machine-facing seat name — printable "
+                "ASCII, no spaces, at most 64 characters (0049's own CHECK, "
+                "refused here first, with words)")
+        return v
+
+
+@router.post("/cards/{card_id}/assign")
+def console_assign_card(
+    card_id: uuid.UUID, body: AssignIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED HUMAN ASSIGNS A CARD'S WORK TO A DUTY SEAT** (§5.4, the
+    lane ruling's second act). `assign_card`'s CAS makes two dispatchers
+    racing one card produce one assignment and one refusal, and its seal
+    (`assign.assigned`, actor = the human) lands in the same transaction as
+    the state — the R-2 write-path, called from production at last.
+
+    The deadline is COMPUTED HERE — the store takes the instant, not the
+    minutes: `now + ack_minutes` on the route's own clock, and the store's
+    `_require_an_instant` refuses anything less than a timezone-aware
+    datetime, so the verdict cannot drift with a session timezone.
+    **SAID WHOLE (door 1's finding 2): this DEPARTS from the store's
+    standing sentence** that `ack_deadline` is "the value `route.resolved`
+    SEALED" — the dispatcher types a campus-SLA clock at the edge instead
+    of carrying the routed seal forward, so for this caller the sealed
+    value and the assignment's deadline are two numbers. The store's own
+    docstring now names both callers; the form's DEFAULT is the founder's
+    ratified seed #12 (30 min urgent, D-048 2026-07-28), and the
+    sealed-vs-typed fork is ⚑ on sheets/DISPATCH_LANE.md for his sweep.
+
+    The refusals: no session → 401; a body naming a dispatcher, or
+    anything beyond the two facts → 422; a malformed assignee ref → 422
+    with words (the edge above); a card this seat cannot see → 404 FLAT
+    (`_FLAT_MISS`, the card-scoped family's one sentence, asked of the
+    database because the store speaks only `ValueError`); everything else
+    the store refuses → 409 carrying its own sentence — a card already
+    carrying an assignment (§5.4 has no reassignment edge: re-assigning is
+    a decision somebody must make, not a write that quietly wins), or a
+    §5.9 TERMINAL card, to which live work cannot be handed.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    now = datetime.now(timezone.utc)
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s", (tenant_id, str(card_id)))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404,
+                                    detail=_FLAT_MISS) from None
+        try:
+            assignment_id = assign_card(
+                conn, tenant_id=tenant_id, card_id=str(card_id),
+                assignee_ref=body.assignee_ref,
+                assigned_by=operator.handle,
+                ack_deadline=now + timedelta(minutes=body.ack_minutes),
+                now=now)
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+    return {"assignment_id": assignment_id,
+            "assigned_by": operator.handle}
+
+
+@router.post("/assignments/{assignment_id}/acknowledge")
+def console_acknowledge_assignment(
+    assignment_id: uuid.UUID, body: AckIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE ASSIGNMENT IS ACKNOWLEDGED AND THE WORK CLOCK STARTS** (§5.4,
+    the lane ruling's third act).
+
+    **THE ACK IS THE ASSIGNEE'S OWN ACT, AND THE GUARD MAKES THAT TRUE**
+    (door 1's finding 3, cured 2026-08-29). `assign/store.py::acknowledge`
+    takes no `by`: the seal's statement-maker is the ASSIGNEE already on
+    the row (*"a second person-column would have to enter the restraint's
+    set"*). A route that let ANY witnessed seat drive it would mint a
+    human's own statement from someone else's cookie — a fabricated actor
+    in the sealed chain, the F5 harm from production. So this route
+    REFUSES unless the witnessed seat IS the row's assignee: the session
+    handle must equal `assignee_ref`, and then — and only then — the
+    seal's name, the surface's accountability line, and the lock's "the
+    seat's name on every act" are all the same true name. The
+    0084-ratified no-`by` store law meeting the REC-1 lock is a recorded
+    fork on the lane's sheet (on-behalf acknowledgment would need his
+    word and a schema act, not a route's improvisation).
+
+    **THE PATH NAMES THE ROW, THE STORE KEYS ON THE CARD** — the surface
+    acts on the `assignment_id` the read handed it, and this route
+    re-derives the card in the same tenant scope, because the store's
+    identity is (tenant, card) (`assignment_states_one_per_card`). The two
+    cannot disagree: one row carries both ids.
+
+    The refusals: no session → 401; a body carrying anything → 422; an
+    assignment this seat cannot see → 404 FLAT (`_FLAT_MISS_ASSIGNMENT`);
+    a seat that is not the assignee → 403 naming the law, never the calm;
+    already acknowledged, or a row in a state no ack may move → 409
+    carrying the store's own sentence.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT card_id, assignee_ref FROM spine.assignment_states "
+                "WHERE tenant_id = %s AND assignment_id = %s",
+                (tenant_id, str(assignment_id)))
+            row = cur.fetchone()
+            if row is None:
+                raise HTTPException(status_code=404,
+                                    detail=_FLAT_MISS_ASSIGNMENT) from None
+            if row[1] != operator.handle:
+                raise HTTPException(
+                    status_code=403,
+                    detail=("an acknowledgment is the assignee's own act — "
+                            "this assignment belongs to another seat"),
+                ) from None
+        try:
+            acknowledge_assignment(conn, tenant_id=tenant_id,
+                                   card_id=str(row[0]),
+                                   now=datetime.now(timezone.utc))
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+    return {"assignment_id": str(assignment_id),
+            "state": "assignee_acknowledged"}

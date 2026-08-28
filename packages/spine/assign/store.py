@@ -141,8 +141,14 @@ def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
     `assigned_by` and `ack_deadline` is required and used, because an
     accepted-and-ignored parameter is a lie in a signature.
 
-    `ack_deadline` is the value `route.resolved` SEALED (§5.2's typed
-    assignment). **The caller supplies it and nothing in the schema
+    `ack_deadline` ~~is the value `route.resolved` SEALED~~ — TWO CALLERS
+    NOW, and the sentence is per-caller (door 1 of the dispatcher lane,
+    2026-08-29): a routed-seal caller would carry §5.2's sealed value
+    forward (none exists yet), while the console dispatcher — the FIRST
+    production caller — computes `now + a typed campus-SLA clock` at the
+    edge (default: the founder's ratified seed #12, 30 min urgent), the
+    sealed-vs-typed fork ⚑ on sheets/DISPATCH_LANE.md. **The caller
+    supplies it and nothing in the schema
     checks that claim** — `spine.routing_records` holds the sealed value,
     no key joins the two tables, and its column is nullable. Said here
     because the migration's comment used to assert it.

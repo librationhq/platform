@@ -1602,7 +1602,7 @@ class ConsoleReadPathTest(unittest.TestCase):
         the word matters, because a door pointed out that the only such
         statement in the tree is the one thirty lines below, so the
         sentence as written was falsified by its own test; and there is
-        still no production caller of `run_pipeline`. This costs nothing
+        a production caller of `run_pipeline` since the worker beat (the deployed worker calls it every beat (worker.py organ 1 → walk.understand_and_route → run_pipeline)). This costs nothing
         now and prevents a silent covenant breach later.
 
         **IT OWNS ITS TENANT, and the obvious cleanup DOES NOT WORK.**
@@ -2013,7 +2013,7 @@ class ConsoleReadPathTest(unittest.TestCase):
 
         FOUR states since `0026` added `declined` — this test exercises
         three of them, and `not_run` is the common case TODAY: there is
-        still no production caller of `run_pipeline`, so every card
+        a beat-driven production caller of `run_pipeline` now; in THIS test harness nothing drives it, so every card
         admitted through the member surface is `not_run`. (The docstring
         said "Three" for two migrations after that stopped being true.
         The view's own COMMENT said it too, to any DBA who looked —

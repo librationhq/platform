@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import './console-tokens.css'
 import './console-shell.css'
 import { CaseRoom } from './CaseRoom'
+import { Dispatch } from './Dispatch'
 import { Escalations } from './Escalations'
 import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
@@ -838,6 +839,23 @@ export function ConsoleShell() {
               rows offer no acts (the act ceremonies are their own arc,
               in the escalations grammar, with the seat's name). */}
           <Storm />
+          {/* THE DISPATCHER LANE stands FOURTH (founder ruling 2026-08-29,
+              "one lane, both organs"): the pages the lane sent and the
+              assignments §5.4 named, each awaiting a named answer. It sits
+              BELOW the storm by the C5-8 ordering's own extension — the two
+              person/record cards above are what must never wait, the storm
+              is what the seat does next, and this lane is how the seat
+              ANSWERS and HANDS OUT that work — and the ordering is flagged
+              on sheets/DISPATCH_LANE.md rather than ruled here. Its read is
+              gated (born beside its three acts), so a signed-out browser
+              meets the amber admission, not a row.
+
+              **THE SEAT TRAVELS INTO IT** for the case-room's own reason:
+              every row carries an act, the act names the human, and a row
+              offers no ceremony at all when nobody is signed in (DON'T 11).
+              It is only a LABEL — the name the server records comes from
+              the signed cookie, never from this prop. */}
+          <Dispatch seat={seat.at === 'in' ? seat.who : null} />
           {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
               a human: the panel shows WHO will sign, and shows no signature

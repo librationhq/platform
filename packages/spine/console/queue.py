@@ -156,8 +156,10 @@ class QueueRow(BaseModel):
     #: `floored` was not that fact: it says the floor lifted the card.
     #: A card the model never touched and one it read and classified
     #: rendered identically, which is presumed shown as confirmed.
-    #: **`not_run` is the common case today** — there is still no
-    #: production caller of `run_pipeline`.
+    #: **`not_run` is the common case on an unwired campus** — ~~no
+    #: production caller of `run_pipeline`~~ (the deployed worker calls
+    #: it every beat: worker.py organ 1 → understand_and_route); where
+    #: the understanding seam is unconfigured, `not_run` still rules.
     assist_state: str
     #: Whether the §5.1a floor lifted this card — so the operator can see
     #: WHY it sits where it does. `order.py`: "a queue that reorders

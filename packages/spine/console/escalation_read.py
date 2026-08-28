@@ -116,7 +116,11 @@ same measurement, and
 is the event that re-graded the pin, so the posture change did not land quietly.
 And `/stale` — floor 4's waiting-lane read (2026-08-27, a SEPARATE surface from
 this module's last-inch lane, two names for two tables) — was born gated beside
-its acting sibling, making the gated reads SIX.
+its acting sibling, making the gated reads SIX. **SEVEN since 2026-08-29:**
+`/dispatch` (the dispatcher lane's pages-and-assignments read,
+`console/dispatch_read.py`) was born gated beside its three acts — no member
+data on it, but the seat that answers is the seat that sees; its own module
+carries the reasoning.
 
 **The gate is the ROUTE's, not this function's, deliberately** — this stays
 a pure read that any worker or

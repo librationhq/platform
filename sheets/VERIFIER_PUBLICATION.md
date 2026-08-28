@@ -23,3 +23,16 @@ Both machine-lane drafts are staged for your release read: `verifier/EXPORT_FORM
 - The artifact set (1–3) — **⌁** ______
 - Where + license — **⌁** ______
 - Release — **⌁** ______
+
+## RULED — RELEASED (2026-08-29, in council)
+
+All three forks answered in one blessing ("Take REC 1 now"): the
+artifact set as staged · **public repo under your org + Apache-2.0** ·
+release on the two-door record, tonight. Executed within the hour:
+**https://github.com/librationhq/libration-export-verifier** — the
+verifier, EXPORT_FORMAT.md, the README (with the license line), and the
+canonical Apache-2.0 text; verified PUBLIC and raw-fetchable. The name
+`libration-export-verifier` is the machine's default (descriptive,
+matching the tool); renaming redirects on GitHub if you ever want
+another. The ⌁ blanks above stand as the sheet's history; this section
+is the ruling's record.

@@ -87,8 +87,11 @@ its documented reason in the pin's own voice.
   row, seal, live ack clock — and nothing else. The wire gate versions
   0120's `channel` CHECK alongside a real adapter; until then a second
   dialect is impossible by construction.
-- **⚑ The console surface is the next lane,** not this one: the pages
-  ledger renders nowhere yet. The dispatcher-lane arc (already on the
-  owed-ruled ledger) is where the on-call SEES and ACKNOWLEDGES pages;
-  until it lands, `acknowledge_page` has no production caller — the
-  same disclosed shape R-2's writers carried until their lane.
+- **⚑ ANSWERED BY THE LANE ITSELF — THE DISPATCHER LANDED 2026-08-29**
+  (your REC-1 lock, both organs, the same council): the pages ledger
+  renders on `Dispatch.tsx`, the on-call SEES and ACKNOWLEDGES pages
+  there with the hold-to-sign ceremony, and `acknowledge_page` has its
+  production caller — the console's gated act. The lane's own sheet is
+  `sheets/DISPATCH_LANE.md` (its ⚑ chrome words await your sweep). The
+  original flag, kept for the record: the pages ledger rendered nowhere
+  until that lane.
