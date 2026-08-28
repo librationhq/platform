@@ -594,7 +594,8 @@ main.console {
    never move on one of the two surfaces only. */
 .console .escalations,
 .console .quarantine,
-.console .storm { max-width: 760px; margin-bottom: 16px; }
+.console .storm,
+.console .dispatch { max-width: 760px; margin-bottom: 16px; }
 
 /* §7.1 — THE BEST STATE. No one unreached is a calm sentence, near-dark,
    never a zero-state card. --ink-soft on --field is a proven pair. */
@@ -631,8 +632,12 @@ main.console {
   text-underline-offset: 4px;
 }
 /* per-case cards stack (§5.4's form) — the one-card siblings never
-   needed a gap; N shadowed cards at zero gap render fused corners. */
+   needed a gap; N shadowed cards at zero gap render fused corners. The
+   dispatcher lane stacks its three group cards for the same reason (the
+   2026-08-29 "one lane, both organs" ruling: pages · assignments · the
+   assign form, each its own standing card in this same grammar). */
 .console .storm .esccard { margin-bottom: 10px; }
+.console .dispatch .esccard { margin-bottom: 10px; }
 .console .escrefused b { font-weight: 600; }
 
 /* the standing card + its machine-voice heading (§5.5 rail-card idiom). */

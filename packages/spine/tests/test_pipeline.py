@@ -2619,7 +2619,7 @@ class DegradedLandingTest(unittest.TestCase):
 
         It said *"production composes these two steps"*. **It does
         not.** `create_report` calls `submit_report` and returns; there
-        is no production caller of `run_pipeline` at all. This test
+        was no production caller of `run_pipeline` when written (the deployed worker calls it every beat (worker.py organ 1 → walk.understand_and_route → run_pipeline)). This test
         composes them itself and then times its own composition.
 
         It said *"the budget is met"*. **It is not.** This is the

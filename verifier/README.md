@@ -78,3 +78,7 @@ proves the record's integrity.
 — from Libration's founding vision. This verifier is that sentence made
 runnable: the proof of a record belongs to whoever holds the record, on
 their machine, against their trust anchors — never to us.
+
+## License
+
+Apache-2.0 — see [LICENSE](https://github.com/librationhq/libration-export-verifier/blob/main/LICENSE). The exit is a safety feature.

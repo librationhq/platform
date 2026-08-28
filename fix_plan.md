@@ -16262,3 +16262,59 @@ email/phone) · the "immediately vs window-gated" nuance ⚑ for his eye
 added to THE_ROAD_SITTINGS (seed the real on-call contact by his
 hand). The inversion the page-lane doors named — a routine stuck card
 pages while the gravest class pages no one — ends here.
+
+⟢ THE DISPATCHER LANE (2026-08-29, built under his council REC 1 —
+"one lane, both organs … the seat's name on every act; locked in the
+same breath"): the record's loudest half-handshake closed — the
+writers' production callers at last. `console/dispatch_read.py` (every
+unacked page STALE FIRST then longest-waiting, every 'assigned'
+assignment soonest-owed first; tenancy tooth first; NO member data —
+0120's content-minimal law holds on the wire) · four routes on the R4a
+mold (gated GET /dispatch; POST pages/{id}/acknowledge →
+paging.acknowledge_page, the SESSION's name; POST cards/{id}/assign →
+assign_card, deadline computed at the edge from typed minutes; POST
+assignments/{id}/acknowledge → the store's reason-less, by-less ack —
+the seal names the ASSIGNEE on the row, the store's own law, disclosed
+not smoothed) · `Dispatch.tsx` in the Escalations grammar (esccard
+ground, the 900ms ceremony ×3 — the two acks reason-less by the
+stores' law, the one form-act on a pasted card id, disclosed; amber
+admission never the calm; loading is nothing; calm only on a
+wholly-empty success; stale amber gated on the sweep's own mark) ·
+mounted FOURTH in the shell (ordering ⚑, Storm's own precedent) ·
+witnesses 20 web + 12 py (fresh campus d8, rival d9 — the flat-404
+EQUALITY witness holds absent and cross-campus to one answer per
+organ) · sheets/DISPATCH_LANE.md carries the full ⚑ chrome register
+(§11-A42's pattern) + five disclosures for his sweep. The api
+docstring's route count was ONE BEHIND when re-measured
+(handoff-confirmed unlisted): corrected, dated — fourteen →
+eighteen posts, gated reads six → SEVEN. Registers checked: no new
+organ (living-loop stop-list unmoved); no new event literals;
+pages.subject_kind is in NONE of the lexicon's swept registries, so
+the map does not move — the two register teeth + panel-sentences run
+green (48).
+
+⟢ THE DISPATCHER LANE'S DOOR CYCLE (2026-08-29, doors 1–2 + cures):
+door 1 confirmed the bones (grammar · ceremony · content-minimal wire ·
+flat-404 equality · seals through the fold) and REFUSED four — the ack
+clock mis-said as un-ratified (CURED: the form defaults to HIS seed
+#12's 30-min urgent, D-048, editable as the campus override; and
+returns to it after each assign), the store's sealed-ack_deadline
+sentence falsified by its first production caller (CURED: the store
+names TWO callers per-caller; the route says the departure WHOLE; the
+sealed-vs-typed fork ⚑), THE LOCK'S THIRD ACT — any witnessed seat
+could mint the assignee's own statement (CURED: the session==assignee
+GUARD, 403 naming the law; the surface withholds the ceremony from
+every other seat; the on-behalf fork recorded Q-18-class for his word;
+witnesses: self-ack green · 403 leaves the row unmoved and stages
+nothing · the withheld atom), and a lexicon lift that overshot (CURED:
+the rows render the pages TABLE's fields; the seal literals reach a
+screen only through the Ledger). Door 2 verified all four cures true,
+REFUSED two sheet residues (the phantom superseded wmeta — struck; the
+witness counts — corrected to 22 web + 13 py; this entry also corrects
+the lane entry above: SIX ⚑ disclosures, not five), and its sweep
+caught an OLDER rot cured in the same act: the "no production caller
+of run_pipeline" family (runs.py · queue.py · two test docstrings ·
+test_pipeline) — false since the deployed worker's beat began calling
+understand_and_route → run_pipeline — all five lifted class-scoped.
+The locked-room consequence (a mistyped assignee_ref = an assignment
+no seat can ever acknowledge) is ⚑ on the lane's sheet for his sweep.

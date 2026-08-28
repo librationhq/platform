@@ -177,11 +177,12 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # ── the ASSIGNMENT-ACK clock: §5.4's promise, measurable at last ──
     # (R-2, 2026-08-28: the table has a WRITE PATH now — assign/store.py
     # seals both acts — so the calm-campus refusal this module carried
-    # lifts for THIS arm. Said whole: the writers have NO PRODUCTION
-    # CALLER yet — the console dispatcher lane is unbuilt — so a
-    # deployed campus's `ack_tasks: 0` is still a zero over an empty
-    # table until that lane lands; the same disclosure shape the D-081
-    # clause above models for `reassess_notice`.) The clock is the ROW'S OWN
+    # lifts for THIS arm. ~~The writers have NO PRODUCTION CALLER yet —
+    # the console dispatcher lane is unbuilt~~ — THE DISPATCHER LANE
+    # LANDED 2026-08-29 (his REC-1 lock, both organs): the console's
+    # gated `/dispatch` acts are the production callers, so a deployed
+    # campus's `ack_tasks` now measures real assignments the moment a
+    # seat makes one.) The clock is the ROW'S OWN
     # `ack_deadline` — the value a named human set at assignment; no
     # policy row, no borrowed number. The sweep performs Q-18 ②'s ruled
     # `assign_stale` action in the same three-writes shape: the task,

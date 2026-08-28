@@ -177,9 +177,13 @@ export const LEXICON: Record<string, string | null> = {
   'event:notice.withdrawn': 'Notice withdrawn', // A35-RAT 2026-08-14
   // The page lane's three words (founder-ratified 2026-08-28, 0120).
   // `null`, and deliberately: he ratified the SEALS, not sentences for
-  // them, and no console surface renders the pages ledger yet — the
-  // dispatcher lane (owed) is where the on-call will SEE and answer a
-  // page. §11-A35 carries all three onto the sheet until his hand.
+  // them. ~~No console surface renders the pages ledger yet~~ — the
+  // DISPATCHER LANE LANDED 2026-08-29 (Dispatch.tsx), where the on-call
+  // SEES and answers a page. Its rows render the pages TABLE's fields
+  // (subject_kind, channel, refs) in the machine voice; these three SEAL
+  // literals still reach a screen only through the card Ledger's chain
+  // rendering, which predates the lane. §11-A35 carries all three onto
+  // the sheet until his hand gives them sentences.
   'event:page.acknowledged': null,
   'event:page.sent': null,
   'event:page.stale_escalated': null,
