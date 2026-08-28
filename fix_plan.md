@@ -16042,3 +16042,37 @@ substance itself verified exact: nothing ratified beyond R1/R2/R3) →
 all six cured → pass-2 CONFIRM with the §0 sequence verified whole and
 delta confinement proven. Record:
 `evals/records/door-wh1-the-window-hour-2026-08-28.md`.
+
+═══════════════════════════════════════════════════════════════════════
+R-1 — THE STRAND REAPER: picked, recovered by the ruled path, timed
+═══════════════════════════════════════════════════════════════════════
+The residue arc's first movement (his council word, 2026-08-28).
+V-M07's still-open half closed for the TRUE class — the CRASH-strand
+(process death mid-pass · a failed best-effort landing · the
+seal/advance gap): the beat's queue now picks `understanding`; the
+ratified 240-min waiting clock times it; and the seal/advance gap takes
+walk.py's OWN ruled narrow recovery, built at the door's demand
+(`worker._recover_sealed_strand` → `_advance_to_triaged` ALONE — the
+atomicity discriminator needs no payload read; witnessed: exactly one
+completed event, zero ai_runs growth, and the pre-seal leg declines).
+
+DOORED THREE PASSES: (1) the arc's first cut re-told a STALE cause —
+the dirty-prompt strand was F-11-cured 2026-08-15 into triage_review;
+four sites rewritten with the history told straight (the door: "the
+machine is the authority"); (2) the naive retry overrode walk's ruled
+law (the forbidden second completed event) — the ruled recovery built
+instead; (3) the recovery's own new debt caught and disclosed. Record:
+`evals/records/door-r1-the-strand-reaper-2026-08-28.md`.
+
+⟢ **OWED, FOUNDER-LANE — A COUNCIL ITEM FOR HIS NEXT SITTING (the
+door's required docket):** THE CLASS — seal/advance-gap cards
+narrow-recovered into unratified-`triaged` are counted by organ 6,
+worked by nothing, timed by no clock, and reachable by no human lever
+(the override expects `routing_exception`; ratify starts from
+`triage_review`); the recovery typically fires on the first beat, so
+these cards leave the understanding clock's reach before it can tell a
+human. BOTH OPTIONS, BY NAME: (a) a waiting-clock arm for
+unratified-`triaged` per W14-4's birth-age law, or (b) a deterministic
+re-route from the sealed ai_runs claims — no model calls. Slipping
+either in without his word would widen a ratified clock's scope over a
+pre-existing population (the routing-raised backlog shares the limbo).

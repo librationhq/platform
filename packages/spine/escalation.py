@@ -63,7 +63,19 @@ from packages.spine.tenancy import assert_session_tenant
 #: ride `report.stale_escalated` (`stale_escalate`'s own literal — the
 #: bases below are exactly its guard's set, minus ACTIVE, whose waiting
 #: fact is the assignment clock that cannot be swept yet).
-_CARD_WAITING_BASES = ("received", "triage_review", "routing_exception")
+#: 'understanding' joined 2026-08-28 (R-1 — the claim REWRITTEN after
+#: the door caught a stale cause: the dirty prompt was F-11-cured into
+#: `triage_review` a fortnight before this arc). What actually rests
+#: here is the CRASH-STRAND — process death mid-pass, a failed
+#: best-effort landing, or the seal/advance gap the worker now recovers
+#: narrowly — and a healthy pass is seconds, so the ratified 240 minutes
+#: can only ever catch a strand. The worker re-picks the base each beat
+#: WHERE THE UNDERSTANDING SEAM IS CONFIGURED; on a campus whose seam is
+#: down (organ 1 reports `unconfigured` and picks nothing) THIS CLOCK IS
+#: THE ONLY COVER — which is the floor working, not a gap: silence
+#: noticed, a human told.
+_CARD_WAITING_BASES = ("received", "understanding", "triage_review",
+                       "routing_exception")
 
 
 def _clock_minutes(cur, key: str) -> dict:
