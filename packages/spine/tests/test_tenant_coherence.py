@@ -282,8 +282,12 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 32,
-            f"the governed foreign-key count moved to {governed} (was "
+            governed, 33,
+            f"the governed foreign-key count moved to {governed} (32 → 33 "
+            "on 2026-08-28: 0120's pages→cards edge, composite (tenant_id, "
+            "card_id) per the law — the page lane's tenancy-carrying FK; an "
+            "escalation-task page seals beside its card, a fold-quarantine "
+            "page carries NULL and the composite edge ignores it. Was "
             "32 since 2026-08-12: 0091's restore_reach_tasks→notices edge, "
             "composite (tenant_id, notice_id) per the law — the restore-reach "
             "slate's tenancy-carrying FK. Before: "
@@ -346,9 +350,13 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 324,
+            len(triggers), 336,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(322 → 324 on 2026-08-17: 0103's notices_template_fkey — the "
+            "(324 → 336 on 2026-08-28: 0120's page lane added THREE FKs ×4 "
+            "— oncall_contacts→tenants, pages→tenants, and the composite "
+            "pages→(tenant,card)s governed edge, each RI ENABLE ALWAYS "
+            "like all. Before: "
+            "322 → 324 on 2026-08-17: 0103's notices_template_fkey — the "
             "notice's (template_release, template_id) edge into the "
             "INSERT-only template store, D-086 piece 1, so a sealed selection "
             "stays resolvable forever. +2 and not +4 because only the "

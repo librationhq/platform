@@ -65,7 +65,11 @@ dead-letters VISIBLY on the §8.1 page list, never silently."*
 
 Both are mechanism, not ratified values, so they are mine to build —
 they are named here rather than built because they belong with the
-§8.1 page surface, which does not exist either.
+§8.1 page surface, ~~which does not exist either~~ — which exists since
+2026-08-28 for its RULED triggers (the page lane, the seam: open
+escalation tasks and fold quarantines); these dead-letter and
+retry-ceiling alarms are not among them, and wiring them is that
+surface's own future arc, not a default.
 
 **⚠ A FORK THAT LOOKED OPEN AND IS ALREADY SETTLED BY §5.7 ITSELF.**
 §5.7 also carries an ATOMICITY LAW — *"a domain-state mutation and its

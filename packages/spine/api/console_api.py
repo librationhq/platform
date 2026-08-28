@@ -558,8 +558,11 @@ def console_escalations(
     A READ, and only a read — and NOT a pretended NOC (canon §8.4:
     *"honest visibility, never a pretended NOC"*). There is no pager behind
     this; it surfaces the mark `notify/restore_reach.py` set (`high_need`)
-    because no paging channel exists in the repo and the honest T0 act is to
-    make the unreached-high-need undeniable on the console.
+    ~~because no paging channel exists in the repo~~ — the page lane
+    landed 2026-08-28 (`paging.py`, the seam), but the high-need class is
+    deliberately NOT wired to it (its ratified recipient is his fork, ⚑
+    on sheets/PAGE_LANE.md) — so the honest T0 act for THIS class is
+    still to make the unreached-high-need undeniable on the console.
 
     Seat-scoped like `/send-posture` — no card in the path, and **no flat
     404**: an empty queue is §7.1's calm best-state (no one unreached), a

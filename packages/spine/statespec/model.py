@@ -605,6 +605,12 @@ CLOSED_LITERALS = frozenset({
     "workorder.conflict_detected",
     "assign.assigned", "assign.acknowledged",  # Q-18 ratified (0084)
     "assign.stale_escalated",
+    # the page lane — founder RATIFIED 2026-08-28 (the lane's own council
+    # question under his "Prep + on-call page" + seam rulings; 0120 is
+    # the versioned schema act). Ledger-scoped like assign.*: no card-
+    # machine action reaches them, so closed-table members with no
+    # REFINEMENT row (report.received's own precedent).
+    "page.sent", "page.acknowledged", "page.stale_escalated",
     "impact.assessed", "impact.reassessed", "impact.expanded",
     "impact.danger_flagged",
     "notice.drafted", "notice.approved", "notice.withdrawn", "notice.rejected",

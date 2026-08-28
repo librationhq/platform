@@ -2330,6 +2330,42 @@ def main() -> int:
               "typed at the CHECK (a malformed hour and an unmodelled "
               "days word both refuse), the row under his ruling's word.")
 
+        # ── 0120: the page lane — both widened laws re-witnessed ──
+        # (a) the typed CHECK's new oncall_page_ack arm refuses a
+        # malformed value exactly as its ten siblings do.
+        psql("INSERT INTO spine.send_policy (policy_key, value, "
+             "ratified_by, ratified_at) VALUES ('oncall_page_ack', "
+             "'{\"minutes\": \"thirty\"}', 'probe', '2026-08-28');",
+             expect_fail=True, named="send_policy_value_is_typed")
+        # (b) card_scope after its widening: a card-free page seal
+        # WITHOUT its scope key refuses…
+        psql("INSERT INTO spine.events (tenant_id, seq, card_id, literal, "
+             "actor_type, actor_ref, payload, canonical_bytes, row_hash) "
+             f"VALUES ('{TENANT}', 999901, NULL, 'page.sent', "
+             "'system_job', 'probe', '{\"x\": 1}', "
+             "'\\x00'::bytea, '\\x00'::bytea);",
+             expect_fail=True, named="card_scope", user="postgres")
+        # …and a card-free literal OUTSIDE the enumerated list still
+        # refuses even WITH a scope key — the widening admitted three
+        # named words, not the wall.
+        psql("INSERT INTO spine.events (tenant_id, seq, card_id, literal, "
+             "actor_type, actor_ref, payload, canonical_bytes, row_hash) "
+             f"VALUES ('{TENANT}', 999902, NULL, 'notice.approved', "
+             "'system_job', 'probe', '{\"scope\": \"system\"}', "
+             "'\\x00'::bytea, '\\x00'::bytea);",
+             expect_fail=True, named="card_scope", user="postgres")
+        got = psql("SELECT (value->>'minutes') || '|' || "
+                   "(ratified_by LIKE 'BORROWED INTERIM%') "
+                   "FROM spine.send_policy WHERE policy_key = "
+                   "'oncall_page_ack';", user="postgres")
+        assert got == "30|true", (
+            f"0120: the oncall_page_ack row is {got!r}, not the named "
+            "30-minute borrow awaiting his version-2")
+        print("• 0120: the page lane's two widened laws hold — the ack "
+              "clock typed at the CHECK, card_scope admitting exactly "
+              "the three ratified page words card-free (scope required) "
+              "and nothing else, the seeded clock a NAMED borrow.")
+
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
     finally:

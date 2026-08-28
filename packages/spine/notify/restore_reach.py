@@ -147,16 +147,21 @@ written (the unruled channel, the unknown suppression word, the ghost
 recipient) all happen in the derivation, before this loop begins, so
 per-task transactions cost nothing there.
 
-**AND NO HUMAN IS TOLD BY THIS MODULE.** No paging channel exists anywhere
-in `packages/`: every outbound seam is a bare `typing.Protocol` with no
-provider behind it, `spine.staging_quarantine.paged_at` has been
-permanently NULL since 0002, and `dispatch.py` already records that *"the
-§8.1 page surface does not exist"*. So the founder's *"pages the named
-human immediately"* lands as `restore_reach_tasks.high_need = true` — a
-recorded, urgent MARK on a row a human must come look at. That is exactly
-what canon §8.4 promises for the pilot (*"honest visibility, never a
-pretended NOC"*) and it is not more. A reader must not take an open task
-for someone having been told.
+**AND NO HUMAN IS TOLD BY THIS MODULE.** ~~No paging channel exists
+anywhere in `packages/`~~ — **THE PAGE LANE LANDED 2026-08-28**
+(`paging.py`, under his "Prep + on-call page" + seam rulings): a paging
+channel now exists, on the seam, and `staging_quarantine.paged_at` — NULL
+since 0002 — is finally written by its quarantine arm. The original
+sentence, kept for the reason it was right: when it was written, taking
+an open task for someone having been told was the lie §8.4 exists to
+refuse. WHAT IS STILL TRUE OF THIS MODULE: it tells no one itself, and
+the founder's *"pages the named human immediately"* STILL lands only as
+`restore_reach_tasks.high_need = true` — a recorded, urgent MARK on a row
+a human must come look at. The high-need mark is NOT wired to the page
+lane: its ratified recipient is "the named human", not the on-call, and
+where that page lands is his fork, staged on sheets/PAGE_LANE.md (⚑). A
+reader must not take an open task — or an unwired mark — for someone
+having been told.
 
 **AND `high_need` MEANS `declared`, PINNED — R6, FLAG 6.** The mark is
 not decided here or in the criteria engine's own head: it is one
@@ -224,7 +229,8 @@ _REACHED = ("gateway_accepted", "carrier_delivered", "confirmed_read")
 _TIMEOUT_ROW = {"sms": "channel_timeout_sms", "email": "channel_timeout_email"}
 
 #: The two behaviour rows. They are read, not decoration: there is no
-#: delayed-open mechanism and no pager in this repo, so a row saying
+#: delayed-open mechanism, and the pager that now exists (the page lane,
+#: 2026-08-28) carries no ruled trigger for these rows — so a row saying
 #: anything but "immediate" could only be silently ignored — and a policy
 #: an operator sets that the machine ignores is worse than no policy.
 _IMMEDIATE_ROW = ("restore_reach_opens_at_timeout",
@@ -336,9 +342,10 @@ def _policy(cur) -> dict[str, int]:
         if not rows[key]["immediate"]:
             raise ValueError(
                 f"{key} says the act is NOT immediate, and nothing in this "
-                "repo can delay it — there is no scheduled-open mechanism "
-                "and no pager. Refusing rather than silently ignoring a "
-                "policy a human set")
+                "repo can delay it — there is no scheduled-open mechanism, "
+                "and the page lane's ruled triggers do not include this "
+                "act. Refusing rather than silently ignoring a policy a "
+                "human set")
     return {ch: int(rows[key]["minutes"]) for ch, key in _TIMEOUT_ROW.items()}
 
 

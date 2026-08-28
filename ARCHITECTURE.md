@@ -999,7 +999,14 @@ sealed against the card the re-entry mints, beside the `report.received`
 that arrival stages with the REPORTER as its actor)* ·
 `anchor.` superseded · `access.` member_view ·
 export_generated · export_superseded · audience_viewed · door_answered ·
-holder_registered. **A literal not in this table does not exist; adding
+holder_registered · **`page.` sent · acknowledged · stale_escalated**
+*(new namespace, ratified by the founder 2026-08-28 — the page lane's own
+council question under his "Prep + on-call page" and seam rulings — and
+minted in 0120: after hours a breach reaches the one on-call human. The
+sweep's two words are system acts; `acknowledged` is the on-call's own
+NAMED act, seated in the fold's human-act census. Card-scoped beside an
+escalation task's card; system-scoped — payload `scope` — for a
+fold-quarantine page, which has none)*. **A literal not in this table does not exist; adding
 one is a versioned schema act.**
 
 #### Appeals + the door

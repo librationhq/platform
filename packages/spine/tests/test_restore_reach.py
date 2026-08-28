@@ -488,11 +488,12 @@ class RestoreReach(unittest.TestCase):
 
     def test_the_HIGH_NEED_person_is_MARKED_and_the_others_are_NOT(self):
         """The founder's fourth clause: an unreached high-need person
-        *"pages the named human immediately at timeout"*. No paging
-        channel exists in this repo — every outbound seam is a bare
-        Protocol — so the page IS this mark, and a mark that is wrong in
-        the safe-looking direction (false) is the §5.5 most-at-risk person
-        going into the queue as ordinary.
+        *"pages the named human immediately at timeout"*. The page
+        lane (2026-08-28) carries no ruled trigger for the high-need
+        class — where that page lands is his fork, ⚑ on
+        sheets/PAGE_LANE.md — so the page IS still this mark, and a mark
+        that is wrong in the safe-looking direction (false) is the §5.5
+        most-at-risk person going into the queue as ordinary.
 
         SABOTAGE (the high-need read dropped, all tasks `high_need =
         false`): this test is the only one that goes red, which is why it
@@ -951,10 +952,10 @@ class RestoreReach(unittest.TestCase):
 
     def test_a_NON_IMMEDIATE_ruling_REFUSES_because_nothing_can_honor_it(self):
         """The two behaviour rows are read, not decoration. There is no
-        delayed-open mechanism and no pager anywhere in `packages/`, so a
-        row that said "wait 5 minutes" could only be silently ignored —
-        and a policy row an operator sets that the machine ignores is
-        worse than no row at all."""
+        delayed-open mechanism, and the page lane (2026-08-28) carries no
+        ruled trigger for these rows, so a row that said "wait 5 minutes"
+        could only be silently ignored — and a policy row an operator
+        sets that the machine ignores is worse than no row at all."""
         n = self._notice("main", members=["rr-immediate"])
         self._row(n, "rr-immediate", "sms", "failed", ago_minutes=31)
         try:

@@ -16232,3 +16232,18 @@ drafts (EXPORT_FORMAT.md + the ⚑ README) · then the BUILD-QUIET WINDOW
 at tip (freeze → books ratified against the frozen tip → measure) →
 his 16-well interview → the crucible against the deployed machine.
 Dossier: scratchpad/FOURTEENTH_DOSSIER.md (delivered).
+
+⟢ THE PAGE LANE (2026-08-28, built under the handoff): his three rulings
+in one sitting — the arc ("Prep + on-call page", standing), the channel
+(THE SEAM, council), the vocabulary (page.sent / page.acknowledged /
+page.stale_escalated ratified into §5.7's closed table via 0120). The
+lane: 0120 (oncall_contacts one-per-campus · pages ledger one-per-
+subject · oncall_page_ack clock BORROWED from seed #12, v2 = his
+number) · paging.py (window-gated sending arms over open escalation
+tasks + fold-quarantined rows [the F5 owed pager — 0002's paged_at
+finally written]; window-blind stale arm sealing cascade:
+none_configured, §8.4) · worker organ 8 behind the window seam ·
+registry seatings (CLOSED_LITERALS + HUMAN_ACT_LITERALS) · ten
+witnesses (test_paging.py). ⚑ mappings staged on sheets/PAGE_LANE.md
+for his read (trigger set breadth · borrow · no-cascade · seam honesty
+· console surface = the dispatcher lane, next).
