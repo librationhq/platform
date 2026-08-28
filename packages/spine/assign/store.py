@@ -1,20 +1,17 @@
 """§5.4's assignment sub-machine, on `spine.assignment_states` (0007).
 
-**WHAT THIS MODULE DOES NOT DO, FIRST — AND IT IS THE HALF §5.4 CALLS
-CONSTITUTIONAL.** Nothing here SEALS anything, and nothing here escalates
-a stale assignment. Not by oversight — **the ratified vocabulary has no
-literal for either move**, and inventing one is a schema act, not a code
-edit (`0002`'s table is closed law; `X-16`: a literal not in the table
-does not exist).
-
-Measured, not assumed — `0002` carries 75 literals and exactly one
-`assign.*`:
-
-  * there is **no** `assign.assigned` and **no** `assign.acknowledged`.
-    Nothing in the other 74 honestly covers "a dispatcher assigned this
-    card" or "the assignee acknowledged". **This is the real blocker,
-    and it blocks only the WRITE PATH's seals.**
-  * `assign.stale_escalated` — RATIFIED, and reached by no action.
+~~**WHAT THIS MODULE DOES NOT DO, FIRST…** Nothing here SEALS anything,
+and nothing here escalates a stale assignment~~ — **RETIRED 2026-08-28
+(R-2; the R-2 door caught this header still standing over the seals its
+own diff added).** Both halves are BUILT now: `assign_card` and
+`acknowledge` seal their acts (`assign.assigned` / `assign.acknowledged`
+— ratified by **0084**, which also retired this header's old "there is
+no assign.assigned" sentence) in the same transaction as their CAS, and
+the ack escalation is `escalation.py`'s third arm performing Q-18 ②'s
+ruled `assign_stale` (ruled 2026-08-27; the "unmade DESIGN choice" the
+paragraph below records was MADE). What stays true from the old header:
+`0002`'s table is closed law (X-16), and the seals carry only ratified
+words.
 
 **A DOOR CORRECTED AN EARLIER VERSION OF THIS PARAGRAPH AND IT MATTERS.**
 It said the ESCALATION was blocked by the same vocabulary collision.
@@ -38,18 +35,20 @@ their *"seals ride the CMMS projection"* — which is true of the case
 `0040` built and **false of the case §5.4's first sentence names, "where
 it lives with us", which is exactly this module.**
 
-Three ratified things collide, so the collision goes to the founder
-(Q-18) instead of being resolved by whoever is typing. **WHEN TWO LAWS
-YOU WROTE COLLIDE, RECORD THE CONFLICT.** Until it is ruled:
+Three ratified things collided, and the collision WENT to the founder
+(Q-18) instead of being resolved by whoever was typing — **WHEN TWO LAWS
+YOU WROTE COLLIDE, RECORD THE CONFLICT.** He ruled it (② — the NEW
+`assign_stale` action, 2026-08-27), and R-2 executed both halves
+(2026-08-28):
 
-  * the ROW is the record — `assigned_at`, `ack_deadline`,
-    `acknowledged_at` make §5.4's "clocked" true and its "sealed" false,
-    and this docstring is the only place that says so honestly;
-  * `stale_assignments()` DETECTS and does not act. The escalation —
-    seal + `spine.escalation_tasks` row + the card's `stale_pending`,
-    which is what makes an open escalation block the terminal gate — is
-    **BLOCKED**, and half of it would be worse than none: a task nobody
-    is told about, or a seal the refinement map calls something else.
+  * the ROW **and the CHAIN** are the record now — §5.4's "clocked and
+    sealed" is whole: `assigned_at`/`ack_deadline`/`acknowledged_at`
+    clock it here, and the two seals above carry each act with the
+    human's own name;
+  * the escalation LIVES in `escalation.py`'s third arm — task + ruled
+    literal + `stale_pending` in one transaction, clocked by each row's
+    own `ack_deadline`. `stale_assignments()` below remains a detector
+    with no production caller (its docstring tells its own truth).
 
 **AND THE DETECTOR RETURNS NO PERSON.** `Stale` carries card ids and
 clocks only. A list of (worker, card) pairs across cards IS a cross-card
@@ -59,6 +58,8 @@ TIME, from the card it is escalating. The door that refused `faf2a20`
 found this exact shape one layer up; it is not rebuilt here.
 """
 from __future__ import annotations
+
+import json
 
 from dataclasses import dataclass, fields
 
@@ -180,6 +181,21 @@ def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
                     "(the CMMS side owns `reassigned`), so re-assigning "
                     "is a decision somebody must make, not a write that "
                     "quietly wins")
+            # §5.4's "clocked AND SEALED" — the sealed half at last
+            # (R-2, 2026-08-28: the write-path seal the fork's sentinel
+            # held open since the vocabulary was ratified). Same
+            # transaction as the CAS: the state and its record land
+            # together or not at all. Actor "human" — 0002's ratified
+            # word (the M5a corpse: any other word quarantines at the
+            # fold and the act leaves no permanent record).
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, 'assign.assigned', %s)",
+                (tenant_id, card_id, json.dumps({
+                    "assignment_id": str(row[0]),
+                    "assignee": assignee_ref, "by": assigned_by,
+                    "ack_deadline": ack_deadline.isoformat(),
+                    "_actor": {"type": "human", "ref": assigned_by}})))
             return str(row[0])
 
 
@@ -200,9 +216,21 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
                 "UPDATE spine.assignment_states "
                 "SET state = 'assignee_acknowledged', acknowledged_at = %s, "
                 "    updated_at = %s "
-                "WHERE tenant_id = %s AND card_id = %s AND state = 'assigned'",
+                "WHERE tenant_id = %s AND card_id = %s AND state = 'assigned' "
+                "RETURNING assignee_ref",
                 (now, now, tenant_id, card_id))
-            if cur.rowcount != 1:
+            acked = cur.fetchone()
+            if acked is not None:
+                # the ack's seal (R-2): the assignee's own statement, in
+                # the same transaction as the state it makes true.
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES "
+                    "(%s, %s, 'assign.acknowledged', %s)",
+                    (tenant_id, card_id, json.dumps({
+                        "by": acked[0],
+                        "_actor": {"type": "human", "ref": acked[0]}})))
+            if acked is None:
                 cur.execute("SELECT state FROM spine.assignment_states "
                             "WHERE tenant_id = %s AND card_id = %s",
                             (tenant_id, card_id))
@@ -221,19 +249,27 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
 def stale_assignments(conn, *, tenant_id: str, now) -> list[Stale]:
     """Assignments whose ack deadline has passed with no acknowledgment.
 
-    **THIS DETECTS AND DOES NOT ACT.** §5.4's escalation — *"visible
-    escalation to backup owner + manager (`assign.stale_escalated`)"*, the
-    repair-side analog of floor 4 where *"delay never becomes a quiet
-    veto"* — is blocked on the §5.9 DESIGN choice this module's header
-    records (which action carries the ratified literal), **not on the
-    vocabulary**. Until it is made, delay IS a quiet veto here. Naming this `stale_assignments` rather than `escalate_stale`
-    is deliberate: a function named for an act it does not perform is how
-    a caller comes to believe someone was told.
+    **THIS DETECTS AND DOES NOT ACT — and since 2026-08-28 the ACTING
+    lives elsewhere.** §5.4's escalation — *"visible escalation to backup
+    owner + manager (`assign.stale_escalated`)"* — was blocked on the
+    §5.9 design choice; ② ruled it and `escalation.py`'s third arm
+    performs it. Naming this `stale_assignments` rather than
+    `escalate_stale` stays deliberate, and this function is now a
+    ZERO-CALLER detector outside its own witnesses — kept as the typed,
+    person-free read §5.4 may yet want a surface for, said plainly
+    rather than left to read as load-bearing.
 
-    `escalated_at IS NULL` is in the predicate and **nothing writes that
-    column yet** — it is the seam the escalation will use so a sweep
-    re-running cannot re-escalate. A cadence is not a change. It is
-    witnessed directly (a row carrying an `escalated_at` is skipped),
+    **THE BUILT ARM'S SEMANTIC DIVERGES FROM THIS FUNCTION'S SEAM, and
+    the divergence is the design (the R-2 door's B2, disclosed):**
+    `escalated_at IS NULL` is in THIS predicate and **nothing writes
+    that column** — it was the seam a once-ever escalation would use.
+    The landed arm deliberately does NOT use it: it NAGS-UNTIL-ACKED —
+    a resolved `assignment_ack` task RE-OPENS on the next sweep while
+    the ack is still owed (0115's one-open-per-kind index permits a new
+    open task after resolve), because floor 4's debt re-arms until the
+    condition clears; a once-ever escalation on a still-unacked
+    assignment would be the quiet veto with a receipt. A row carrying an
+    `escalated_at` being skipped HERE is still witnessed directly,
     because an unexercised clause is decoration a later hand deletes.
 
     **`acknowledged_at IS NULL` IS DELIBERATELY ABSENT.** It was here,

@@ -22,11 +22,13 @@ which 0115's `stale_blocks_terminals` CHECK makes a real wall: a card
 carrying an open escalation cannot reach any terminal until a named human
 answers the clock).
 
-**WHAT THIS SWEEP DOES *NOT* MEASURE, said in its own voice rather than
-discovered later:** the ASSIGNMENT ack clock (Q-18 ②'s `assign_stale`,
-now a ratified action) is not swept, because nothing in production
-creates `spine.assignment_states` rows yet — a sweep over that table
-would run correctly over nothing and report a calm campus, *"the most
+**~~WHAT THIS SWEEP DOES NOT MEASURE~~ — THE ACK ARM LIFTED
+2026-08-28 (R-2):** the refusal above was written when nothing created
+`spine.assignment_states` rows; `assign/store.py` now SEALS both acts,
+so the assignment-ack clock is swept (the third arm below, clocked by
+each row's own `ack_deadline`). The original sentence, kept for the
+reason it was right: a sweep over a writerless table *would run
+correctly over nothing and report a calm campus, "the most
 dangerous possible lie."* The action and its literal are law; its sweep
 arm lands with the assignment writer. Seed #16's correction clock waits
 for its lane the same way. (The `pending_approval` state is NOT such a
@@ -172,7 +174,41 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             # must not claim a finer clock than the one that ran.
             payload={"base": base, "clock_minutes": waiting["minutes"],
                      "card_created_at": since.isoformat()})
-    return {"notice_tasks": opened_notices, "card_tasks": opened_cards}
+    # ── the ASSIGNMENT-ACK clock: §5.4's promise, measurable at last ──
+    # (R-2, 2026-08-28: the table has a WRITE PATH now — assign/store.py
+    # seals both acts — so the calm-campus refusal this module carried
+    # lifts for THIS arm. Said whole: the writers have NO PRODUCTION
+    # CALLER yet — the console dispatcher lane is unbuilt — so a
+    # deployed campus's `ack_tasks: 0` is still a zero over an empty
+    # table until that lane lands; the same disclosure shape the D-081
+    # clause above models for `reassess_notice`.) The clock is the ROW'S OWN
+    # `ack_deadline` — the value a named human set at assignment; no
+    # policy row, no borrowed number. The sweep performs Q-18 ②'s ruled
+    # `assign_stale` action in the same three-writes shape: the task,
+    # the ratified literal `assign.stale_escalated`, the axis.
+    opened_acks = 0
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT a.card_id, a.assignment_id, a.assignee_ref, "
+            "       a.ack_deadline "
+            "FROM spine.assignment_states a "
+            "JOIN spine.cards c ON c.tenant_id = a.tenant_id "
+            "  AND c.card_id = a.card_id "
+            "WHERE a.tenant_id = %s AND a.state = 'assigned' "
+            "  AND a.ack_deadline < now() "
+            "  AND c.base NOT IN ('resolved','closed_unverified',"
+            "'closed_not_campus','merged')",
+            (tenant_id,))
+        unacked = cur.fetchall()
+    for card_id, assignment_id, assignee, deadline in unacked:
+        opened_acks += _open(
+            conn, tenant_id=tenant_id, card_id=str(card_id),
+            kind="assignment_ack", literal="assign.stale_escalated",
+            payload={"assignment_id": str(assignment_id),
+                     "assignee": assignee,
+                     "ack_deadline": deadline.isoformat()})
+    return {"notice_tasks": opened_notices, "card_tasks": opened_cards,
+            "ack_tasks": opened_acks}
 
 
 def _open(conn, *, tenant_id, card_id, kind, literal, payload) -> int:

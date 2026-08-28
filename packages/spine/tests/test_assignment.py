@@ -498,14 +498,17 @@ class AssignmentSchema(unittest.TestCase):
                          "the detector's shape changed: any new field "
                          "must be ruled person-shaped or not, here")
 
-    def test_NOTHING_IN_THIS_MODULE_SEALS_ANYTHING_AND_THAT_IS_THE_GAP(self):
-        """**A witness for what is STILL missing.** The founder ruled Q-18
-        (card 9, 2026-08-09) and 0084 gave the vocabulary its words —
-        `assign.assigned` and `assign.acknowledged` now EXIST. What does
-        not yet exist is the SEALING: this write path still stages no
-        event, so §5.4's "clocked and sealed" remains half-kept — clocked
-        here, sealed nowhere. This test keeps THAT the known gap; it
-        changes again only when the resolve machinery actually seals."""
+    def test_THE_WRITE_PATH_SEALS_BOTH_ACTS_and_the_mapping_gap_stays_known(self):
+        """**THE SENTINEL'S SECOND FIRING, REWRITTEN AS ITS OWN MESSAGE
+        DEMANDED (R-2, 2026-08-28).** This witness was born
+        `test_NOTHING_IN_THIS_MODULE_SEALS_ANYTHING_AND_THAT_IS_THE_GAP`
+        and asserted the write path staged NOTHING — §5.4's "clocked and
+        sealed" half-kept. R-2 built the seals, so the witness now
+        DEMANDS them: both acts stage their literals with the human's
+        own name under 0002's ratified actor word, in the same
+        transaction as the state they record. (First firing: 2026-08-27,
+        the M2 gate, when ② mapped `assign_stale` — the history is in
+        this block's own prior wording, in git.)"""
         card = self._blank()
         assign_card(self.conn, tenant_id=T1, card_id=card,
                     assignee_ref="seat-locksmith-day",
@@ -513,44 +516,75 @@ class AssignmentSchema(unittest.TestCase):
                     ack_deadline=NOW + timedelta(minutes=30), now=NOW)
         acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
         with self.conn.cursor() as cur:
-            cur.execute("SELECT literal FROM spine.event_staging WHERE "
-                        "tenant_id = %s AND card_id = %s", (T1, card))
-            self.assertEqual([], cur.fetchall(),
-                             "the write path sealed something — if a "
-                             "literal was ratified, map it in REFINEMENT "
-                             "and rewrite this witness to demand it")
-        # **THE SENTINEL FIRED AND WAS REWRITTEN, exactly as it demanded
-        # (2026-08-27, the M2 landing gate).** This block used to assert
-        # all THREE assign literals unmapped; THE THIRTEENTH COUNCIL's
-        # Q-18 ② execution mapped `assign.stale_escalated` to the NEW
-        # `assign_stale` action, the gate went RED here, and the message
-        # said "rewrite this witness to demand it." So it demands it:
+            cur.execute("SELECT literal, payload FROM spine.event_staging "
+                        "WHERE tenant_id = %s AND card_id = %s "
+                        "ORDER BY created_at, staging_id", (T1, card))
+            rows = cur.fetchall()
+        self.assertEqual([lit for lit, _ in rows],
+                         ["assign.assigned", "assign.acknowledged"],
+                         "§5.4's two acts must seal, in their order — "
+                         "the pre-R-2 write path staged NOTHING")
+        assigned, acked = rows[0][1], rows[1][1]
+        self.assertEqual(assigned["_actor"],
+                         {"type": "human", "ref": "dispatch.rivera"},
+                         "the dispatcher's act carries the dispatcher")
+        self.assertEqual(assigned["assignee"], "seat-locksmith-day")
+        self.assertEqual(acked["_actor"],
+                         {"type": "human", "ref": "seat-locksmith-day"},
+                         "the ack is the ASSIGNEE's own statement")
+        # the ruled mapping stands exactly as ② chose it:
         from packages.spine.statespec.model import REFINEMENT
         self.assertEqual(
             REFINEMENT.get("assign_stale"), ("assign.stale_escalated",),
             "Q-18 ②'s ruled carrier is gone or widened — the NEW action "
             "carries exactly this one literal (the one-literal-per-action "
             "invariant the ruling chose over widening stale_escalate)")
-        # …while the OTHER TWO stay unmapped, and THAT remains the known
-        # gap this witness holds open: their sealing is the write path's
-        # (assign_card/acknowledge staging their own events), which is
-        # still unbuilt — as is the assignment-clock SWEEP arm, which
-        # escalation.py declines to run over a table nothing populates
-        # ("a calm campus over an empty table is the most dangerous
-        # possible lie"). When the write path seals, BOTH assertions
-        # above and below change together.
+        # …while assigned/acknowledged stay UNMAPPED, and that is now the
+        # DISCLOSED shape, not a gap: they are sub-machine events of
+        # `spine.assignment_states`, and CardState carries NO assignment
+        # axis — minting one (guards, terminals interaction, state-space
+        # growth) is a FOUNDER-LANE statespec decision, not a build's.
+        # The tripwire stays armed for that ruling's day:
         mapped = {lit for lits in REFINEMENT.values() for lit in lits}
         for lit in ("assign.assigned", "assign.acknowledged"):
             self.assertNotIn(
                 lit, mapped,
-                f"{lit} is now mapped to an action — the write-path seal "
-                "is arriving, so BUILD it and rewrite this witness to "
-                "demand it")
+                f"{lit} is now mapped to an action — the assignment AXIS "
+                "was ruled, so rewrite this witness to demand the "
+                "mapping's shape")
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.event_literals WHERE "
                         "literal = 'assign.stale_escalated'")
             self.assertEqual(cur.fetchone()[0], 1,
                              "assign.stale_escalated left the closed table")
+
+    def test_the_sealed_acts_REACH_THE_PERMANENT_CHAIN(self):
+        """**THE M5a LESSON, APPLIED AT BIRTH: staging is not the record;
+        the CHAIN is.** Both acts fold clean under 0002's actor
+        vocabulary and land in spine.events with the humans' own names —
+        the witness the release arc had to learn by corpse, written here
+        before any gate could drive one."""
+        from packages.spine.store.fold import fold_staging
+        card = self._blank()
+        assign_card(self.conn, tenant_id=T1, card_id=card,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=card, now=NOW)
+        out = fold_staging(self.conn, tenant_id=T1)
+        self.assertEqual(out["quarantined"], 0,
+                         "an assignment seal POISONED at the fold — the "
+                         "act left no permanent record")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT literal, actor_type, actor_ref FROM spine.events "
+                "WHERE tenant_id = %s AND card_id = %s ORDER BY seq",
+                (T1, card))
+            self.assertEqual(cur.fetchall(),
+                             [("assign.assigned", "human",
+                               "dispatch.rivera"),
+                              ("assign.acknowledged", "human",
+                               "seat-locksmith-day")])
 
     def test_AN_ASSIGNMENT_WRITE_CANNOT_CROSS_A_TENANT(self):
         """The write path, not just the schema: `assign_card` takes a

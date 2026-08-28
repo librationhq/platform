@@ -83,6 +83,12 @@ HUMAN_ACT_LITERALS = frozenset({
     "report.dispositioned",
     "report.received",         # intake/intake.py — the REPORTER's own filing
     "quarantine.readmitted",   # intake/damper.py — 0102's named reversal
+    # assign/store.py (R-2, 2026-08-28) — §5.4's two named-human acts,
+    # sealed at last: the dispatcher's assignment and the assignee's own
+    # acknowledgment. The fork's sentinel held this gap open since the
+    # vocabulary was ratified.
+    "assign.assigned",
+    "assign.acknowledged",
     # triage/release.py (M5a, ruling ④) — the operator's acknowledgment
     # that the person reached the emergency channel; the act that
     # releases §5.8's hold. The machine's sibling literals

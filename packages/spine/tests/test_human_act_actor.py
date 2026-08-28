@@ -206,6 +206,9 @@ HUMAN_ACTOR_SITES = {
     # QUARANTINED at the fold; the through-the-fold witness in
     # test_overlay_release holds the whole journey now.
     "triage/release.py": (1, ("redirect.handoff_confirmed",)),
+    # R-2 (2026-08-28): §5.4's write path seals — TWO mentions, the
+    # dispatcher's act and the assignee's own.
+    "assign/store.py": (2, ("assign.assigned", "assign.acknowledged")),
     "workorder/store.py": (1, ("workorder.linked",)),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # `store/fold.py` is the refusal itself — the one site that ASKS the
@@ -244,6 +247,11 @@ _HUMAN_ACT_PAYLOADS = {
                        "ratification_reason": "the only step-free route"},
     "report.dispositioned": {"disposition": "not_campus",
                              "disposition_reason": "the city's road, not ours"},
+    # R-2: §5.4's two acts.
+    "assign.assigned": {
+        "assignment_id": "a-1", "assignee": "seat-locksmith-day",
+        "by": "dispatch.rivera", "ack_deadline": "2026-08-28T10:00:00+00:00"},
+    "assign.acknowledged": {"by": "seat-locksmith-day"},
     # M5a (ruling ④): the operator's acknowledgment that the person
     # reached the emergency channel — the act that releases §5.8's hold.
     "redirect.handoff_confirmed": {

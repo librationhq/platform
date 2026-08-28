@@ -16076,3 +16076,35 @@ unratified-`triaged` per W14-4's birth-age law, or (b) a deterministic
 re-route from the sealed ai_runs claims — no model calls. Slipping
 either in without his word would widen a ratified clock's scope over a
 pre-existing population (the routing-raised backlog shares the limbo).
+
+═══════════════════════════════════════════════════════════════════════
+R-2 — THE ASSIGNMENT LANE: clocked AND sealed (F-W21's write-path half)
+═══════════════════════════════════════════════════════════════════════
+The residue arc's second movement. §5.4's "clocked and sealed" is WHOLE:
+assign_card and acknowledge seal their acts in the same transaction as
+their CAS — the dispatcher's name on the assignment, the ASSIGNEE's own
+name on the ack — under 0002's ratified word, seated HUMAN at the fold,
+witnessed THROUGH the fold (the M5a lesson applied at birth). The ack
+clock is escalation.py's third arm: overdue unacked assignments perform
+Q-18 ②'s ruled assign_stale, clocked by each row's OWN ack_deadline (a
+named human's number). The F-W21 sentinel fired its second time and was
+rewritten as its own message demanded; the calm-campus refusal lifted
+in place with its reason kept. NAG-UNTIL-ACKED is the disclosed design,
+door-graded SOUND ("a once-ever escalation would let one operator's
+'handled' permanently silence a still-owed ack — the quiet veto with a
+receipt").
+
+DOORED: pass-1 REFUSE — the mechanics graded CONFIRM-quality, but the
+module header still swore "Nothing here SEALS anything" over the seals
+the diff itself added, and the once-ever-seam promise diverged
+undisclosed from the built nag semantic. Both retired/disclosed in the
+dated style; pass-2 CONFIRM with delta confinement proven AST-level.
+Record: `evals/records/door-r2-the-assignment-lane-2026-08-28.md`.
+
+⟢ OWED, NAMED: (1) the console DISPATCHER LANE — the writers'
+production caller (until it lands, a deployed campus's ack_tasks: 0 is
+a zero over an empty table, said at the arm); (2) the ASSIGNMENT-AXIS
+mapping — founder-lane statespec decision, the sentinel's tripwire
+armed; (3) a re-open-after-resolve witness for ALL escalation arms (the
+semantic is written law now; the suite pins it nowhere) — a later
+slice.

@@ -313,6 +313,47 @@ class StaleClock(unittest.TestCase):
                         "AND card_id=%s", (TENANT, card))
             self.assertEqual(cur.fetchone()[0], "understanding")
 
+    # ── R-2: the ASSIGNMENT-ACK clock (the third arm) ─────────────────
+    def _assigned(self, minutes_overdue=0, acked=False):
+        from datetime import timedelta, timezone, datetime as dt
+        card = self._card(base="active")
+        now = dt.now(timezone.utc)
+        deadline = now - timedelta(minutes=minutes_overdue)
+        from packages.spine.assign.store import assign_card, acknowledge
+        assign_card(self.conn, tenant_id=TENANT, card_id=card,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=deadline,
+                    now=now - timedelta(minutes=minutes_overdue + 1))
+        if acked:
+            acknowledge(self.conn, tenant_id=TENANT, card_id=card,
+                        now=now)
+        return card
+
+    def test_an_UNACKED_assignment_past_its_deadline_ESCALATES(self):
+        """**Q-18's original clause, MEASURED AT LAST (R-2).** The sweep
+        performs ②'s ruled `assign_stale`: the task, the ratified
+        literal, the wall — clocked by the row's OWN ack_deadline, the
+        number a named human set. RED-first: pre-R-2 the arm did not
+        exist and the sweep returned no ack_tasks key."""
+        card = self._assigned(minutes_overdue=30)
+        out = self._sweep()
+        self.assertEqual(out.get("ack_tasks"), 1,
+                         "the overdue ack was not escalated")
+        self.assertIn(("assignment_ack", True), self._tasks(card))
+        self.assertTrue(self._stale(card))
+        staged = [lit for lit, _ in self._staged(card)]
+        self.assertIn("assign.stale_escalated", staged,
+                      "②'s ruled literal did not seal")
+
+    def test_an_ACKED_assignment_is_NOT_swept(self):
+        card = self._assigned(minutes_overdue=30, acked=True)
+        out = self._sweep()
+        self.assertEqual(out.get("ack_tasks", 0), 0,
+                         "an acknowledged assignment escalated — the "
+                         "clock ran past the ack that stopped it")
+        self.assertEqual(self._tasks(card), [])
+
     # ── THE WALL: stale_pending BLOCKS terminals, at the STORE ────────
     def test_an_OPEN_escalation_BLOCKS_closing_the_card_as_a_409(self):
         """**0115's `stale_blocks_terminals`, FIRED FOR THE FIRST TIME
