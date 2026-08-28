@@ -16145,3 +16145,46 @@ member surface tells the truth about the window ("reviewed when the
 office opens at 8; urgent concerns escalated to on-call staff
 tonight"). (3) Midnight-spanning windows unmodelled — the loud
 never-opens refusal is the night-shift design's named landing spot.
+
+═══════════════════════════════════════════════════════════════════════
+R-4 — SCREEN 2 · STORM: the queue, drawn whole (the locked build)
+═══════════════════════════════════════════════════════════════════════
+The residue arc's fourth movement, LOCKED by him 2026-08-11 ("build
+it"): GET /api/console/queue — served since 0015→0038, fetched by
+NOTHING — is on the operator's screen at last, in the ceremony's own
+atoms on the proven ground, the WHOLE page contract (the §5.8 assist
+banner verbatim — "so the surface and the record say the same words" —
+the backlog behind the page, shown-vs-total), the brief in Voice 1's
+drawn grammar with the needs clause in L117's register, the three
+content states as different facts (the member's own act outranking the
+shield), the served order kept ("the law sorts, the surface obeys"),
+loading-is-nothing, and every build sentence ⚑-flagged for his hand.
+
+DOORED THREE PASSES: the axe tooth caught a heading before the door
+did; pass 1 refused seven blockers (the half-contract · an invented q*
+dialect against C5-8's "inventing no visual language he did not draw" ·
+false authorities on the age helper and §11-A4 · the unrouted shell
+read · an unratified loading state · unflagged chrome); pass 2 refused
+the rebuild's two residues (the rows off the LEDGERED ground — §11-A9's
+class — and the first-ever brief in a list against Voice 1's law);
+pass 3 CONFIRM with six sabotage-kills on six mutations. Record:
+`evals/records/door-r4-screen-2-storm-2026-08-28.md`.
+
+⟢ OWED, NAMED: (1) THE ACT CEREMONIES arc — ratify / not-campus /
+handoff SURFACES in the escalations grammar with the seat's name (the
+queue invites them; drawing the acts is a different right). (2) His ⚑
+sentence list — every build-authored word on the screen, for his hand
+(§11-A42's sweep). (3) ⌁ THE STORM-DAY ORDERING QUESTION — whether the
+queue belongs above the quarantine when the storm is real; the shell's
+mount comment raises it and points HERE; unruled, his. (4) A5b — the
+explicit loading state stays his open flag; the screen ships
+loading-is-nothing per §7.2.
+
+⟢ **CORRECTION (R-4, 2026-08-28): THE LEXICON TOOTH CAUGHT WHAT THREE
+DOOR PASSES DID NOT.** The landing's RED was the console's own lexicon
+sentinel — a `?? ''` in Storm's words() composed an orphan sentence at
+the call site, the exact class the retired row 12 existed to end. Cured:
+the wire's own word rides raw (string|null, no fallback anywhere), the
+honest null case named (JSX renders null as nothing — a blank, never an
+invented word), the contract verified to the row-vs-card scoping edge.
+Micro-doored CONFIRM. Verdicts: door-r4-screen-2-storm-2026-08-28.md.

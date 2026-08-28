@@ -6,6 +6,7 @@ import { CaseRoom } from './CaseRoom'
 import { Escalations } from './Escalations'
 import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
+import { Storm } from './Storm'
 import { hasVisibleCharacter } from './reason'
 
 // THE OPERATOR CONSOLE'S SHELL — pilot arc A · phase 1B, the first React
@@ -818,6 +819,25 @@ export function ConsoleShell() {
               nobody is signed in (DON'T 11). It is only a LABEL — the
               operator the server records comes from the signed cookie. */}
           <Quarantine seat={seat.at === 'in' ? seat.who : null} />
+          {/* SCREEN 2 · STORM — the operator queue, drawn whole (LOCKED by
+              the founder 2026-08-11 "build it"; landed R-4, 2026-08-28:
+              GET /api/console/queue, §10's read, BUILT server-side since
+              0015→0038 and fetched by nothing until this line). It stands
+              THIRD, and the ordering extends C5-8's own reason rather
+              than inventing one: an unreached PERSON (the last inch)
+              outranks a destroyed RECORD (the quarantine), and both
+              outrank the WORK QUEUE — the queue is what the seat does
+              next; the two cards above are what must never wait for it.
+              FLAGGED for his eye, not ruled here (its own flag — a
+              first cut mis-filed it under §11-A4, which asks about the
+              RAIL, not section order): whether the queue belongs above
+              the quarantine on a storm day is an unfiled ordering
+              question this comment raises and does not answer (docketed in
+              the R-4 fix_plan banner for his sweep). Like the siblings it is
+              a READ and stands whether or not anyone is signed in; its
+              rows offer no acts (the act ceremonies are their own arc,
+              in the escalations grammar, with the seat's name). */}
+          <Storm />
           {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
               a human: the panel shows WHO will sign, and shows no signature

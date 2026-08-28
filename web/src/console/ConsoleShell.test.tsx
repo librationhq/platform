@@ -102,6 +102,16 @@ function mockConsole({
     if (url.includes('/quarantine')) {
       return Promise.resolve(jsonResponse({ quarantined: [] }))
     }
+    if (url.includes('/console/queue')) {
+      // Screen 2 · STORM (R-4): the third unconditional read, routed per
+      // this suite's own rule — the calm best-state in the FULL contract
+      // shape (rows AND total AND backlog), never a wrong-shape body.
+      return Promise.resolve(jsonResponse({
+        rows: [], total: 0, assist_banner: null,
+        backlog: { waiting: 0, waiting_tripwire: 0,
+                   oldest_enqueued_at: null, waiting_deferred: 0 },
+      }))
+    }
     // the send-posture read (the rail); login is driven directly in its own test
     return Promise.resolve(jsonResponse(posture))
   })
@@ -242,6 +252,16 @@ describe('§6 — the masthead keeps the SESSION operator on screen (A14 closed)
       }
       if (url.includes('/quarantine')) {
         return Promise.resolve(jsonResponse({ quarantined: [] }))
+      }
+      if (url.includes('/console/queue')) {
+        // Screen 2 · STORM (R-4): the third unconditional read, routed per
+        // this suite's own rule — the calm best-state in the FULL contract
+        // shape (rows AND total AND backlog), never a wrong-shape body.
+        return Promise.resolve(jsonResponse({
+          rows: [], total: 0, assist_banner: null,
+          backlog: { waiting: 0, waiting_tripwire: 0,
+                     oldest_enqueued_at: null, waiting_deferred: 0 },
+        }))
       }
       return Promise.resolve(
         jsonResponse({ sends_open: true, thrown_by: null, reason: null }),
@@ -585,6 +605,16 @@ async function withFreeze({
     }
     if (url.includes('/quarantine')) {
       return Promise.resolve(jsonResponse({ quarantined: [] }))
+    }
+    if (url.includes('/console/queue')) {
+      // Screen 2 · STORM (R-4): the third unconditional read, routed per
+      // this suite's own rule — the calm best-state in the FULL contract
+      // shape (rows AND total AND backlog), never a wrong-shape body.
+      return Promise.resolve(jsonResponse({
+        rows: [], total: 0, assist_banner: null,
+        backlog: { waiting: 0, waiting_tripwire: 0,
+                   oldest_enqueued_at: null, waiting_deferred: 0 },
+      }))
     }
     if (url.includes('/send-posture/freeze')) {
       return Promise.resolve(jsonResponse(answer[0], answer[1]))
