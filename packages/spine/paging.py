@@ -5,7 +5,8 @@ the same day: THE SEAM).
 The charter, from the ruling itself: after hours the machine does ALL
 the work and holds NONE of the authority; urgent breaches page the
 on-call human. This module is the paging half. "Urgent breaches" maps
-to two subject classes, both already named by the record:
+to three subject classes, each already named by the record (the third
+joined 2026-08-28 under his "Both, staged" ruling on the lane's ⚑):
 
   * every OPEN `spine.escalation_tasks` row — floor 4's own engine
     (`escalation.sweep_stale`) opens one exactly when a ratified clock
@@ -19,6 +20,16 @@ to two subject classes, both already named by the record:
     failing to keep its own promise, and a human should know tonight,
     not at the next sitting. The 0002 column `paged_at` is the reserved
     seam this sweep finally fills.
+  * every OPEN `spine.restore_reach_tasks` row with `high_need = true`
+    — the gravest class in the system, whose 2026-08-11 ratified row
+    (0091) says it "pages the named human immediately at timeout" and
+    which paged NO ONE until his "Both, staged" ruling: the on-call
+    leg is wired here; the named-human leg is STAGED for the
+    operator-contacts lane (no such fabric exists yet — 0092's own
+    comment: operators carry "NEVER a person's email/phone"). The
+    payload is content-minimal by law: task and notice ids only, never
+    `member_ref` — a page says someone is unreached, the console says
+    who.
 
 THE CHANNEL IS THE SEAM (sms.py's pattern): no provider, credential, or
 network call exists behind this module, and 0120's CHECK admits exactly
@@ -70,8 +81,9 @@ def _ack_minutes(cur) -> int:
 
 def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     """One pass of the page lane. Returns counts:
-    `{"stale_pages": s, "pages_sent": n, "quarantine_pages": q}` plus a
-    `reason`/`unconfigured` key where an arm did not run.
+    `{"stale_pages": s, "pages_sent": n, "quarantine_pages": q,
+    "high_need_pages": h}` plus a `reason`/`unconfigured` key where an
+    arm did not run.
 
     `window_at` is the campus-window seam (`window.assemble_window`) —
     the organ's own seam guard means this is never called without one.
@@ -80,7 +92,8 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     DATABASE's clock against its own stamps, one clock for the durable
     machinery (`escalation.sweep_stale`'s law).
     """
-    out: dict = {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0}
+    out: dict = {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0,
+                 "high_need_pages": 0}
     with conn.cursor() as cur:
         # THE ONE GUARD, before any tenant-scoped read (the tenancy
         # tooth's lesson, verbatim from the escalation sweep): on the
@@ -187,6 +200,43 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
             ack_minutes=ack_minutes, extra={"quarantine_reason": reason},
             mark_quarantine=True)
         out["quarantine_pages"] += n
+
+    # ── arm 3: the unreached HIGH-NEED member (founder RULED 2026-08-28:
+    # "Both, staged" — the on-call wired now, the named-human leg staged
+    # for the operator-contacts lane; 0121 admits the subject class).
+    # His 2026-08-11 sentence (0091): unreached HIGH-NEED "pages the
+    # named human immediately at timeout". CONTENT-MINIMAL, deliberately:
+    # the payload carries the task and its notice/card — NEVER
+    # member_ref. A page says "someone high-need is unreached — open the
+    # console"; the person's identity lives on the gated escalations
+    # surface, not in a page row. Window-gated like its siblings: during
+    # business_hours the console's escalations read carries the mark to
+    # watching operators; after hours this arm is the only watcher. The
+    # "immediately" nuance (page in daylight too?) is ⚑ on the lane's
+    # sheet for his eye — the direction of error here is disclosed, not
+    # guessed.
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT r.task_id, n.card_id, r.notice_id "
+            "FROM spine.restore_reach_tasks r "
+            "JOIN spine.notices n ON n.tenant_id = r.tenant_id "
+            "  AND n.notice_id = r.notice_id "
+            "LEFT JOIN spine.pages p ON p.tenant_id = r.tenant_id "
+            "  AND p.subject_kind = 'restore_reach_high_need' "
+            "  AND p.subject_id = r.task_id "
+            "WHERE r.tenant_id = %s AND r.high_need "
+            "  AND r.resolved_at IS NULL AND p.page_id IS NULL",
+            (tenant_id,))
+        unreached = cur.fetchall()
+    for task_id, card_id, notice_id in unreached:
+        out["high_need_pages"] += _page(
+            conn, tenant_id=tenant_id,
+            subject_kind="restore_reach_high_need",
+            subject_id=str(task_id), card_id=card_id,
+            contact_ref=contact_ref, channel=channel,
+            ack_minutes=ack_minutes,
+            extra={"class": "high_need_unreached",
+                   "notice_id": str(notice_id)})
     return out
 
 

@@ -559,10 +559,12 @@ def console_escalations(
     *"honest visibility, never a pretended NOC"*). There is no pager behind
     this; it surfaces the mark `notify/restore_reach.py` set (`high_need`)
     ~~because no paging channel exists in the repo~~ — the page lane
-    landed 2026-08-28 (`paging.py`, the seam), but the high-need class is
-    deliberately NOT wired to it (its ratified recipient is his fork, ⚑
-    on sheets/PAGE_LANE.md) — so the honest T0 act for THIS class is
-    still to make the unreached-high-need undeniable on the console.
+    landed 2026-08-28 (`paging.py`, the seam), and the same night his
+    "Both, staged" ruling wired the high-need class to it (arm 3 + 0121:
+    the on-call paged after hours; the named-human leg staged, ⚑ on
+    sheets/PAGE_LANE.md) — so this read is the DAYLIGHT watcher and the
+    at-any-hour identity surface: a page says someone is unreached; this
+    is where a human sees who.
 
     Seat-scoped like `/send-posture` — no card in the path, and **no flat
     404**: an empty queue is §7.1's calm best-state (no one unreached), a

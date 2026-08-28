@@ -6,14 +6,15 @@ a MARK NO ONE RECEIVES: `notify/restore_reach.py` opens a
 `spine.restore_reach_tasks` row and sets `high_need = true` — and nothing
 surfaces it to the named human. ~~`restore_reach.py`'s own header says
 "no paging channel exists anywhere in `packages/`"~~ — **THE PAGE LANE
-LANDED 2026-08-28** (`paging.py`, the seam), and that header now carries
-the dated lift; BUT the high-need class is deliberately NOT wired to it —
-its ratified recipient ("the named human", not the on-call) is his fork,
-⚑ on sheets/PAGE_LANE.md — so for THIS class the founder's *"pages the
-named human immediately"* STILL lands only as
-`restore_reach_tasks.high_need = true` — a recorded, urgent MARK on a row
-a human must come look at. This read is the coming-to-look-at. It is the
-CARE half of the loop made visible on the console.
+LANDED 2026-08-28** (`paging.py`, the seam), and the SAME NIGHT the
+founder ruled the high-need class onto it ("Both, staged", council):
+arm 3 + 0121 page the ON-CALL for every open unreached-high-need task
+after hours; the NAMED-HUMAN leg is staged for the operator-contacts
+lane, ⚑ on sheets/PAGE_LANE.md. During business hours THIS READ is
+still the watcher — the mark surfaces here, high_need first — and at
+any hour a seam-channel page proves the law ran, not that the member
+was reached. This read remains the coming-to-look-at: the CARE half of
+the loop made visible on the console.
 
 **THIS IS NOT A PRETENDED NOC, AND THAT IS THE COVENANT LAW MEASURED.**
 Canon §8.4 (ARCHITECTURE.md:1880-1884): *"the 2:14 AM promise is safe

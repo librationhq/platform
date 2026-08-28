@@ -277,6 +277,74 @@ class PageLane(unittest.TestCase):
         self.assertGreaterEqual(out["pages_sent"], 1, out)
         self.assertEqual(len(self._pages(new_task)), 1)
 
+    def _high_need_task(self, high_need=True):
+        """An unreached restore-reach task riding a minimal notice."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base) VALUES "
+                "(%s,'active') RETURNING card_id", (TENANT,))
+            card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, "
+                "audience_idx) VALUES (%s,%s,0) ON CONFLICT DO NOTHING",
+                (TENANT, card))
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, "
+                "audience_idx, owner_ref) VALUES (%s,%s,0,'ops-lead') "
+                "RETURNING notice_id", (TENANT, card))
+            notice = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.restore_reach_tasks (tenant_id, "
+                "member_ref, notice_id, reason, high_need) VALUES "
+                "(%s,'member-under-test',%s,'unreached_timeout',%s) "
+                "RETURNING task_id", (TENANT, notice, high_need))
+            return card, notice, str(cur.fetchone()[0])
+
+    def test_k_an_unreached_high_need_member_pages_the_oncall(self):
+        """His 'Both, staged' ruling (2026-08-28), the on-call leg: the
+        gravest class finally pages someone — once, content-minimal
+        (task and notice ids travel; `member_ref` NEVER does)."""
+        card, notice, task = self._high_need_task()
+        out = sweep_pages(self.conn, tenant_id=TENANT,
+                          window_at=AFTER_HOURS)
+        self.assertGreaterEqual(out["high_need_pages"], 1, out)
+        rows = self._pages(task)
+        self.assertEqual(len(rows), 1, rows)
+        sent = [p for p in self._staged("page.sent")
+                if p["subject_id"] == task]
+        self.assertEqual(len(sent), 1, sent)
+        self.assertEqual(sent[0]["class"], "high_need_unreached")
+        self.assertEqual(sent[0]["notice_id"], notice)
+        self.assertNotIn("member_ref", sent[0])
+        self.assertNotIn("member-under-test", json.dumps(sent[0]))
+        again = sweep_pages(self.conn, tenant_id=TENANT,
+                            window_at=AFTER_HOURS)
+        self.assertEqual(again["high_need_pages"], 0, again)
+
+    def test_l_only_the_open_high_need_class_pages(self):
+        """A resolved task, a non-high-need task, and daylight all page
+        nothing — the arm is exactly as wide as the ruled class."""
+        _, _, resolved = self._high_need_task()
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.restore_reach_tasks SET resolved_at = now(), "
+                "resolved_by = 'ops-lead', resolved_reason = 'reached by "
+                "phone (witness fixture)' "
+                "WHERE tenant_id = %s AND task_id = %s", (TENANT, resolved))
+        _, _, ordinary = self._high_need_task(high_need=False)
+        _, _, daylight = self._high_need_task()
+        out = sweep_pages(self.conn, tenant_id=TENANT,
+                          window_at=BUSINESS_HOURS)
+        self.assertEqual(out.get("reason"), "window_open", out)
+        self.assertEqual(self._pages(resolved), [])
+        self.assertEqual(self._pages(ordinary), [])
+        self.assertEqual(self._pages(daylight), [])
+        out = sweep_pages(self.conn, tenant_id=TENANT,
+                          window_at=AFTER_HOURS)
+        self.assertEqual(self._pages(resolved), [])
+        self.assertEqual(self._pages(ordinary), [])
+        self.assertEqual(len(self._pages(daylight)), 1)
+
     def test_j_the_beat_carries_the_page_organ(self):
         """The worker's beat runs the lane behind the window seam, and an
         unconfigured window skips it whole — a campus that cannot say

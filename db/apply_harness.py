@@ -2366,6 +2366,17 @@ def main() -> int:
               "the three ratified page words card-free (scope required) "
               "and nothing else, the seeded clock a NAMED borrow.")
 
+        # ── 0121: the high-need arm — the subject CHECK re-witnessed ──
+        psql("INSERT INTO spine.pages (tenant_id, subject_kind, "
+             "subject_id, contact_ref, channel, ack_deadline) "
+             f"VALUES ('{TENANT}', 'bogus_kind', gen_random_uuid(), "
+             "'probe', 'seam', now() + interval '30 minutes');",
+             expect_fail=True, named="pages_subject_kind_check",
+             user="postgres")
+        print("• 0121: the widened subject CHECK holds — three subject "
+              "classes admitted (the high-need arm under his 'Both, "
+              "staged' ruling), a bogus kind refused by name.")
+
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
     finally:

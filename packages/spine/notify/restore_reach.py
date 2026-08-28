@@ -154,14 +154,16 @@ channel now exists, on the seam, and `staging_quarantine.paged_at` — NULL
 since 0002 — is finally written by its quarantine arm. The original
 sentence, kept for the reason it was right: when it was written, taking
 an open task for someone having been told was the lie §8.4 exists to
-refuse. WHAT IS STILL TRUE OF THIS MODULE: it tells no one itself, and
-the founder's *"pages the named human immediately"* STILL lands only as
-`restore_reach_tasks.high_need = true` — a recorded, urgent MARK on a row
-a human must come look at. The high-need mark is NOT wired to the page
-lane: its ratified recipient is "the named human", not the on-call, and
-where that page lands is his fork, staged on sheets/PAGE_LANE.md (⚑). A
-reader must not take an open task — or an unwired mark — for someone
-having been told.
+refuse. WHAT IS STILL TRUE OF THIS MODULE: it tells no one itself — it sets the
+mark, and since the SAME NIGHT's second ruling ("Both, staged",
+2026-08-28) the page lane's arm 3 carries that mark to the ON-CALL after
+hours (0121; content-minimal — task and notice ids, never member_ref).
+The NAMED-HUMAN leg of his 2026-08-11 sentence is STAGED for the
+operator-contacts lane (0092's law: operators carry no email/phone); the
+"immediately vs after-hours" nuance stays ⚑ on sheets/PAGE_LANE.md. A
+reader must still not take an open task — or a page on the seam channel
+— for someone having been REACHED: the page wakes the watcher; the
+member is still unreached until a human closes the last inch.
 
 **AND `high_need` MEANS `declared`, PINNED — R6, FLAG 6.** The mark is
 not decided here or in the criteria engine's own head: it is one

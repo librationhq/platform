@@ -9,6 +9,15 @@ The steps you took into your hands at WH-1, restated whole:
 1. In `3_Engineering.md`, inside the `<!-- EXECUTABLE: .gitignore BEGIN -->` block (~line 1424), add two rows before the END marker: `.env` and `*.env`.
 2. Add the same two rows, byte-identical, to `.gitignore` itself.
 3. Prove: `python3 evals/run_evals.py 2>&1 | grep drift` — every row `✓`.
+4. **RIDER (the fuse-and-wire bundle, 2026-08-28): seed the real on-call
+   contact by your hand** — the page lane's one row per campus (no seed
+   exists anywhere: a live deploy holds no row at all until this act;
+   the tests mint their own). Against your live DB (or noted for the
+   first environment's seed act if none runs yet):
+   `INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) VALUES
+   ('<your campus tenant_id>', '<the on-call human''s ref>');`
+   The ref is a NAME the record can carry, not a phone/email — the
+   channel stays the seam until the wire gate.
 *(While the file stands: the funded key's only protection is one machine-local exclude. The oracle knobs and the §18 pin ride the same sitting — their diffs are in CEREMONY_DIFFS.md §2-3 context.)*
 
 ## SITTING ② — the standing package + THE CEREMONY (~1–2 h)

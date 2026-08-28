@@ -16247,3 +16247,18 @@ registry seatings (CLOSED_LITERALS + HUMAN_ACT_LITERALS) · ten
 witnesses (test_paging.py). ⚑ mappings staged on sheets/PAGE_LANE.md
 for his read (trigger set breadth · borrow · no-cascade · seam honesty
 · console surface = the dispatcher lane, next).
+
+⟢ THE HIGH-NEED ARM (2026-08-28, the fuse-and-wire bundle's first
+machine act): his same-night ruling on the PAGE_LANE ⚑ — "Both,
+staged" — executed: 0121 widens pages.subject_kind by
+'restore_reach_high_need' (DROP+re-ADD, both prior values
+byte-identical; ledger + harness probe ride along) · paging.py arm 3
+pages the on-call for every OPEN high_need restore-reach task, once,
+CONTENT-MINIMAL (task+notice ids; member_ref NEVER travels — the
+console says who) · the NAMED-HUMAN leg staged for the
+operator-contacts lane (0092's own law: operators carry no
+email/phone) · the "immediately vs window-gated" nuance ⚑ for his eye
+· two witnesses (test_k/test_l; twelve total) · sitting ①'s rider
+added to THE_ROAD_SITTINGS (seed the real on-call contact by his
+hand). The inversion the page-lane doors named — a routine stuck card
+pages while the gravest class pages no one — ends here.

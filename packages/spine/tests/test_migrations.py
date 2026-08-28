@@ -536,6 +536,14 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # the enumerated list still refuses; the seeded clock row carries
     # the named BORROW (seed #12) awaiting his version-2.
     "0120": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    # 0121's drop is the same DROP+re-ADD discipline on 0120's
+    # subject_kind CHECK: both prior values byte-identical, ONE value
+    # appended — 'restore_reach_high_need', the gravest class's page
+    # (founder RULED 2026-08-28: "Both, staged" — the on-call wired now,
+    # the named-human leg staged for the operator-contacts lane).
+    # Re-witnessed live in db/apply_harness.py: a bogus subject_kind
+    # still refuses by the constraint's own name.
+    "0121": ["DROP CONSTRAINT"],
     # 0094's DROP CONSTRAINT is 0091's own allowlist act, one table over
     # and one word wider: the founder's R6 (frontier council 2026-08-12)
     # opens the restore-reach task from a THIRD fact — a channel the
@@ -1351,6 +1359,10 @@ KNOWN_WIDENINGS = {
     ("0100", "spine.intake_overflow.payload->>'source_channel'", "0010",
      ("member_sms",)),
     ("0103", "spine.releases.kind", "0031", ("notice_templates",)),
+    # the high-need arm (founder RULED 2026-08-28: "Both, staged") —
+    # the gravest class's page subject joins 0120's pair.
+    ("0121", "spine.pages.subject_kind", "0120",
+     ("restore_reach_high_need",)),
 }
 
 
@@ -1623,14 +1635,16 @@ class TestMigrationCorpus(unittest.TestCase):
 
         **THE RECORD IS `KNOWN_WIDENINGS` ABOVE, AND IT IS RE-MEASURED
         HERE RATHER THAN COUNTED (the doubt-margin pass, F2/F5,
-        2026-08-21).** The corpus carries SIX re-statements, every one a
+        2026-08-21).** The corpus carries SEVEN re-statements, every one a
         pure widening, none a narrowing — `0031` (`releases.kind` +=
         graph), `0070` (`delivery_projections.state` += queued/sending/
         carrier_delivered), `0078` (`reports.source_channel` +=
         member_sms), `0094` (`restore_reach_tasks.reason` +=
         channel_failed), `0100` (`intake_overflow`'s GENERATED
         expression += member_sms), `0103` (`releases.kind` +=
-        notice_templates). **Every one of the six already names its
+        notice_templates), `0121` (`pages.subject_kind` +=
+        restore_reach_high_need, his "Both, staged" ruling).
+        **Every one of the seven already names its
         added words in its own entry**, so this rule ratifies the
         practice the authors were already keeping and needs no
         retroactive entry and papers over nothing. `0100` is worth
