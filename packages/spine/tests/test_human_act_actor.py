@@ -209,6 +209,10 @@ HUMAN_ACTOR_SITES = {
     # R-2 (2026-08-28): §5.4's write path seals — TWO mentions, the
     # dispatcher's act and the assignee's own.
     "assign/store.py": (2, ("assign.assigned", "assign.acknowledged")),
+    # THE PAGE LANE (2026-08-28): the on-call's own answer — ONE mention,
+    # sealing the acknowledging human's name. The sweep's two literals
+    # (page.sent / page.stale_escalated) are system acts, not counted.
+    "paging.py": (1, ("page.acknowledged",)),
     "workorder/store.py": (1, ("workorder.linked",)),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # `store/fold.py` is the refusal itself — the one site that ASKS the
@@ -257,6 +261,13 @@ _HUMAN_ACT_PAYLOADS = {
     "redirect.handoff_confirmed": {
         "by": "op.reyes",
         "reason": "member reached 911 while on the line"},
+    # THE PAGE LANE (2026-08-28): the on-call's answer, shaped as
+    # paging.acknowledge_page seals it (card-scoped here — the fixture
+    # card stands in for an escalation task's card).
+    "page.acknowledged": {
+        "page_id": "00000000-0000-4000-8000-000000000a9e",
+        "subject_kind": "escalation_task",
+        "subject_id": "00000000-0000-4000-8000-000000000a5c"},
 }
 
 

@@ -60,8 +60,9 @@
 # keyed by report_id and cannot serve it — so it needs **migration
 # 0009** (0008 is the read-path indexes) and lands as its own
 # door-sized commit inside G-13. The queue-age ALARM (leg 4) needs a
-# founder-ratified Registry seed and the pager wire; §5.8's handoff is
-# unbuilt, so there is nothing to page yet — the seed is parked as Q-6
+# founder-ratified Registry seed and a pager wire; the wire exists
+# since 2026-08-28 (the page lane, `paging.py`) but this alarm is not
+# among its ruled triggers, and the SEED is still his — parked as Q-6
 # with ranked recommendations, and `overflow_age_seconds` here makes
 # the age observable, which is the half that can be honest without his
 # number. Both are recorded in the ledger, not silently deferred.
@@ -1128,9 +1129,11 @@ def overflow_age_seconds(conn, *, tenant_id: str):
 
     W14-2: the quiet-veto clock regime starts at card birth, so the
     pre-card queue needs its own age floor. The ALARM threshold is a
-    founder-ratified Registry value and the page rides the same pager
-    wire the fold's quarantine counts are docketed to; making the age
-    observable is the half that can be honest without his number.
+    founder-ratified Registry value and the page would ride the pager
+    wire that exists since 2026-08-28 (the page lane — whose quarantine
+    arm reads spine.staging_quarantine directly; this alarm is not among
+    its ruled triggers); making the age observable is the half that can
+    be honest without his number.
     """
     with conn.cursor() as cur:
         cur.execute(

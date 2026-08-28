@@ -10,9 +10,12 @@ import { hasVisibleCharacter } from './reason'
 // guessed; every field arrives on the wire from the record the machine wrote.
 //
 // **NOT A PRETENDED NOC** (canon §8.4: "honest visibility, never a pretended
-// NOC"). There is no pager behind this and none is faked — `restore_reach.py`
-// set `high_need = true` because no paging channel exists in the repo, and
-// this surface is the honest T0 act: the mark made undeniable on the console.
+// NOC"). There is no pager behind this and none is faked — ~~no paging
+// channel exists in the repo~~ THE PAGE LANE LANDED 2026-08-28 (paging.py,
+// the seam), but the high-need class is deliberately NOT wired to it: its
+// ratified recipient ("the named human", not the on-call) is his fork, ⚑ on
+// sheets/PAGE_LANE.md. So for THIS class this surface remains the honest
+// act: the mark made undeniable on the console.
 // The screen says *unreached*; a reader must never take an open task for
 // someone having been told.
 //

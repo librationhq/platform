@@ -218,6 +218,7 @@ import psycopg
 
 from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import sweep_stale
+from packages.spine.paging import sweep_pages
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.lifecycle import expire_due_notices
@@ -981,14 +982,28 @@ def beat(conn, *, tenant_id: str, adapter=None,
           lambda: _route_ratified(conn, tenant_id=tenant_id,
                                   window_at=window_at, now=now),
           window_at, "calendar_window (which seat answers now)")
-    # ── organ 7: the clock over waiting (E5.3 floor 4) ── LAST,
-    # deliberately: it measures what this beat's own organs LEFT waiting
-    # (a draft the approval organ armed but nobody signed; a card no
-    # organ moved), so it must see the beat's end-state, not its start.
+    # ── organ 7: the clock over waiting (E5.3 floor 4) ── ~~LAST~~ LAST
+    # OF THE CARD-MOVING ORGANS (the page organ below, added 2026-08-28,
+    # only READS what this one left), deliberately: it measures what this
+    # beat's own organs LEFT waiting (a draft the approval organ armed
+    # but nobody signed; a card no organ moved), so it must see the
+    # beat's end-state, not its start.
     # No seam: 0115 seeds its two policy rows, and a missing row raises
     # LOUDLY into the beat's errors rather than sweeping with a guessed
     # number.
     organ("stale", lambda: sweep_stale(conn, tenant_id=tenant_id, now=now))
+    # ── organ 8: the page lane (the "Prep + on-call page" ruling) ──
+    # AFTER the stale organ, deliberately: the breaches it pages are the
+    # tasks that organ just opened, so paging before sweeping would
+    # always run one beat behind the clock it serves. The window seam
+    # gates only the SENDING arms (after hours); the stale-page arm
+    # inside runs window-blind. An unconfigured window skips the organ
+    # whole — a campus that cannot say "after hours" cannot lawfully
+    # page on it.
+    organ("page",
+          lambda: sweep_pages(conn, tenant_id=tenant_id,
+                              window_at=window_at, now=now),
+          window_at, "calendar_window (the page fires after hours)")
     # **THE MARK IS LAST, AND IT IS NOT AN ORGAN** (§11-A38, ruling C3-4).
     # Last, because the claim it makes is "a beat completed" — stamping it
     # first would say so before it was true. Not an `organ()`, for two

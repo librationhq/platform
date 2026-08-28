@@ -89,6 +89,11 @@ HUMAN_ACT_LITERALS = frozenset({
     # vocabulary was ratified.
     "assign.assigned",
     "assign.acknowledged",
+    # paging.py (the page lane, 2026-08-28) — the on-call's own answer.
+    # HUMAN like assign.acknowledged: the acknowledgment ends a page's
+    # clock, and ending one with nobody's name on it is the F5 defect.
+    # (page.sent / page.stale_escalated stay system acts — the sweep's.)
+    "page.acknowledged",
     # triage/release.py (M5a, ruling ④) — the operator's acknowledgment
     # that the person reached the emergency channel; the act that
     # releases §5.8's hold. The machine's sibling literals
@@ -134,20 +139,22 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
     the SAME path under reasons that NAME the defect. Those are the two
     quarantines this fold CHOOSES; every other is something throwing.
 
-    **⚑ WHAT "PRESERVED FOR HUMAN RECONCILIATION" IS NOT, TODAY — OWED, NOT
-    BUILT.** This docstring used to claim reconciliation, and the F5 door
-    measured that no path exists: `paged_at` stays NULL (no pager is wired
-    to this process), and C4-3's dead-letter surface marks a fold-shaped row
-    `readmittable=False` — correctly, since re-admitting a staged EVENT
-    through intake would fabricate a report out of it. So a fold-quarantined
-    row is PRESERVED and VISIBLE and terminal at the surface: an operator
-    can read it and judge it, and has no act to perform on it. **The owed
-    work is a reconciliation path for fold-quarantined rows** — the pager
-    wire, and a route by which a named human can re-stage a refused
-    human-act row with its actor supplied. It is named here rather than
-    built because the re-staging act is a new authority (who may attribute
-    an act after the fact, and on whose word) and that is a ruling. The
-    RETURN COUNT is how a caller learns it must page in the meantime.
+    **⚑ WHAT "PRESERVED FOR HUMAN RECONCILIATION" IS NOT, TODAY — HALF
+    PAID, HALF OWED.** This docstring used to claim reconciliation, and
+    the F5 door measured that no path existed. ~~`paged_at` stays NULL
+    (no pager is wired to this process)~~ — **THE PAGER WIRE LANDED
+    2026-08-28** (the page lane, `paging.py`, under his rulings): its
+    quarantine arm reads this table directly, pages the on-call after
+    hours, and writes 0002's reserved `paged_at` — the sweep reads the
+    TABLE, not this fold's return count, which is now just a beat-log
+    honesty. WHAT REMAINS OWED, UNCHANGED: the re-staging route. C4-3's
+    dead-letter surface marks a fold-shaped row `readmittable=False` —
+    correctly, since re-admitting a staged EVENT through intake would
+    fabricate a report out of it — so a fold-quarantined row is
+    PRESERVED and VISIBLE and paged, and a named human still has no act
+    to perform ON it. Re-staging a refused human-act row with its actor
+    supplied is a new authority (who may attribute an act after the
+    fact, and on whose word) and that is a ruling, still his.
     """
     folded = 0
     quarantined = 0

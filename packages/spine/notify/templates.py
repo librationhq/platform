@@ -152,9 +152,10 @@ class NoLawfulTemplate(ValueError):
 
     **§8.4 AND WHAT AN OPERATOR ACTUALLY SEES, said plainly rather than
     dressed up.** Canon's on-call law is *"safe degradation and honest
-    visibility, never a pretended NOC."* At T0 there is no pager anywhere in
-    `packages/` (`restore_reach.py` says so in its own header), so the honest
-    visibility this refusal gets is: the message NAMES the exact missing
+    visibility, never a pretended NOC."* ~~At T0 there is no pager anywhere
+    in `packages/`~~ — the page lane landed 2026-08-28 (`paging.py`, the
+    seam), but this refusal's class is not among its ruled triggers — so the
+    honest visibility this refusal gets is: the message NAMES the exact missing
     (release, urgency, lineage) triple, and `worker.py::_understand`'s
     per-card `except` records `f"{type(exc).__name__}: {exc}"` into the
     beat's `failures` list. The card is left where the beat found it — a

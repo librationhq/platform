@@ -1014,9 +1014,13 @@ class LivingLoop(unittest.TestCase):
              # an organ added without landing here would be an organ a
              # stopping worker could still start.
              "ratified",
-             # organ 7 (2026-08-27): floor 4's clock over waiting — last,
-             # because it measures what the beat's own organs left waiting.
-             "stale"],
+             # organ 7 (2026-08-27): floor 4's clock over waiting — last
+             # of the card-moving organs, because it measures what the
+             # beat's own organs left waiting.
+             "stale",
+             # organ 8 (2026-08-28): the page lane — it only READS what
+             # organ 7 left, and it honours a stop like every sibling.
+             "page"],
             "a stopping worker started organs anyway")
         self.assertEqual(stopped["errors"], {})
 

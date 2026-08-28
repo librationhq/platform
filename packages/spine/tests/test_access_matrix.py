@@ -251,9 +251,19 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 73,
+            len(self.surfaces), 75,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (71→73 on 2026-08-20 is 0105's "
+            "view entered or left the system. (73→75 on 2026-08-28 is 0120's "
+            "spine.oncall_contacts + spine.pages — the page lane under the "
+            "founder's \"Prep + on-call page\" + seam rulings: the one "
+            "on-call human per campus and the page ledger. Both RLS-FORCED, "
+            "tenant-isolated, and GRANTED TO NO MATRIX ROLE: the paging "
+            "sweep and the acknowledgment write them as the owner identity "
+            "like every other write path (spine_app's runtime defaults ride "
+            "0116's ruled succession, outside this sweep), proven by their "
+            "absence from every GRANTED cell. oncall_contacts holds one "
+            "STAFF ref per campus and pages holds staff refs and clocks — "
+            "no member data, ever. Before: 71→73 on 2026-08-20 is 0105's "
             "spine.ai_model_routing + spine.ai_model_prices — the mind's "
             "routes and prices as FOUNDER-RATIFIED ROWS (D-094; ratified on "
             "THE HANDOFF). GLOBAL like send_policy and provider_health, and "

@@ -521,6 +521,21 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # one new arm; re-witnessed live in db/apply_harness.py (both
     # malformed shapes refuse; the seeded row carries his ruled numbers).
     "0119": ["DROP CONSTRAINT"],
+    # 0120's TWO drops are both 0115's own DROP+re-ADD discipline, on the
+    # page lane's two widened laws: (a) the send_policy typed CHECK gains
+    # the oncall_page_ack arm — every prior arm byte-identical (the
+    # lane's door 1 diffed both blocks mechanically) + one new arm;
+    # (b) 0003's card_scope gains the three founder-ratified page
+    # literals in its card-free ENUMERATED list — every prior arm
+    # byte-identical (door 3's mechanical diff), the payload-scope leg
+    # untouched, so a fold-quarantine page (cardless by nature) seals
+    # system-scoped while a card-free NON-page literal still refuses.
+    # Re-witnessed live in db/apply_harness.py: a malformed page-ack
+    # value refuses at the typed CHECK; a card-free page seal WITHOUT
+    # its scope key refuses at card_scope; a card-free literal outside
+    # the enumerated list still refuses; the seeded clock row carries
+    # the named BORROW (seed #12) awaiting his version-2.
+    "0120": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
     # 0094's DROP CONSTRAINT is 0091's own allowlist act, one table over
     # and one word wider: the founder's R6 (frontier council 2026-08-12)
     # opens the restore-reach task from a THIRD fact — a channel the
@@ -1545,8 +1560,9 @@ class TestMigrationCorpus(unittest.TestCase):
         loops (0034, 0035, 0046, 0047) that re-enable whatever the
         catalog query in front of them returns. 57 distinct pairs, 57
         ALWAYS triggers live, and no spine trigger in any other state.
-        53 for `ENABLE ROW LEVEL SECURITY` was correct and is the same
-        under both text readings (49 spine tables carry RLS live, of 63).
+        55 for `ENABLE ROW LEVEL SECURITY` was correct and is the same
+        under both text readings (51 spine tables carry RLS live, of 65;
+        0120's oncall_contacts and pages both ENABLE+FORCE).
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1561,7 +1577,7 @@ class TestMigrationCorpus(unittest.TestCase):
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 53,
+                               re.IGNORECASE)) for s in stripped), 55,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 

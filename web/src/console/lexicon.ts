@@ -175,6 +175,14 @@ export const LEXICON: Record<string, string | null> = {
   'event:notice.stale_escalated': null,
   'event:notice.updated': null,
   'event:notice.withdrawn': 'Notice withdrawn', // A35-RAT 2026-08-14
+  // The page lane's three words (founder-ratified 2026-08-28, 0120).
+  // `null`, and deliberately: he ratified the SEALS, not sentences for
+  // them, and no console surface renders the pages ledger yet — the
+  // dispatcher lane (owed) is where the on-call will SEE and answer a
+  // page. §11-A35 carries all three onto the sheet until his hand.
+  'event:page.acknowledged': null,
+  'event:page.sent': null,
+  'event:page.stale_escalated': null,
   'event:protect.obligation_discharged': null,
   // C5-7's minted word (0102) — a named human reversed the machine's
   // destruction. `null`, and deliberately: he ruled the SEAL, not a
