@@ -593,7 +593,8 @@ main.console {
    sheet, so the new surface inherits it, and a change to the ceremony can
    never move on one of the two surfaces only. */
 .console .escalations,
-.console .quarantine { max-width: 760px; margin-bottom: 16px; }
+.console .quarantine,
+.console .storm { max-width: 760px; margin-bottom: 16px; }
 
 /* §7.1 — THE BEST STATE. No one unreached is a calm sentence, near-dark,
    never a zero-state card. --ink-soft on --field is a proven pair. */
@@ -604,6 +605,34 @@ main.console {
    because the read failed is the false-calm posture.py refuses. --warn-text
    on --field is proven. */
 .console .escrefused { color: var(--warn-text); font-size: var(--fs-caption); }
+/* THE STORM BRIEF — not invention but the drawing itself given its rule
+   (DESIGN.md L116 / §2.4: `--fs-act`, max 720px; the storm's one summary
+   sentence). Added R-4 with the screen the drawing reserved it for; every
+   other atom Storm uses is the shared ceremony above (C5-8's law — a
+   second dialect impossible by construction). */
+.console .stormbrief {
+  /* Voice 1: the brief narrates at 400; the needs clause alone takes
+     the 600 weight + the warn underline — L117's own drawing, added
+     with the first brief ever built (the R-4 re-door's B2). */
+  font: 400 var(--fs-act) / 1.4 var(--ui);
+  max-width: 720px;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.console .stormbrief .needs {
+  /* weight + warn-line color are L117's drawn numbers; the 2px
+     thickness and 4px offset are build-chosen, echoing the sheet's own
+     idioms (.ghost's 4px offset; the 2px warn-line rule) — said so
+     rather than claimed drawn. */
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--warn-line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+/* per-case cards stack (§5.4's form) — the one-card siblings never
+   needed a gap; N shadowed cards at zero gap render fused corners. */
+.console .storm .esccard { margin-bottom: 10px; }
 .console .escrefused b { font-weight: 600; }
 
 /* the standing card + its machine-voice heading (§5.5 rail-card idiom). */
