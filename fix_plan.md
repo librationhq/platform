@@ -16108,3 +16108,40 @@ mapping — founder-lane statespec decision, the sentinel's tripwire
 armed; (3) a re-open-after-resolve witness for ALL escalation arms (the
 semantic is written law now; the suite pins it nowhere) — a later
 slice.
+
+═══════════════════════════════════════════════════════════════════════
+R-3 — THE CAMPUS WINDOW: the clock that unlocks both organs
+═══════════════════════════════════════════════════════════════════════
+HE RULED the office-hours question in council (2026-08-28), after
+ordering a full-context reasoning round on his own mixed-model proposal
+(maker≠checker; the write-up's verdict: adopt the window, replace
+"the system takes over" with PREP + ON-CALL PAGE — "autonomy peaking
+exactly when supervision is zero" inverts how trust is earned here, and
+a nameless 3 AM approval would poison the chain). His word: 08:00–18:00
+tenant-local, weekdays — his own numbers — after-hours the machine does
+ALL the work and holds NONE of the authority; future after-hours acts
+only as per-act standing approvals he ratifies in advance ("a ladder
+rung, never a shift change"). Built: 0119 (the typed-CHECK arm + his
+seed row under his ruling's verbatim word) + window.assemble_window
+(boot-once, unconfigured-honest, LOUD on every malformed fact:
+no-timezone · no-row · non-IANA zone · never-open window · naive
+datetime) + main feeds the clock to BOTH organs. ORGAN 6 IS UNLOCKED —
+no ratified card had ever been routed by the production worker — and
+organ 1's last structural gap fills whenever the clock is configured.
+
+DOORED: pass-1 REFUSE — the arc's own comment edits made a standing
+sentence false, and the first cut handed the clock to routing alone
+while the MIND's identical calendar gap stayed welded, its only
+disclosure deleted ("the arc landed the clock for organ 6 and forgot
+the same file's other two claims about that clock") → both organs fed,
+every silent failure made loud and witnessed → pass-2 CONFIRM ("the arc
+is now internally true end to end"). Record:
+`evals/records/door-r3-the-campus-window-2026-08-28.md`.
+
+⟢ OWED-RULED (under this ruling's charter): (1) THE ON-CALL PAGE lane —
+V-U05's pager + the urgent-breach page (floor 4's night gap is WHO
+HEARS the clock); its own arc. (2) The 2 AM reporter sentence — the
+member surface tells the truth about the window ("reviewed when the
+office opens at 8; urgent concerns escalated to on-call staff
+tonight"). (3) Midnight-spanning windows unmodelled — the loud
+never-opens refusal is the night-shift design's named landing spot.
