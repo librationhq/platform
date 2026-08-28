@@ -16188,3 +16188,47 @@ the wire's own word rides raw (string|null, no fallback anywhere), the
 honest null case named (JSX renders null as nothing — a blank, never an
 invented word), the contract verified to the row-vs-card scoping edge.
 Micro-doored CONFIRM. Verdicts: door-r4-screen-2-storm-2026-08-28.md.
+
+═══════════════════════════════════════════════════════════════════════
+THE FOURTEENTH COUNCIL — the course ruled: RUN THE ROAD NOW
+═══════════════════════════════════════════════════════════════════════
+His charge (2026-08-28, verbatim spine): do the work first; only
+genuinely-his forks, one at a time; first and second courses
+stress-tested by a fresh mind; steelman the loser; one non-obvious
+candidate; NO SHORTCUTS; say where he is wrong before he rules; the
+measure = the Vision's four. EXECUTED: the Vision read whole by the
+build's own hand; three maximally-briefed readers (the four-measure gap
+map · the road's bill of materials · the 80-item consolidated ledger
+with staleness); the dossier written and STRESS-TESTED (verdict
+SOUND-WITH-CURES, THIRTEEN findings — among them the checker caught the
+maker QUOTING THE FOUNDER A SENTENCE HE NEVER SAID, a false
+sitting-idle claim [he sat ELEVEN councils in nine days; the failure
+was the machine consuming every slot with its own arc-generated
+rulings], a smuggled already-ruled question, the missing corpus leg,
+and a tenfold mispricing of the losing course in the recommendation's
+favor — all cured and named to him in the delivered dossier).
+
+HIS RULINGS: ① "Run the road now" — the ruled road (hands-list → Gate A
+→ tip → crucible) with the TWO LONG CLOCKS beside it (the campus front;
+the first-clean-dollar fork) and THE STOP-RULE armed: sittings ①② by
+2026-09-04 or the machine's track HALTS and the hands-list becomes its
+only output. ② "Publish it" — the skeptic's verifier + export spec,
+staged for his read-and-release.
+
+STAGED THIS ARC (sheets/, his): THE_ROAD_SITTINGS.md (the three-sitting
+cover: seal act ~15min · the package + THE CEREMONY incl. the
+FALSIFIED-WAIVER urgency [test_policy_floors.py has existed since
+08-23; the waiver's printed reason has been false in the tree since] ·
+Gate A + §II w/ the wire-tier ~20× fork flagged) ·
+VERIFIER_PUBLICATION.md (the ruled rider, his marks) ·
+BOOK_DELTAS_2_FOR_RATIFICATION.md (the staleness the readers caught:
+V-D06's already-ruled row · V-F10 · V-F17 · the same-day-overtaken ⌁
+rows · H1's ghost · runbook sentences · 62-authored/40-counting).
+
+⟢ THE MACHINE'S RULED TRACK (next arcs, in order): the corpus leg (the
+47-case wire/mind split re-run + tranche-2 authoring ~120 weighted; his
+10-15h review rides the Gate-B clock) · the verifier-publication
+drafts (EXPORT_FORMAT.md + the ⚑ README) · then the BUILD-QUIET WINDOW
+at tip (freeze → books ratified against the frozen tip → measure) →
+his 16-well interview → the crucible against the deployed machine.
+Dossier: scratchpad/FOURTEENTH_DOSSIER.md (delivered).
