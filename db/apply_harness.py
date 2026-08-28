@@ -2307,6 +2307,29 @@ def main() -> int:
               "version-2 rows 0115 promised: his word, his authority, "
               "the numbers unmoved.")
 
+        # ── 0119: the campus window — his numbers, typed at the CHECK ──
+        psql("INSERT INTO spine.send_policy (policy_key, value, "
+             "ratified_by, ratified_at) VALUES ('campus_window', "
+             "'{\"open_local\": \"8am\", \"close_local\": \"18:00\", "
+             "\"days\": \"weekdays\"}', 'probe', '2026-08-28');",
+             expect_fail=True, named="send_policy_value_is_typed")
+        psql("INSERT INTO spine.send_policy (policy_key, value, "
+             "ratified_by, ratified_at) VALUES ('campus_window', "
+             "'{\"open_local\": \"08:00\", \"close_local\": \"18:00\", "
+             "\"days\": \"sundays\"}', 'probe', '2026-08-28');",
+             expect_fail=True, named="send_policy_value_is_typed")
+        got = psql("SELECT (value->>'open_local') || '-' || "
+                   "(value->>'close_local') || '|' || (value->>'days') "
+                   "|| '|' || (ratified_by LIKE 'founder RULED 2026-08-28%') "
+                   "FROM spine.send_policy WHERE policy_key = "
+                   "'campus_window';", user="postgres")
+        assert got == "08:00-18:00|weekdays|true", (
+            f"0119: the campus_window row is {got!r}, not his ruled "
+            "numbers under his word")
+        print("• 0119: the campus window is HIS — 08:00-18:00 weekdays "
+              "typed at the CHECK (a malformed hour and an unmodelled "
+              "days word both refuse), the row under his ruling's word.")
+
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
     finally:

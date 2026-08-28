@@ -237,6 +237,7 @@ from packages.spine.understand.prompts import (
 from packages.spine.understand.router import (NoRatifiedRoute, PROVIDERS,
                                               UnpricedPair, build_call,
                                               price_in_force, route_in_force)
+from packages.spine.window import assemble_window
 from packages.spine.walk import (_advance_to_triaged,
                                 understand_and_route)
 
@@ -1148,13 +1149,16 @@ def understanding_gaps(conn, *, model=None, window_at=None) -> list[str]:
       * **`calendar_window`** (the seam is `window_at(now)` — the gap is the
         campus's window CLOCK, the argument is its shape) — the window whose
         seat answers now. The VOCABULARY is ratified (0032 seeds
-        `business_hours` / `after_hours`), but the CLOCK that decides which one
-        it is at this moment exists only as English in a node label
-        (*"Weekdays 08:00-17:00"*). Guessing it is a routing decision about
-        who wakes up — `resolve.py` names the harm exactly (*"a routing
-        decision that cheerfully assigns a closed desk is a card nobody picks
-        up until morning"*) — and Q-31's precedent is that we refuse *"to send
-        a holdable notice on a guessed clock"*.
+        `business_hours` / `after_hours`), and SINCE 0119 (R-3, ruled
+        2026-08-28) the CLOCK exists too: `window.assemble_window` reads
+        the ratified `campus_window` row against the tenant's own
+        timezone, and `main()` feeds it here. This gap therefore names
+        only the UNCONFIGURED campus (no timezone seated, no ratified
+        row) — where guessing would be a routing decision about who
+        wakes up (`resolve.py`: *"a routing decision that cheerfully
+        assigns a closed desk is a card nobody picks up until morning"*;
+        Q-31: we refuse *"to send a holdable notice on a guessed
+        clock"*).
       * **`taxonomy_release`** — and it is deliberately NOT in that list at
         this tip: `issue-taxonomy/v0` IS ratified (0005, D-058), so the
         assembler READS it instead of asking for it.
@@ -1437,34 +1441,36 @@ def main(argv=None) -> int:  # pragma: no cover
     _install_signal_handlers()
     dsn = os.environ["SPINE_DATABASE_URL"]
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    # **THE CALENDAR IS ITS OWN SEAM** — and it LANDED (R-3, ruled
+    # 2026-08-28: "Prep + on-call page"), FOR BOTH ORGANS (the R-3
+    # door's B2: a first cut handed the clock to routing alone and left
+    # the mind's identical `calendar_window` gap welded — organ 1 could
+    # never assemble from this function even with key, route, price and
+    # release all landed, and the weld's only disclosure was the very
+    # comment that cut deleted). The window assembles FIRST, on its own
+    # connection, and feeds the MIND's assembly and the routing organ
+    # alike. 0119 made the hours a RATIFIED ROW (08:00–18:00
+    # tenant-local, weekdays — his own numbers); the clock is boot-once
+    # like the mind and unconfigured-honest like the mind (no timezone /
+    # no row / a malformed-by-ratification row → None with the reason,
+    # printed aloud — never a guessed clock, Q-31's own refusal).
     conn = _connect(dsn, tenant_id)
     try:
-        understanding = assemble_understanding(conn)
+        window_at, window_reason = assemble_window(conn,
+                                                   tenant_id=tenant_id)
+    finally:
+        conn.close()
+    if window_reason:
+        print(f"worker: calendar unconfigured — {window_reason}",
+              flush=True)
+    conn = _connect(dsn, tenant_id)
+    try:
+        understanding = assemble_understanding(conn, window_at=window_at)
     finally:
         conn.close()
     run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
                 once=args.once, understanding=understanding,
-                # **THE CALENDAR IS ITS OWN SEAM, AND IT IS OWED.** The first
-                # cut read `understanding.window_at if understanding else
-                # None` — which a door proved is a CONSTANT `None`:
-                # `assemble_understanding(conn)` is called with no
-                # `window_at`, `_ingredients` therefore always appends the
-                # `calendar_window` gap, and any gap nulls the whole bundle.
-                # So it claimed a seam it could never source, and it welded
-                # the human lane to the mind — the exact coupling
-                # `_route_ratified` says it avoids, in the exact case (an
-                # absent key) it names.
-                #
-                # `None` HONESTLY: no campus calendar is wired in this tree.
-                # 0032 declares the windows a campus answers in
-                # (`cal-business-hours` → `{"window": "business_hours"}`) and
-                # `resolve._answering_in_window` matches a seat's rota against
-                # one — but WHICH window `now` falls in is a campus fact (its
-                # hours, its timezone) that lives in a label as prose and in
-                # no machine-readable field. Inventing it here would be
-                # inventing a campus's hours. When it lands it wires HERE,
-                # beside the mind and never inside it.
-                window_at=None)
+                window_at=window_at)
     return 0
 
 

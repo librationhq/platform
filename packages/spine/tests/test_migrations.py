@@ -514,6 +514,13 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # the policy itself — the first RLS-binds proof on a role the app can
     # become, ever.
     "0116": ["CREATE ROLE"] + ["GRANT"] * 17,
+    # 0119 widens the send_policy typed CHECK by the campus_window arm —
+    # 0115's own DROP+re-ADD discipline: all ten prior ARMS byte-identical
+    # (the door diffed both blocks: the one non-arm delta is the last
+    # prior arm's closing line carrying the new arm's inline comment) +
+    # one new arm; re-witnessed live in db/apply_harness.py (both
+    # malformed shapes refuse; the seeded row carries his ruled numbers).
+    "0119": ["DROP CONSTRAINT"],
     # 0094's DROP CONSTRAINT is 0091's own allowlist act, one table over
     # and one word wider: the founder's R6 (frontier council 2026-08-12)
     # opens the restore-reach task from a THIRD fact — a channel the
