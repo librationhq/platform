@@ -12,12 +12,14 @@ import { hasVisibleCharacter } from './reason'
 // **NOT A PRETENDED NOC** (canon §8.4: "honest visibility, never a pretended
 // NOC"). There is no pager behind this and none is faked — ~~no paging
 // channel exists in the repo~~ THE PAGE LANE LANDED 2026-08-28 (paging.py,
-// the seam), but the high-need class is deliberately NOT wired to it: its
-// ratified recipient ("the named human", not the on-call) is his fork, ⚑ on
-// sheets/PAGE_LANE.md. So for THIS class this surface remains the honest
-// act: the mark made undeniable on the console.
-// The screen says *unreached*; a reader must never take an open task for
-// someone having been told.
+// the seam), and the same night his "Both, staged" ruling wired the
+// high-need class to it (arm 3 + 0121: the on-call paged after hours,
+// content-minimal; the named-human leg staged, ⚑ on sheets/PAGE_LANE.md).
+// This surface is the DAYLIGHT watcher and the at-any-hour identity
+// surface: a seam-channel page says someone high-need is unreached; this
+// screen is where a human sees who.
+// The screen says *unreached*; a reader must never take an open task — or
+// a page — for someone having been reached.
 //
 // **AND SINCE R4a IT CARRIES THE ACT — a named human CLOSES the last inch.**
 // This note used to say "a read, and only a read… this surface takes no acts

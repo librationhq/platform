@@ -31,8 +31,23 @@ its documented reason in the pin's own voice.
   no other watcher, and every one of those tasks is a ratified clock
   that ran out. If you want the set narrower (say, urgent-clock
   breaches only), it is one WHERE clause; say the word.
-- **⚑ The one class you already ruled must page is NOT wired to this
-  pager — say where it lands.** Your 2026-08-11 ratified row
+- **⚑ ANSWERED — RULED 2026-08-28, same-day council: "Both, staged."**
+  The on-call leg is WIRED (0121 + the sweep's arm 3, same night): an
+  open unreached-high-need task pages the on-call after hours, once,
+  content-minimal (task and notice ids travel; `member_ref` never
+  does — the console says who). The NAMED-HUMAN leg is STAGED for the
+  operator-contacts lane (no fabric exists: 0092's own law, operators
+  carry "NEVER a person's email/phone"); when that lane lands, this
+  ruling's second leg lands with it — and the one-page-per-subject
+  unique will need his word on shape (a second row per recipient vs a
+  recipients list). One nuance left ⚑ for his eye: his 0091 sentence
+  says "immediately at timeout"; the arm is window-gated like its
+  siblings (during business hours the gated escalations surface
+  carries the mark to watching operators; after hours the page is the
+  only watcher). If "immediately" means daylight pages too, it is one
+  word and the window gate lifts for this class. The original flag,
+  kept for the record: **The one class you already ruled must page was
+  NOT wired to this pager — say where it lands.** Your 2026-08-11 ratified row
   `high_need_pages_at_timeout` says, verbatim, "unreached HIGH-NEED
   pages the named human immediately at timeout" — and until today it
   could only land as a console mark, for the recorded reason that no
