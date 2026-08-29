@@ -16694,3 +16694,34 @@ handoff's 7e1a95… went stale when the cure edits moved the file) · the
 vault amendment (Law 1's "ever") · the master mirror's one-re-seal
 re-mirror · his 25 minutes on the sentences sheet · sitting ③ by 09-02
 (the stop-rule's live clock; ①② substantively discharged).
+
+⟢ THE CONTINUITY ARC — RULING ④ BUILT, DOORED, LANDED (2026-08-29 evening;
+maker + door CONFIRM, its six P3 findings cured pre-land; record: the door's
+verdict travels in this landing's PR body and the arc's own files). THE
+CITES TOOTH: crucible/check_cites.py grows DEAD_LINE_CITE — every
+path:N[-M]-shaped cite in the books is resolved against the repo (exact or
+path-suffix over a walked index; dead only if N exceeds EVERY candidate;
+fix_plan tokens stay the legacy class's, never double-claimed; vault
+addresses skipped by the slash-bearing pattern ^\d+_[^/]*/ — the door's
+finding 5 narrowing, so a bare N_-leading filename that resolves to nothing
+grades DEAD instead of hiding behind the vault's skirt, witnessed by its own
+self-test case). The legacy ledger proved TOKEN-IDENTICAL before/after (122
+rows byte-for-byte, per-book 11/76/11/24); the ledger now reads RED 0 ·
+AMBER 123 (122 legacy + 1 dead) · files 6 · banners 148; self-test 17
+checks, strip-proven (whole-tooth 4 FAILED, range-only 2 FAILED). ITS FIRST
+CATCH, maiden run: BOOK_V's V-O12 entry cites web/src/lexicon.ts:36-48 — a
+path no repo file carries (the live file is web/src/console/lexicon.ts; the
+same wrong-path family BOOK_DELTAS_3 cured in BOOK_0) — REPORTED as a
+next-deltas row, the book untouched, because the books move only on his
+word. THE LAW SHEET: sheets/SESSION_CONTINUITY_LAW_FOR_RATIFICATION.md
+staged blank-⌁ — every working session seats a ROAD_WALK_HANDOFF-shaped
+paper (done, graded by evidence · in flight, with stage · still the
+founder's · the audit charge) before any pause; the exact AGENTS.md law-7
+text proposed ON the sheet with the byte-set tension flagged honestly;
+the door's three sheet findings cured before his eyes meet it (the
+forensic-hours figure grounded in the record's own door-count, the
+three-part exemplar honestly credited with quarter (2) named as the law's
+own addition, the Law-2 misattribution corrected to a courtesy of scope).
+His ⌁ makes it law; nothing binds until then. NEXT: tranche-2 authoring
+(ruling ①'s second half) — the last machine arc of the ruled track before
+his review sheet.
