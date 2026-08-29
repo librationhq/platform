@@ -69,7 +69,7 @@ def _guard_and_effect(action_name, base_now):
 
 
 def commit_action(conn, tenant_id, card_id, action_name, payload, expect_base,
-                  implicated_refs=None):
+                  implicated_refs=None, literal=None):
     """One transaction, §5.7: the card moves and its proof event stages
     together, or neither happens.
 
@@ -102,9 +102,61 @@ def commit_action(conn, tenant_id, card_id, action_name, payload, expect_base,
     UPDATE` releases before the UPDATE runs and a concurrent writer can
     slip between them. `enter_understanding` learned that from a door
     and the lesson is not re-earned here.
+
+    **`literal=` — THE CALLER MAY CHOOSE, BUT ONLY FROM WHAT THE MODEL
+    DECLARED (2026-08-29, his supersession ruling; 0123).** One action can
+    honestly seal more than one word: `operator_ratify` seals
+    `claim.ratified` the first time a card is ratified and
+    `claim.reratified` every time after, because the widened guard makes
+    `TRIAGED → TRIAGED` a self-loop no compare-and-swap can refuse and the
+    founder ruled the second act NAMED rather than refused. `REFINEMENT`'s
+    type has always been a TUPLE of literals; `_literal` still refuses to
+    CHOOSE for a caller that says nothing, and a word outside the action's
+    declared tuple is refused here — so the model stays the authority for
+    WHAT may be sealed, and only WHICH of its declared words is the
+    caller's.
+
+    **AND THAT IS THE WHOLE OF WHAT THIS GUARD MODELS: WHAT may be
+    sealed, never WHICH WORD MEANS WHAT** (recorded 2026-08-29, the
+    arc's own door F5 — a limit named where a caller meets it rather
+    than left to be discovered). The membership check is real and
+    unbypassable: a word outside `REFINEMENT[action_name]` is refused
+    here, and `_literal` refuses to CHOOSE for a caller that passes
+    nothing, so there is no wrong default to fall into. What it does NOT
+    know is that `claim.ratified` means FIRST. Nothing in this engine
+    stops `commit_action(..., literal="claim.ratified")` on a card that
+    has been ratified for a week; that condition is read from the chain
+    in `triage/ratify.py`, under the card row's lock, and it lives
+    NOWHERE ELSE.
+
+    **Why it was not moved here, decided rather than defaulted.** This
+    engine serves 44 declared actions and is deliberately narrow — the
+    ⚠ paragraph above says widening it "means reading the whole card,
+    which is a change to what a CAS costs and is not made in passing."
+    A first-versus-subsequent test is a per-literal chain read; teaching
+    it to this function makes every routing seal pay for one act's
+    vocabulary and puts `claim.*` semantics inside the statespec's
+    generic engine. The database was the other candidate — a partial
+    unique index on `spine.events` for `literal = 'claim.ratified'` —
+    and it is refused for a sharper reason than cost: `spine.events` is
+    written by the FOLD, not by this transaction, so the constraint
+    would fire a beat later as a quarantined row, AFTER the operator was
+    told 200. A refusal that arrives after the answer is not the
+    refusal the caller needed. So the rule stays at the one writer that
+    can enforce it at the write, and this paragraph is here so the
+    SECOND writer of a multi-literal action reads it before inventing
+    the same hole. `triage/ratify.py` is that writer today, and it is
+    the only one.
     """
     after = _guard_and_effect(action_name, expect_base)
-    literal = _literal(action_name)
+    if literal is None:
+        literal = _literal(action_name)
+    elif literal not in REFINEMENT[action_name]:
+        raise ValueError(
+            f"{action_name!r} seals one of {REFINEMENT[action_name]!r} and "
+            f"{literal!r} is not one of them: the statespec's refinement "
+            "map is the law for what an action seals, and a caller does not "
+            "get to add a word to it at the write")
     with conn.transaction():
         with conn.cursor() as cur:
             # `implicated_refs=None` means DO NOT TOUCH — the COALESCE

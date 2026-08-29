@@ -26,9 +26,13 @@ import { useEffect, useState } from 'react'
  *  ceremonies' own arc. Drawing the queue and drawing the acts are
  *  different rights.
  *
- *  LOADING IS NOTHING (§7.2, DON'T 10 — the siblings' own law; an
- *  explicit loading state is DESIGN.md A5b's open flag, HIS call, and a
- *  first cut silently took the flagged-open side with "reading…").
+ *  LOADING IS NOTHING (§7.2, DON'T 10 — the siblings' own law;
+ *  ~~an explicit loading state is DESIGN.md A5b's open flag, HIS call,
+ *  and a first cut silently took the flagged-open side with
+ *  "reading…"~~ — RETIRED 2026-08-29 (the 4AM council): A5b is CLOSED,
+ *  ruled loading-is-nothing on his own §7.2, and this screen already
+ *  shipped the ruled side. Struck rather than deleted — the old words
+ *  are kept for the reason they were right while the flag stood.)
  *
  *  **⚑ FLAGGED, NOT SMUGGLED (§11-A42, the quarantine's precedent):
  *  every HUMAN sentence on this screen is mine, listed for his hand:**

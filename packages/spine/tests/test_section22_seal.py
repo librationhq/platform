@@ -1,4 +1,4 @@
-"""THE §22 SEAL, DRIVEN — the founder's sealed manifest, attacked eight ways.
+"""THE §22 SEAL, DRIVEN — the founder's sealed manifest, attacked nine ways.
 
 **WHAT THIS FILE IS THE WITNESS FOR.** Until 2026-08-19 the acceptance oracle's
 own executables were pinned by a RELATION — `CAMPAIGN_CONTRACT.md`'s START
@@ -24,7 +24,7 @@ words. Nothing here asserts against a mock.
 `TemporaryDirectory` and runs there. A witness for a tamper guard that tampered
 with the repo to make its point would be its own worst finding.
 
-THE EIGHT CASES, and where each lives:
+THE NINE CASES, and where each lives:
 
   T1  a block moves, the pin does not      -> RED, and the message NAMES the block
   T2  a block moves AND the pin re-seals   -> GREEN (the lawful motion works)
@@ -33,8 +33,10 @@ THE EIGHT CASES, and where each lives:
   T5  a block the pin does not cover       -> RED (the manifest is TOTAL)
   T6  the refresh proposer vs the master   -> the VAULT's own guard; see below
   T7  the fail-open branch without `ok`    -> the amendment is load-bearing
-  T8  six declared, three wired, three     -> the waiver is the only excuse, and
+  T8  six declared, four wired, two        -> the waiver is the only excuse, and
       waived in place                         an unwaived placeholder is RED
+  T9  §18's Registry row vs the seal       -> RED when the constitution and its
+      it registers                            enforcement root disagree
 
 **T6 IS NOT ABSENT — IT LIVES IN THE REPOSITORY THAT OWNS ITS SUBJECT.** Its
 subject is the vault master's §22 and the vault's refresh proposer, and neither
@@ -363,14 +365,29 @@ class Section22Seal(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     # ── T8 ───────────────────────────────────────────────────────────────────
-    def test_T8_six_declared_three_wired_three_waived_in_place(self) -> None:
-        """SIX stay declared. Three run. Three are waived — visibly, and dated.
+    def test_T8_six_declared_four_wired_two_waived_in_place(self) -> None:
+        """SIX stay declared. Four run. Two are waived — visibly, and dated.
 
         The founder's ruling 1 (`1_Truth/decisions/2026-08-19-amendment-1-the-
         four-rulings-the-seal-act-needed.md`, vault `f17bd89`): waive in place,
         never delete. Six declared is what keeps the PINNED AC-8 floor's
         "6 GATE_CHECKS × 4" arithmetic true without moving `FLOORS_SHA256`, and
         what keeps CONTINUITY_CHARTER's "the six GATE_CHECKS wired" reachable.
+
+        THE WAIVED SET MOVED ON 2026-08-29, AND THIS WITNESS IS WHAT MADE THAT
+        MOVE ANNOUNCE ITSELF: it failed on the ceremony's first run with its own
+        sentence — "that is a founder act, not a code change" — and it was. HIS
+        RULING (Eighth Council ruling 6, re-affirmed with the §22 re-seal risk
+        seen), THIS HAND'S KEYSTROKES under his written 2026-08-29 exemption.
+        `policy-floors` left this set by being PAID, never by being excused:
+        D-121 landed `test_policy_floors.py` — E5.3's four floors failing closed
+        AS A SET, the exact command the row always claimed — and D-124 made
+        floor 3's second half real in schema (0112). The row is WIRED and now
+        EXECUTES; its waiver entry was REMOVED rather than restyled, because a
+        retire-form left as a dict VALUE keeps the label waived and the runner
+        filters waived labels out of execution — a row that prints its own
+        retirement while never running is the fail-open wearing a new hat.
+        Two debts remain honestly unpaid and still print on every run.
         """
         import shlex
         checks = dict(run_evals.GATE_CHECKS)
@@ -378,8 +395,12 @@ class Section22Seal(unittest.TestCase):
         self.assertEqual(len(checks), 6, "a duplicate label would hide a row")
         waived = set(run_evals.GATE_CHECK_WAIVERS)
         self.assertEqual(
-            waived, {"judgment-invariants", "policy-floors", "exit-drill"},
+            waived, {"judgment-invariants", "exit-drill"},
             "the waived set moved — that is a founder act, not a code change")
+        self.assertNotIn(
+            "policy-floors", run_evals.GATE_CHECK_WAIVERS,
+            "the retired waiver came back as a dict entry — any value here, "
+            "even a struck retire-form, holds the row back from the runner")
 
         # 1 · every waiver is DATED and cites its record, and says WAIVED not
         #     removed. A waiver a reader cannot audit is just a skip.
@@ -400,7 +421,7 @@ class Section22Seal(unittest.TestCase):
                 self.assertFalse(ok, f"{label} passed while naming no command")
                 self.assertEqual(executed, 0)
 
-        # 3 · the three UNWAIVED rows name commands and modules that resolve,
+        # 3 · the four UNWAIVED rows name commands and modules that resolve,
         #     so a wired row cannot rot back into a placeholder unnoticed.
         for label, cmd in run_evals.GATE_CHECKS:
             if label in waived:
@@ -448,6 +469,96 @@ class Section22Seal(unittest.TestCase):
             "2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md",
             RUN_EVALS.read_text(encoding="utf-8"),
             "the GATE_CHECKS ruling must cite the committed record that carries it")
+
+    def test_T9_the_registry_row_agrees_with_the_seal_it_registers(self) -> None:
+        """§18's Registry row must print the SAME seal the enforcement root holds.
+
+        ADDED 2026-08-29 because of a MEASURED failure, not a hypothetical one.
+        The batched §22 ceremony moved `CANON_SECTION22_SHA256` in
+        `evals/check_pins.py` and left §18's Registry row printing the
+        SUPERSEDED value beside three superseded block hashes. For the length of
+        that walk the constitution showed one number and the seal it registers
+        showed another — the exact condition that row's own opening sentence
+        exists to refuse, "a number that moved and shows one value is the record
+        this act exists to refuse" — and NOTHING CAUGHT IT. `check_pins.py`
+        hashes the BLOCKS, never the prose about them, so every gate stayed
+        green while the record was false. A reading door found it
+        (`evals/records/door-the-road-walk-2026-08-29.md`, DOOR 1, F-S1, FATAL).
+
+        A record that CANNOT drift is worth more than a record somebody
+        remembered to update. So this is the mechanism: the next re-seal that
+        forgets this row fails here, in the same act, instead of shipping a
+        constitution that lies about its own seal.
+
+        SCOPE, STATED TRUTHFULLY (F5, 2026-08-29): it reads §18's Registry row
+        and nothing else — the ONE line of `3_Engineering.md` beginning
+        `- **§22 executable manifest —`, sliced out before either regex runs.
+        An earlier draft matched over the whole file and was correct only by
+        coincidence, because no other line happened to carry either shape; a
+        future §17 changelog row narrating a seal would have broken it silently.
+        Inside that row it reads the two anchors the row prints for machines:
+        the single full-length digest after "canonical-manifest sha256", and the
+        `<prefix>…  <path>` pairs of the block list. Historical values are
+        printed truncated and NOT in the pair form, so the chain of prior seals
+        — the row's whole point — stays free to grow without this witness
+        objecting, and cannot be mistaken for the list in force.
+        """
+        rows = [ln for ln in CANON.read_text(encoding="utf-8").splitlines()
+                if ln.startswith("- **§22 executable manifest —")]
+        self.assertEqual(
+            len(rows), 1,
+            "§18's Registry row must be exactly ONE line beginning "
+            "`- **§22 executable manifest —`; found %d. This witness reads that "
+            "row and nothing else, so a row that split or vanished must red "
+            "here rather than quietly stop being checked." % len(rows))
+        text = rows[0]
+
+        heads = re.findall(
+            r"canonical-manifest sha256 \*\*`([0-9a-f]{64})`\*\*", text)
+        self.assertEqual(
+            len(heads), 1,
+            "§18's Registry row must print exactly ONE full-length "
+            "canonical-manifest sha256 — the one in force. Found: %r" % (heads,))
+        self.assertEqual(
+            heads[0], check_pins.CANON_SECTION22_SHA256,
+            "THE CONSTITUTION AND ITS ENFORCEMENT ROOT DISAGREE ABOUT THE "
+            "SEAL. §18's Registry row says %s; evals/check_pins.py holds %s. "
+            "A §22 re-seal moves BOTH, in the same act, or the record is false "
+            "— which is the 2026-08-29 F-S1 shape this witness exists to "
+            "refuse." % (heads[0], check_pins.CANON_SECTION22_SHA256))
+
+        manifest = {}
+        for line in check_pins.CANON_SECTION22_MANIFEST.splitlines():
+            if not line.strip():
+                continue
+            digest, path = line.split("  ", 1)
+            manifest[path.strip()] = digest.strip()
+
+        pairs = re.findall(r"`([0-9a-f]{8})…  ([^`]+)`", text)
+        dupes = sorted({p for _h, p in pairs
+                        if [q for _g, q in pairs].count(p) > 1})
+        self.assertEqual(
+            dupes, [],
+            "§18's Registry row prints the machine pair `<prefix>…  <path>` "
+            "TWICE for %s. Last-wins would then let a SUPERSEDED block list "
+            "stand earlier in the row while the live one closes it, and this "
+            "witness would read only the live one and call the row true — the "
+            "F-S1 shape going invisible, which is the one thing it exists to "
+            "refuse. Prior hashes belong in the chain prose, truncated and "
+            "outside the pair form." % dupes)
+        printed = {p: h for h, p in pairs}
+        self.assertEqual(
+            set(printed), set(manifest),
+            "the block list §18 prints is not the set the seal covers — "
+            "printed %s, sealed %s" % (sorted(printed), sorted(manifest)))
+        for path in sorted(manifest):
+            with self.subTest(block=path):
+                self.assertTrue(
+                    manifest[path].startswith(printed[path]),
+                    "§18 prints `%s…` for %s; the sealed manifest has %s. The "
+                    "row invites any reader to recompute the number without "
+                    "asking us — a stale prefix makes that invitation a lie."
+                    % (printed[path], path, manifest[path]))
 
 
 if __name__ == "__main__":

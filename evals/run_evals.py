@@ -108,6 +108,15 @@ GATES: list[tuple[str, str]] = [
 # covenant layer being a NAMED, separately-verdicted surface instead of a line
 # item inside a 1,500-test suite — and of AC-8's "actually EXECUTED" being
 # observable. Collapse it only if the cost is measured, never to shorten output.
+#
+# AMENDED 2026-08-29 (this ceremony). The three counts above — "Three had a
+# real referent … Three had none", "The three waived checks", "the three
+# wired rows" — describe 2026-08-19 and are KEPT EXACTLY AS WRITTEN, because
+# this file corrects by appending and never by rewriting. AS OF TODAY IT IS
+# FOUR WIRED AND TWO WAIVED: `policy-floors` was wired the hour its debt was
+# paid, per the record on its own row below, and its assertions join the ones
+# that execute twice per gate. SIX STILL STAY DECLARED, so AC-8's
+# "6 GATE_CHECKS × 4" arithmetic holds and FLOORS_SHA256 does not move.
 GATE_CHECKS: list[tuple[str, str]] = [
     # WIRED: asserts a notice's owner_ref, its approval (approver_ref + reason
     # + approved_at) and its expiry — E3.4's "every notice carries owner,
@@ -118,7 +127,17 @@ GATE_CHECKS: list[tuple[str, str]] = [
     # action plane except through the typed decision layer (E5.2 — the
     # injection firewall, by architecture)" — including the ValidationError leg.
     ("action-plane-typed",  "python3 -m unittest packages.spine.tests.test_understand"),
-    ("policy-floors",       "<floors test: the 4 ratified floors fail closed (E5.3)>"),
+    # WIRED 2026-08-29 (the batched §22 re-seal, D-123 ruling 6): E5.3's four
+    # floors asserted AS A SET — the exact command this row has always claimed —
+    # under a totality binding (no floor without a probe, no probe without a
+    # declared floor) with per-floor names, so a RED says WHICH floor fell. The
+    # probes drive real Postgres for the floors whose rules live in schema, in a
+    # grant and in a policy row. Landed by D-121; floor 3's schema half by D-124.
+    # WIRED IN PLACE, NOT MOVED TO GATES: the row stays declared here because
+    # six is load-bearing — AC-8's "24 oracle meta-tests (6 GATE_CHECKS × 4)" is
+    # pinned under FLOORS_SHA256, and CONTINUITY_CHARTER's campaign-done ("the
+    # six GATE_CHECKS wired and proven to have executed") must stay reachable.
+    ("policy-floors",       "python3 -m unittest packages.spine.tests.test_policy_floors"),
     # WIRED: the static repo-wide person-data scan (no person-data LITERAL in
     # the tree) plus its runtime companion (no person-data reaches the model in
     # a prompt built from live data). Both read `packages/spine/pii.py`, so
@@ -139,15 +158,20 @@ GATE_CHECK_WAIVERS: dict[str, str] = {
         "Judge-Agent charter as owed before the first feature that can judge a "
         "person. The waiver lifts in the act that builds that surface — a judgment "
         "the machine can make is what Gate 1 exists for, and may not ship unguarded.",
-    "policy-floors":
-        "WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. "
-        "E5.3's four floors — no silent suffering · reporter shield · no unbounded "
-        "verdicts · stale-silence escalation — have partial, scattered coverage "
-        "(the reporter shield lives in a migration view; the standing 911 line has "
-        "a deletion guard), but NO command asserts the four failing closed as a "
-        "set, which is what this row claims. Pointing it at a smaller test under a "
-        "bigger name would be worse than the debt. E5.3's own Check — 'the floors "
-        "have permanent tests' — is OWED, and is visibly owed on every run.",
+    # "policy-floors" — WAIVER RETIRED 2026-08-29. HIS RULING (Eighth Council
+    # ruling 6, re-affirmed with the §22 re-seal risk seen); THIS HAND EXECUTED
+    # it under his 2026-08-29 exemption, on his live command — his word, not his
+    # keystrokes, and the record says so rather than dressing one as the other.
+    # The 2026-08-19 amendment-1 text said the debt was "OWED, and visibly owed
+    # on every run": D-121 landed `test_policy_floors.py` — the four floors
+    # failing closed AS A SET, the command this row always claimed — and D-124
+    # made floor 3's second half real in schema (0112). The row above is WIRED
+    # and now EXECUTES.
+    # THE FORM MATTERS, AND THE SHEET'S FIRST OPTION WOULD HAVE BROKEN IT: a
+    # struck "retire-form" left as a VALUE here keeps the label in this dict, and
+    # the runner below filters every waived label OUT of execution. The row would
+    # have printed a retirement sentence while never running — the fail-open
+    # wearing a new hat, which the comment above this dict refuses by name.
     "exit-drill":
         "WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. "
         "There is no deployment, no infrastructure to rebuild and no restore "

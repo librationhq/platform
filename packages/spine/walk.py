@@ -163,9 +163,17 @@ def _advance_to_triaged(conn, *, tenant_id: str, card_id: str) -> None:
     considered (the degraded/triage_review routes move atomically with
     their seal, so a completed event beside an `understanding` card can
     only be this gap). The recovered card lands in the UNCLAIMED
-    `triaged` backlog — counted by organ 6, worked by nothing, timed by
-    no clock; the onward member is founder-lane and docketed in the R-1
-    banner (the helper says this plainly at the call). A stricter design would fold seal and move into
+    `triaged` backlog — counted by organ 6, worked by nothing,
+    ~~"timed by no clock; the onward member is founder-lane and docketed
+    in the R-1 banner"~~ — RETIRED 2026-08-29 (the 4AM council's R-1
+    ruling, "(a) the waiting-clock arm"): `triaged` joined
+    `escalation.py`'s `_CARD_WAITING_BASES`, so W14-4's birth-age clock
+    now reaches these cards, and the onward member is no longer docketed
+    but ruled. His ruling; this hand only corrects the sentence, which
+    went false the hour the arm landed — and corrects it by STRIKING,
+    the form its own neighbour six lines above uses, because the old
+    words are kept for the reason they were right (the helper says
+    this plainly at the call). A stricter design would fold seal and move into
     one transaction, which would require the pipeline to defer the seal
     too.
     """

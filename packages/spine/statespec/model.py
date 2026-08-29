@@ -222,8 +222,34 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
         lambda s: _set(s, base=Base.TRIAGE_REVIEW),
     ))
     add(Action(
-        "operator_ratify", "§5.9: triage_review → triaged",
-        lambda s: s.base is Base.TRIAGE_REVIEW,
+        # WIDENED 2026-08-29 (his ⌁ on BOOK DELTAS 3 row 5; this hand's
+        # keystrokes). `triaged` joined this guard because his own R-1 ruling
+        # gave the unratified-`triaged` limbo a CLOCK and no LEVER: from that
+        # base the only human acts were `early_not_campus` and `merge`, and
+        # both are gated on `terminals_unblocked`, which the escalation that
+        # clock opens blocks via `stale_pending`. A human paged about a real
+        # person's report could neither carry it forward nor honestly close
+        # it. Ratifying claims a human can read is E6.1's ladder ending
+        # exactly where it says it ends, one state to the right — and the
+        # move is idempotent in the tuple: TRIAGED → TRIAGED.
+        #
+        # THE ANNOTATION EVERY SIBLING WIDENING CARRIES AND THIS ONE DID
+        # NOT (the road-walk door's F-T5): `early_not_campus` says "cures
+        # B-10", `late_not_campus` says "cures W4-P2b", and this row said
+        # nothing at all, so the generated table — the authoritative
+        # enumeration §5.9's prose defers to — showed a widened guard with
+        # no authority beside it. Named now, in the source string, by the
+        # mark and the sitting rather than by a gap id: the transfer
+        # corpus's row for this gap is filed under an id the same door
+        # found DUPLICATED (its F-B1), and a citation into an ambiguous
+        # address is the defect it would be curing.
+        "operator_ratify",
+        "§5.9: triage_review | triaged → triaged "
+        "(widened 2026-08-29 by his ⌁ on BOOK DELTAS 3 row 5 — the "
+        "clock-tells-no-lever gap; the second and later ratifications of "
+        "one card seal claim.reratified, his supersession ruling on the "
+        "road walk door's F-T1, 0123)",
+        lambda s: s.base in (Base.TRIAGE_REVIEW, Base.TRIAGED),
         lambda s: _set(s, base=Base.TRIAGED),
     ))
     add(Action(
@@ -646,6 +672,16 @@ CLOSED_LITERALS = frozenset({
     "protect.obligation_discharged",
     "correction.issued", "correction.reach_expired",
     "claim.ratified",
+    # the supersession word — founder RATIFIED 2026-08-29 (his ruling on
+    # the road-walk door's F-T1: "Supersession — the honest shape"; 0123
+    # is the versioned schema act). The 2026-08-29 widen made
+    # TRIAGED → TRIAGED a SELF-LOOP, which a compare-and-swap cannot
+    # refuse, so a second ratification is LAWFUL and silently overwrote
+    # the first — including `safety_adjacent`, the Q-38 flag that reaches
+    # a person in danger. It is allowed and NAMED now: the second act
+    # seals this word, carries its own typed reason, and points back at
+    # the ratification it supersedes by chain position.
+    "claim.reratified",
     "appeal.opened", "appeal.routed", "appeal.answered",
     "card.merged", "card.reopened", "card.reterminalized",
     "verification.class_selected", "verification.ride_back_sent",
@@ -705,7 +741,19 @@ INTERNAL_ACTIONS = frozenset({
 REFINEMENT: dict[str, tuple[str, ...]] = {
     "pipeline_complete": ("understand.pipeline_completed",),
     "pipeline_abstain": ("understand.abstained",),
-    "operator_ratify": ("claim.ratified",),
+    # TWO literals, and the map's own type has always allowed it — this is
+    # the first action to use it. `operator_ratify` is ONE action with ONE
+    # guard and ONE effect; which WORD its transaction seals depends on
+    # whether the card already carries a ratification. First → `ratified`.
+    # Second and later → `reratified`, because the 2026-08-29 widen made
+    # TRIAGED → TRIAGED a self-loop the CAS cannot refuse, and the founder
+    # ruled the supersession named rather than either refused or reverted
+    # (2026-08-29, the road-walk door's F-T1; 0123). The map is what this
+    # action REALLY seals — leaving it at one word would make it
+    # decoration, which is the failure this file's own header names.
+    # `route/apply.py::commit_action` takes the caller's choice and refuses
+    # any word outside this tuple.
+    "operator_ratify": ("claim.ratified", "claim.reratified"),
     "routing_success": ("route.resolved",),
     "routing_exception": ("route.exception",),
     "manual_route": ("route.resolved",),

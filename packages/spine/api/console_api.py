@@ -1020,23 +1020,66 @@ def console_ratify_card(
     in its own voice: *"a NAMED HUMAN ratifies it (`operator_ratify`) on a
     triage surface that does not exist yet."* This is that surface's door.
 
-    **THE HUMAN RATIFIES THE CLAIMS; THE MACHINE ROUTES.** This act moves
-    `triage_review → triaged` and stops, because §5.9 models
+    **THE HUMAN RATIFIES THE CLAIMS; THE MACHINE ROUTES.** ~~This act moves
+    `triage_review → triaged` and stops~~ — CORRECTED 2026-08-29 (his ⌁ on
+    BOOK DELTAS 3 row 5; old words kept): it moves
+    `triage_review | triaged → triaged` and stops, the second base being
+    the unratified limbo his R-1 ruling gave a clock and no lever. It
+    stops there because §5.9 models
     `triaged → active` as its own transition against the campus calendar
     (which seat is answering *now*). The worker's `ratified` organ carries
     it on — route, then draft — so the operator owns the judgment and the
     deterministic graph owns the owner. E6.1's ladder ends exactly where it
     says: *"ratified (a named human owned it)."*
 
+    **AND A SECOND RATIFICATION IS LAWFUL, AND SAYS SO** (his supersession
+    ruling 2026-08-29 on the road-walk door's F-T1; 0123). This route
+    returns 200 twice on the same card: the first seals `claim.ratified`,
+    every one after seals `claim.reratified` carrying `supersedes_seq` —
+    the chain position of the ratification it replaces — beside the
+    superseding operator's own name and typed reason. Nothing here decides
+    that; `triage/ratify.py` does, from the chain.
+
     The refusals, each its own honest answer:
       * no session → 401 (the guard, before this body runs);
       * an unknown field, a blank claim, an urgency outside U4's four
         bands, or a missing `safety_adjacent` → 422 at the model;
-      * a card this seat cannot see, or one not in `triage_review` → 409
+      * a card this seat cannot see, or one not in a base §5.9 allows this
+        act from → 409
         carrying the CAS's own sentence. **The compare-and-swap is the
         authority, not a pre-read**: `commit_action` refuses rather than
         writing over whatever else moved the card, and a second spelling of
         that law here is how the two would drift.
+        — NARROWED 2026-08-29 (the road-walk door's F-T6; the sentence
+        above is kept because it is still the law it states). The CAS
+        remains the authority FOR BASE TRANSITIONS, and this route still
+        spells that law nowhere. What the widen added underneath is a
+        pre-read the CAS *cannot* subsume: `TRIAGED → TRIAGED` is a
+        self-loop, where the base before and the base after are the same
+        value, so there is nothing for a compare-and-swap to disagree
+        with. "Has this card been ratified already" is not a fact about
+        the base, and no spelling of a CAS answers it — which is why
+        `ratify()` reads the chain, and why the answer it reaches for is
+        a WORD to seal rather than a refusal to raise.
+        — AND SERIALIZED 2026-08-29 (the arc's own door, F2). That chain
+        read now runs INSIDE the write's own transaction with the card
+        row locked (`SELECT … FOR UPDATE`), because it did not: two
+        operators pressing ratify on one `triaged` card at the same
+        instant both read "not ratified yet" and both sealed
+        `claim.ratified`, with no pointer and no refusal anywhere.
+        Driven, two threads off a barrier:
+        `{'operator-B': 'OK', 'operator-A': 'OK'}`, two `claim.ratified`.
+        **WHAT CHANGES FOR THIS ROUTE'S CALLERS, said rather than
+        discovered:** two simultaneous ratifications of one card now
+        BOTH return 200, and the loser is recorded as the supersession it
+        actually is instead of taking a 409 whose sentence — *"something
+        else has moved it"* — named nobody and threw a named human's
+        verdict away. The 409 for a base §5.9 does not allow is
+        unchanged and is `ratify()`'s own refusal BY NAME. The CAS's own
+        409 is now belt rather than brace for THIS act: nothing can move
+        the card between the locked read and the write, because every
+        other writer's `UPDATE spine.cards` blocks on the same row lock.
+        It stays because it is the engine's law, not this act's.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
@@ -1073,9 +1116,14 @@ def console_route_card_manually(
     window — a rota gap, not a missing owner"*), so it is a first-class
     expected outcome, not an edge. Shipping the exits without this route
     would have carried a card out of one dead end and into another whose
-    only declared exit was called by nobody — and `ARCHITECTURE.md:1406`
+    only declared exit was called by nobody — and ~~`ARCHITECTURE.md:1406`~~
+    §5.9's stale-clock row
     names that sin in its own words: *"the old row named a target state
-    with no exits, a specified dead-end."*
+    with no exits, a specified dead-end."* (CITE RE-ANCHORED 2026-08-29,
+    old words struck: the line number was already 7 off at HEAD and this
+    arc's §5.7 amendment moved it 14 further. The section and the quoted
+    phrase recover; a bare line number does not — `check_cites.py`'s own
+    finding, applied one layer over.)
 
     The refusals: no session → 401; unknown field, blank owner or blank
     reason → 422 at the model; a card not in `routing_exception`, or one

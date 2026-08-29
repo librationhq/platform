@@ -82,6 +82,13 @@ network access, so every factual line below is UNVERIFIED-BY-WIRE and the
 door (or the landing hand) re-verifies endpoints, roots, and terms by wire
 before your ratification is asked to rest on them.**
 
+**THE BANNER ABOVE STANDS — but it is no longer whole-cloth true: the two
+ENDPOINTS were verified by wire on 2026-08-26 and the artifacts are
+committed. Exactly what that covers, and everything it does not, is set
+out in *ADDED 2026-08-29* at the foot of this sheet. Read them together;
+the banner still governs the `Root independence` and `Terms` columns and
+every alternate below.**
+
 | Candidate | Endpoint (RFC-3161 over HTTP) | Root independence | Terms |
 |---|---|---|---|
 | **DigiCert** | `http://timestamp.digicert.com` | DigiCert, Inc. operates its own audited root program (DigiCert root CAs); no dependency on the other candidate's chain | Free public timestamping service; automated beat-cadence anchoring must be checked against its published acceptable-use terms |
@@ -256,3 +263,75 @@ small-dedicated-u1 fork · (3) stay serverless + the eval's canary +
 two-phase (today's posture, $0). Sources: fireworks.ai pricing trackers
 (morphllm/spheron/costbench, July 2026 rates) — carried as ranges, never
 as quotes; the vendor page at the sitting is the number of record.
+
+---
+
+## ADDED 2026-08-29: §4's WIRE BANNER — WHAT THE COMMITTED ARTIFACTS COVER, AND WHAT STILL STANDS UNVERIFIED
+
+**Why this note exists.** The road walk of 2026-08-29 reported the Q7 TSA pair
+as *wire-verified*. The audit of that walk
+(`evals/records/door-the-road-walk-2026-08-29.md`, DOOR 5 — THE ATTRIBUTION,
+finding **F-A3**) found the claim **not false but not new**: two endpoints
+really do return `Status: Granted.`, and they have since **2026-08-26** — three
+days before the walk, in artifacts the walk did not touch, produce, or cite as
+a fresh measurement. It also claimed to close §4's banner **while never editing
+this sheet**; the banner stood, word for word, when the walk ended. This note is
+the honest version. **No network verification was run to write it** — every line
+below is read off committed files.
+
+Appended under the founder's 2026-08-29 written exemption for the mechanics,
+seated at `evals/records/door-the-road-walk-2026-08-29.md`.
+
+### COVERED — the two ENDPOINT cells of §4's table, and only those
+
+| §4 cell | covering artifact | what it shows |
+|---|---|---|
+| DigiCert · `http://timestamp.digicert.com` | `evals/records/tsa/digicert.txt` | `Status: Granted.` — a real RFC-3161 token |
+| Sectigo · `http://timestamp.sectigo.com` | `evals/records/tsa/sectigo.txt` | `Status: Granted.` — a real RFC-3161 token |
+
+Provenance, checked this day: both files are **committed at `6ef31fe`** (*"D-129 +
+D-130: the 42 applied (amber 164->122) + the proof chain touches the world"*) and
+**unmodified in the working tree** (`git status` on both paths: empty). They were
+independently doored — `evals/records/redoor-d130-2026-08-26.md` §3, verdict
+**CONFIRM** — which byte-checked the imprints, the sizes, and the gen-times.
+
+Also readable directly off those two captures, and therefore also covered:
+
+- Both tokens are `sha256`, and their `Message data` imprint bytes are
+  **identical** (`d8 dc ad d7 … 46 5a 29 a6`).
+- Both carry the **same nonce `0xD17B5CFB0841AB36`** — so this was ONE query
+  answered by TWO authorities, not two unrelated errands.
+- The responders are **distinct**: different serial numbers, different Policy
+  OIDs (`2.16.840.1.114412.7.1` vs `1.3.6.1.4.1.6449.2.1.1`), and Sectigo's
+  token names its signer (`O=Sectigo Limited`, `CN=Sectigo Public Time Stamping
+  Signer R37`) where DigiCert's `TSA:` field reads `unspecified`.
+- Gen-times `Aug 25 18:35:50` / `18:35:51 2026 GMT`.
+
+### NOT COVERED — the banner stands, unqualified, over all of this
+
+1. **The `Root independence` column of BOTH rows.** §4 asserts Sectigo operates
+   *"a separate audited root program (USERTrust/AAA heritage) under separate
+   ownership — genuinely disjoint roots from DigiCert's"*. **That claim is
+   recorded nowhere** — not in the captures, not in the D-130 redoor, nowhere in
+   this tree. It remains what the banner says it is: training knowledge. **It
+   must not be ratified as measured.** Note precisely why the covered facts do
+   not reach it: two Policy OIDs and two signer identities prove two distinct
+   **responders**; they say nothing about which roots sign those responders or
+   whether the two chains share an ancestor anywhere. Establishing disjointness
+   means walking both certificate chains to their trust anchors and comparing
+   them — an act no hand has performed and no artifact records.
+2. **The `Terms` column of BOTH rows.** No vendor page was read by any hand.
+   *"Free public timestamping service"*, *"published acceptable-use terms"*,
+   *"historically documents per-IP rate limits"* — all three are unread and
+   unverified.
+3. **Beat-cadence permission.** Two granted answers to a single nonce on one
+   evening show the endpoints ANSWER. They do not show that a repeated automated
+   anchoring cadence is permitted by either operator — which is the actual
+   question §4's `Terms` column was written to ask.
+4. **Every alternate** — freeTSA.org, Apple, Certum — wholly untouched by any
+   wire evidence.
+
+**Net for your sitting:** the count is ruled and the two names now have real
+tokens behind their endpoints; what your ratification would still be resting on,
+unverified, is the *independence* premise that is the whole reason the pair has
+two members, and the *terms* that decide whether the anchor may beat at all.

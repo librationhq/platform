@@ -482,6 +482,22 @@ Every HUMAN sentence on the quarantine card is the build's, listed in §11-A42
 for his hand (`Quarantine.tsx:62-69` — `⚑ FLAGGED, NOT SMUGGLED`). Six
 unratified sentences **on a destruction surface.**
 
+**CORRECTED 2026-08-29 (ratified, BOOK DELTAS 3): THIS SWEEP CLOSED BEFORE THIS
+BLOCK WAS WRITTEN — `A43-RAT 2026-08-15`, round 3, which ratified the card's
+whole read and brought §11-A42's held list level with the file in the same act.**
+All six carry his cite and are pinned by
+`packages/spine/tests/test_console_panel_sentences.py` — `quarantine:count` ·
+`ask:readmit` · `hold:readmit` · `readmit:wnote` · `quarantine:calm` ·
+`readmit:noreport` — under four teeth (presence, cite shape, authority, bounded
+totality), so a silent re-wording reds. Nothing on this surface is unratified.
+**The live instance of this class MOVED:** the unswept build-authored sentences
+are now Storm's nine (`Storm.tsx:37-48` — ~~`Storm.tsx:33-45`~~, CITE CORRECTED
+2026-08-29: the edits of that same day moved the ⚑ block down, and the span is
+now tightened to the nine sentences themselves rather than to the docstring's
+closing `*/`) and the dispatcher lane's register
+(`sheets/DISPATCH_LANE.md` §⚑) — two surfaces outside the guard's four, and both
+still owed his reading. *(Ratified by the founder 2026-08-29 — "I give my word. Permission given." — on BOOK_DELTAS_3; applied by the build as his scribe, his ruling and this hand's keystrokes.)*
+
 ### V-F10 · A45 — all seven templates, eight flags, nine questions
 
 **The sheet has not returned.** No `⚡ RETURNED AND FULLY RULED` header exists.
@@ -593,6 +609,82 @@ before the crucible:
 
 **SOURCE** `fix_plan.md:613-624` · `fix_plan.md:549-551` ·
 `fix_plan.md:516-518` · `A44_PANEL_SENTENCES_2.md:9-10`.
+
+### V-F19 · The clock tells; it gives no lever (opened 2026-08-29, ratified)
+
+**~~OPENED AS `V-F14`~~ — ID CORRECTED TO `V-F19` ON 2026-08-29
+(`evals/records/door-the-road-walk-2026-08-29.md`, F-B1).** `V-F14` was already
+taken by the live gap **V-F14 · The harmed person's clock** (now above, at its own
+numeric place), and one address
+cannot name two rows in the transfer corpus's own addressing scheme. The row was
+also seated out of numeric order, between V-F08 and V-F09; it is moved here to its
+numeric place after V-F18, its body preserved byte-for-byte. **Two banner cites
+minted in the ledger the same day still read `V-F14` and mean THIS row.** They
+are not corrected from here: the ledger is append-only, so that correction is
+seated there by append, never by edit — and their line numbers are deliberately
+not copied into this book, because a raw ledger line-number cite is the very
+legacy shape `check_cites.py` ambers on sight.
+
+**Opened by his ⌁ on BOOK DELTAS 3, 2026-08-29** — the residue his own R-1
+ruling left standing, written here so the attacker finds it named rather than
+hunting it.
+
+The 4AM council of 2026-08-29 ruled R-1's fork "(a) the waiting-clock arm", and
+it landed: `triaged` joined `escalation.py`'s `_CARD_WAITING_BASES`, so W14-4's
+birth-age clock now reaches a narrow-recovered card and a named human is paged.
+**The clock TELLS someone. It does not give them a lever.** Measured against
+`packages/spine/statespec/model.py`: from unratified-`triaged` the only human
+acts are `early_not_campus` and `merge`, and **both are gated on
+`terminals_unblocked`, which requires `not stale_pending` — the very flag the
+escalation this arm opens sets.** `operator_ratify`'s CAS begins one state
+earlier (`triage_review`); `manual_route` begins one state later
+(`routing_exception`). So a human paged about a real person's report can neither
+carry it forward nor honestly close it until they first answer the clock — and
+the resolve/re-open race is thirty seconds wide
+(`escalation_one_open_per_kind` is partial on `resolved_at IS NULL`;
+`BEAT_SECONDS = 30`).
+
+**CURED THE SAME DAY, under the same ⌁:** `operator_ratify`'s guard widened to
+`{TRIAGE_REVIEW, TRIAGED}` — the precedent `triage/ratify.py` already set when a
+door caught the identical dead end for `early_not_campus`. `stale_pending` does
+not gate `operator_ratify`, so the race dissolves: the human ratifies claims
+they can read, the card leaves `triaged` on the next beat, its task closes.
+
+**~~"the card leaves `triaged` on the next beat, its task closes"~~ — DATED
+CORRECTION 2026-08-29 (`evals/records/door-the-road-walk-2026-08-29.md`, F-T3;
+a door drove all three clauses).** The words above stand for the reason they
+were right about the half they were right about, and are struck only where
+execution proved them false. **ONE of the three clauses is true; TWO are not.**
+
+- **TRUE — the carry-forward half.** `operator_ratify` is genuinely lawful from
+  `triaged` (`packages/spine/statespec/model.py`'s `operator_ratify` guard,
+  `s.base in (Base.TRIAGE_REVIEW, Base.TRIAGED)`; `packages/spine/triage/ratify.py`'s
+  `_RATIFY_BASES = _lawful_bases("operator_ratify")`), and `stale_pending` does
+  not gate it. A named human paged about a limbo card CAN now ratify it.
+- **FALSE — "its task closes."** Nothing in the ratify path touches
+  `spine.escalation_tasks` at all; `ratify.py` does not name the table once.
+  The only writer that closes such a row is
+  `escalation.resolve_stale_task` (`packages/spine/escalation.py`), which
+  demands a named human AND a recorded reason, and clears the card's
+  `stale_pending` only when its LAST open task closes.
+- **FALSE — "leaves `triaged` on the next beat."** Leaving `triaged` runs
+  through organ 6's calendar seam, which reports `unconfigured` on every campus
+  — no campus calendar is wired anywhere in the tree. The repo's own witnesses
+  say so — `packages/spine/tests/test_triage_exits.py`'s
+  `test_the_organ_says_UNCONFIGURED_rather_than_a_QUIET_ZERO` and
+  `test_an_UNRATIFIED_triaged_card_NEVER_OCCUPIES_the_window`. Cited by
+  NAME, not by line: the line numbers first written here had already
+  gone stale inside this correction before it was read once.
+
+**CONSEQUENCE, STATED PLAINLY: the thirty-second resolve/re-open race above is
+NOT dissolved — it is untouched for the CLOSING path.** The widen gave the
+limbo card a lever; it did not give the human a way to close the clock, and it
+did not move the card. Half of the dead end this row opened is still open.
+
+**What remains open and is NOT cured here:** no console surface calls
+`GET /api/console/stale`, and the page lane's arm 1 still sits below the
+window gate — so a limbo card breaching at 10:00 tells nobody until after 18:00.
+*(Ratified by the founder 2026-08-29 — "I give my word. Permission given." — on BOOK_DELTAS_3; applied by the build as his scribe, his ruling and this hand's keystrokes.)*
 
 ---
 

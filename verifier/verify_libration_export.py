@@ -38,6 +38,19 @@ the order a forger would have to beat them:
                   says HEAD NOT PINNED — never claiming a completeness a
                   self-contained bundle cannot prove.
 
+NOT A LAYER, AND SAID SO RATHER THAN LEFT TO BE DISCOVERED: `payload` is
+OPAQUE here. Layer 1 BINDS it — change one byte inside it and CANONICAL
+fails — and nothing in this file INTERPRETS it; `payload` appears in these
+~300 lines exactly once, inside the envelope layer 1 re-serializes. That
+matters for one Libration word in particular: `claim.reratified` (a named
+human's second or later ratification of a card) carries a `supersedes_seq`
+naming the act it replaced, and that pointer is `null` whenever the
+predecessor had not been sealed yet — common, because sealing runs on a
+30-second beat. The rule a reader applies to resolve a null, and the exact
+limit of what that rule can promise, are in EXPORT_FORMAT.md's "Reading a
+supersession". This tool checks none of it, and a reader who needs that
+answer resolves it themselves from the `events[]` this tool has verified.
+
 Verdict: ONE line on stdout. Exit 0 = GREEN, 1 = RED, 2 = unusable input.
 
 Usage:

@@ -82,9 +82,9 @@ CANONICAL = [
 # breaks the pair — which is the point: a pin that drifts from its subject is
 # exactly as bad as a subject that drifts from its pin.
 CANON_SECTION22_MANIFEST = (
-    "0e85cf3955515ae25e3dc65a5cfdfc8232c28a522e64b4e3fc81409d0d8a4369  .github/workflows/ai-code-gates.yml\n"
-    "37934f7c82672d4dadc730c5adf7227cdba8f160909149541c833861d6221897  .gitignore\n"
-    "7b8fb475c2295bdfb8d13668ff971a46b2decc6e1e5dce43d222481d5638a423  evals/run_evals.py\n"
+    "8212386c316d8bd0be02624f3ffcf73579427ef9e9a42a3e90a760a7863cb906  .github/workflows/ai-code-gates.yml\n"
+    "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n"
+    "adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69  evals/run_evals.py\n"
     "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89  evals/statespec_shards.py\n"
     "b80673ab1211c49c8b40583b134cecc18afc91f36d64655454880721b93a2fb8  loop.sh\n"
 )
@@ -106,7 +106,12 @@ CANON_SECTION22_MANIFEST = (
 #              workflow gains a six-way shard matrix plus one aggregating
 #              context, and `statespec_shards.py` gains the SPINE_SHARD_INDEX
 #              knob that matrix drives — so CI runs a SLICE OF THIS RUNNER'S
-#              OWN PARTITION rather than a second scheme. ← in force.
+#              OWN PARTITION rather than a second scheme.
+#              ~~← in force.~~ — DATED CORRECTION 2026-08-29: SUPERSEDED by
+#              `631793ab…` at the foot of this list. The old words are kept
+#              because they were true from 2026-08-19 to 2026-08-29; what was
+#              wrong was leaving them unqualified once the value moved.
+#              (`evals/records/door-the-road-walk-2026-08-29.md`, DOOR 1, F-S2.)
 #              **HOW THIS VALUE WAS PRODUCED, because that is the part a
 #              reader must be able to check:** it is `sha256` of the manifest
 #              printed above, and the manifest is `section22_manifest()` read
@@ -114,8 +119,33 @@ CANON_SECTION22_MANIFEST = (
 #              not chosen. What is HIS and is not done by writing it here is
 #              the SEATING in the vault's §18 Registry; this file is the
 #              mirror CI reads because CI has no vault.
+#              (The list's closing law sentence stood HERE until 2026-08-29,
+#              when appending the entry below left it mid-list, above the
+#              newest value instead of governing it. Restored to the foot of
+#              the list — same words, F-S2.)
+#   631793ab…  RE-SEALED 2026-08-29 — THE BATCHED §22 CEREMONY (CEREMONY_DIFFS.md).
+#              HIS RULING, THIS HAND'S KEYSTROKES, said plainly because the
+#              difference between an exemption and a forgery is whether the
+#              record admits it: he ruled the ceremony (Eighth Council ruling 6,
+#              re-affirmed with the §22 re-seal risk seen; the Ninth Council's
+#              ruling 2 for the web job) and granted a written exemption on
+#              2026-08-29 for the mechanics; this hand executed them under his
+#              live command. THREE FILES MOVED: `.gitignore` (the seal-act of
+#              SITTING ① — `.env`/`*.env`, the funded key's protection promoted
+#              out of one machine-local exclude), `evals/run_evals.py` (the
+#              policy-floors row WIRED in place and its waiver entry REMOVED —
+#              retired, not restyled, because a retire-form left as a dict VALUE
+#              keeps the label waived and the runner filters waived labels out of
+#              execution: the row would have printed a retirement while never
+#              running), and `.github/workflows/ai-code-gates.yml` (the console's
+#              226 witnesses across 9 files wired into CI for the first time, and
+#              `success-condition` taught to REFUSE their red — a job added to
+#              `needs:` whose result no step reads is a decorative gate).
+#              ← IN FORCE. This is the value `CANON_SECTION22_SHA256` carries
+#              below and the one CI enforces; every entry above it is history.
 # A §22 change re-seals by his hand, in the same act, or it is a fork.
-CANON_SECTION22_SHA256 = "a9a1127ff7ffd8ff1919db49a369ccbbc9e33af531cca32796a00a24e0d09ef1"
+
+CANON_SECTION22_SHA256 = "631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983"
 
 # The canon is read from a FIXED path. No environment override exists anywhere
 # in the oracle any more — `CANON_FILE` removed at all three sites: the two
