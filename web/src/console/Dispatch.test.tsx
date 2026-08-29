@@ -298,12 +298,15 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
     expect(JSON.parse(String(post.init!.body))).toEqual({})
   })
 
-  it('withholds the ack ceremony from a seat that is NOT the assignee — '
-     + 'the atom names whose act it is', async () => {
-    // Door 1's finding 3: any other seat driving the ack would mint a
-    // human's own statement from someone else's cookie. The surface
-    // withholds the hold and says whose act it is — never a disabled
-    // button, never the ceremony.
+  it('a seat that is NOT the assignee gets the ON-BEHALF ceremony, never '
+     + 'the plain ack — the lead clause still names whose act an ack is',
+     async () => {
+    // Door 1's finding 3 still stands: any other seat driving the PLAIN
+    // ack would mint a human's own statement from someone else's cookie,
+    // so that hold never renders here. The 4AM council's third fork
+    // (2026-08-29) replaced the pure withheld atom with the lawful
+    // other-seat path: the dispatcher's OWN close, reason well and all,
+    // with the atom's load-bearing sentence kept as the lead clause.
     const { container } = await withActs()
     const holds = [...container.querySelectorAll('.signhold')].filter(
       (el) => el.textContent!.includes('acknowledge the assignment'))
@@ -311,6 +314,76 @@ describe('§7.5 — the hold IS the ceremony, on every act of this lane', () => 
     expect(container.textContent).toContain(
       "An acknowledgment is the assignee's own act")
     expect(container.textContent).toContain('facilities-day')
+    const behalf = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('close on their behalf'))
+    expect(behalf).toBeTruthy()
+    expect(container.textContent).toContain(
+      'Why you are closing this for facilities-day')
+  })
+
+  it('the on-behalf hold arms only on a visible reason, POSTS it to its '
+     + 'own path, and names nobody in the body', async () => {
+    const { container, calls } = await withActs()
+    const btn = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('close on their behalf'))! as
+      HTMLButtonElement
+    expect(btn.disabled).toBe(true)
+    const well = container.querySelector(
+      `#behalf-${ASSIGNMENT}`) as HTMLInputElement
+    // an invisible character is not a reason (the covenant predicate).
+    fireEvent.change(well, { target: { value: '​' } })
+    expect(btn.disabled).toBe(true)
+    fireEvent.change(well,
+                     { target: { value: ' radioed in from the roof ' } })
+    expect(btn.disabled).toBe(false)
+    fireEvent.pointerDown(btn)
+    const post = await waitFor(() => {
+      const c = posts(calls)[0]
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    expect(post.url).toContain(
+      `/assignments/${ASSIGNMENT}/acknowledge-on-behalf`)
+    const body = JSON.parse(String(post.init!.body))
+    expect(body).toEqual({ reason: ' radioed in from the roof ' })  // AS TYPED — no panel trim (the shared-gate tooth); the server's law owns the bytes
+    // THE LOAD-BEARING NEGATIVE: neither name rides the body — `by` is
+    // the session's, `for` is the row's, both server-derived.
+    expect(Object.keys(body)).not.toContain('by')
+    expect(Object.keys(body)).not.toContain('for')
+    // the accountability small says whose act the close is.
+    expect(btn.textContent).toContain('closed on behalf by Dean Rivera')
+  })
+
+  it('the REASSIGN act renders on the row, arms on all three facts, and '
+     + 'POSTS exactly them to its own path', async () => {
+    const { container, calls } = await withActs()
+    const btn = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('Hold to reassign'))! as
+      HTMLButtonElement
+    expect(btn.disabled).toBe(true)
+    expect(btn.textContent).toContain('reassigned by Dean Rivera')
+    fireEvent.change(container.querySelector(`#reseat-${ASSIGNMENT}`)!,
+                     { target: { value: ' grounds-night ' } })
+    expect(btn.disabled).toBe(true)
+    fireEvent.change(container.querySelector(`#rewhy-${ASSIGNMENT}`)!,
+                     { target: { value: 'off shift until Monday' } })
+    // minutes mount at the ratified default (seed #12), so the act is
+    // armed the moment the seat and the reason are typed.
+    const mins = container.querySelector(
+      `#remins-${ASSIGNMENT}`) as HTMLInputElement
+    expect(mins.value).toBe('30')
+    expect(btn.disabled).toBe(false)
+    fireEvent.pointerDown(btn)
+    const post = await waitFor(() => {
+      const c = posts(calls)[0]
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    expect(post.url).toContain(`/assignments/${ASSIGNMENT}/reassign`)
+    expect(JSON.parse(String(post.init!.body))).toEqual({
+      assignee_ref: 'grounds-night', ack_minutes: 30,
+      reason: 'off shift until Monday',
+    })
   })
 
   it('the assign form refuses to arm until all three facts are typed, '

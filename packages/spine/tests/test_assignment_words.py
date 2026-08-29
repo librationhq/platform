@@ -39,10 +39,33 @@ class AssignmentWords(unittest.TestCase):
             "WHERE namespace = 'assign' ORDER BY literal")
         self.assertEqual(
             [r[0] for r in rows],
-            ["assign.acknowledged", "assign.assigned",
+            ["assign.acknowledged", "assign.acknowledged_on_behalf",
+             "assign.assigned", "assign.reassigned",
              "assign.stale_escalated"],
-            "exactly three assign words: the ratified pair + the "
-            "untouched escalation sibling")
+            "exactly five assign words: the Q-18 pair, the 4AM council's "
+            "assign-forks pair (0122), and the untouched escalation "
+            "sibling")
+
+    def test_the_4AM_pair_exists_with_its_ruling_and_its_laws(self):
+        """The assign forks' vocabulary (founder, the 4AM council
+        2026-08-29; 0122): the reassignment's closure word and the
+        dispatcher's own on-behalf close. Each note must carry the
+        ratification AND the word's load-bearing law — `reassigned`
+        names the typed reason; `acknowledged_on_behalf` says never
+        dressed as the assignee's statement."""
+        rows = dict(self._q(
+            "SELECT literal, note FROM spine.event_literals WHERE "
+            "literal IN ('assign.reassigned',"
+            "'assign.acknowledged_on_behalf')"))
+        self.assertEqual(len(rows), 2, "the 4AM pair must both exist")
+        for lit, note in rows.items():
+            self.assertIn("2026-08-29", note,
+                          f"{lit} must carry the founder's ruling date")
+            self.assertIn("4AM council", note,
+                          f"{lit} must name the sitting that ratified it")
+        self.assertIn("typed reason", rows["assign.reassigned"])
+        self.assertIn("never dressed as the assignee",
+                      rows["assign.acknowledged_on_behalf"])
 
 
     def test_the_statespec_mirror_matches_the_sealed_table(self):

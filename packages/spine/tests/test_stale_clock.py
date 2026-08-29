@@ -52,6 +52,15 @@ class StaleClock(unittest.TestCase):
                 "display_name, password_hash) VALUES "
                 "(%s,%s,'Dean Okonkwo',crypt(%s,gen_salt('bf'))) "
                 "ON CONFLICT DO NOTHING", (TENANT, SEAT, PW))
+            # VALIDATE-AT-ASSIGN (0122, the 4AM council): the seat the
+            # `_assigned` fixture hands work to must be a witnessed
+            # operators row now.
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES "
+                "(%s,'seat-locksmith-day','Locksmith Day',"
+                "crypt(%s,gen_salt('bf'))) ON CONFLICT DO NOTHING",
+                (TENANT, PW))
         from fastapi.testclient import TestClient
         from packages.spine.api.app import app
         cls.client = TestClient(app)
@@ -257,6 +266,25 @@ class StaleClock(unittest.TestCase):
         self.assertIn(("card_waiting_understanding", True),
                       self._tasks(card))
         self.assertTrue(self._stale(card))
+
+    def test_R1s_LIMBO_a_stuck_triaged_card_ESCALATES(self):
+        """**THE 4AM COUNCIL'S R-1 RULING (2026-08-29): "(a) the
+        waiting-clock arm."** The limbo R-1's own door named — a
+        narrow-recovered card in unratified-`triaged`, counted by organ
+        6, worked by nothing, timed by no clock — joins floor 4's sweep:
+        stuck past the ratified 240, a human is told, and the card
+        cannot quietly terminal until a named human answers. RED-first:
+        pre-change `triaged` was not among the waiting bases."""
+        card = self._card(base="triaged", age_minutes=300)
+        self._sweep()
+        self.assertIn(("card_waiting_triaged", True), self._tasks(card))
+        self.assertTrue(self._stale(card))
+        fresh = self._card(base="triaged", age_minutes=5)
+        self._sweep()
+        self.assertNotIn(("card_waiting_triaged", True),
+                         self._tasks(fresh),
+                         "a card the beat just recovered escalated "
+                         "instantly — the clock, not the base, is the law")
 
     def test_the_SEAL_ADVANCE_gap_takes_the_RULED_narrow_path(self):
         """**walk.py's own law, executed (the R-1 door's B2).** A crash

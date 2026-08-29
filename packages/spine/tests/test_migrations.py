@@ -544,6 +544,25 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # Re-witnessed live in db/apply_harness.py: a bogus subject_kind
     # still refuses by the constraint's own name.
     "0121": ["DROP CONSTRAINT"],
+    # 0122's TWO drops are the assign forks' schema act (the 4AM
+    # council, 2026-08-29 — "ALL THREE" on the dispatcher sheet's ⚑s):
+    # (a) the assignment state CHECK restated by 0115's own DROP+re-ADD
+    # discipline, all three prior values byte-identical, ONE value
+    # appended — 'reassigned', the ruled reassignment edge's terminal
+    # (the widening is declared in KNOWN_WIDENINGS beside this entry);
+    # (b) 0049's assignment_states_one_per_card UNIQUE dropped and
+    # replaced by the PARTIAL unique index assignment_one_open_per_card
+    # (WHERE state = 'assigned', 0115's open-unique pattern) — one
+    # OPEN assignment per card, because closed assignments are history
+    # rows now; the store's CAS still refuses a new assignment while an
+    # acknowledged one stands, and test_assignment witnesses BOTH
+    # halves (two open rows refuse; history + open coexist).
+    # Re-witnessed live in db/apply_harness.py: a bogus state refuses
+    # by the constraint's own name; the new ack both-or-neither CHECK
+    # (assignment_states_ack_is_named) refuses a closer-less ack; the
+    # two ratified words are present; a reassigned+open pair stands
+    # while a second open row refuses at the index.
+    "0122": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
     # 0094's DROP CONSTRAINT is 0091's own allowlist act, one table over
     # and one word wider: the founder's R6 (frontier council 2026-08-12)
     # opens the restore-reach task from a THIRD fact — a channel the
@@ -1363,6 +1382,10 @@ KNOWN_WIDENINGS = {
     # the gravest class's page subject joins 0120's pair.
     ("0121", "spine.pages.subject_kind", "0120",
      ("restore_reach_high_need",)),
+    # the assign forks (founder RULED 2026-08-29, the 4AM council) —
+    # the ruled reassignment edge's terminal joins 0007's three states.
+    ("0122", "spine.assignment_states.state", "0007",
+     ("reassigned",)),
 }
 
 

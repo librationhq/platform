@@ -206,9 +206,16 @@ HUMAN_ACTOR_SITES = {
     # QUARANTINED at the fold; the through-the-fold witness in
     # test_overlay_release holds the whole journey now.
     "triage/release.py": (1, ("redirect.handoff_confirmed",)),
-    # R-2 (2026-08-28): §5.4's write path seals — TWO mentions, the
-    # dispatcher's act and the assignee's own.
-    "assign/store.py": (2, ("assign.assigned", "assign.acknowledged")),
+    # R-2 (2026-08-28): §5.4's write path seals — the dispatcher's act
+    # and the assignee's own. FIVE mentions since the 4AM council's
+    # assign forks (2026-08-29, 0122): assign_card's seal, acknowledge's,
+    # reassign's TWO (the old row's closure AND the new row's
+    # assign.assigned, both in the redirecting human's name), and
+    # acknowledge_on_behalf's (the DISPATCHER's own act — its actor is
+    # the closer, never the absent assignee).
+    "assign/store.py": (5, ("assign.assigned", "assign.acknowledged",
+                            "assign.reassigned",
+                            "assign.acknowledged_on_behalf")),
     # THE PAGE LANE (2026-08-28): the on-call's own answer — ONE mention,
     # sealing the acknowledging human's name. The sweep's two literals
     # (page.sent / page.stale_escalated) are system acts, not counted.
@@ -256,6 +263,16 @@ _HUMAN_ACT_PAYLOADS = {
         "assignment_id": "a-1", "assignee": "seat-locksmith-day",
         "by": "dispatch.rivera", "ack_deadline": "2026-08-28T10:00:00+00:00"},
     "assign.acknowledged": {"by": "seat-locksmith-day"},
+    # the 4AM council's assign forks (2026-08-29, 0122), shaped as
+    # assign/store.py seals them: the old assignment's closure with its
+    # typed reason, and the dispatcher's own on-behalf close (`for` is
+    # the absent assignee; the ACTOR is the `by` human).
+    "assign.reassigned": {
+        "from": "seat-locksmith-day", "to": "seat-locksmith-night",
+        "by": "dispatch.rivera", "reason": "day seat is out sick"},
+    "assign.acknowledged_on_behalf": {
+        "for": "seat-locksmith-day", "by": "dispatch.rivera",
+        "reason": "assignee radioed from the roof, hands full"},
     # M5a (ruling ④): the operator's acknowledgment that the person
     # reached the emergency channel — the act that releases §5.8's hold.
     "redirect.handoff_confirmed": {

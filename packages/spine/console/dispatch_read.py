@@ -11,7 +11,9 @@ the two ledgers a named human answers, surfaced together:
     own ack clock ran out is the debt daylight does not forgive
     (`paging.py`'s window-blind stale arm), then the longest-waiting;
   * every `spine.assignment_states` row still in `assigned` (0007 + 0049)
-    — a card handed to a duty seat whose acknowledgment is still owed.
+    ON A LIVE CARD — a card handed to a duty seat whose acknowledgment is
+    still owed. Terminal'd cards' orphaned assignments are excluded (the
+    `_ASSIGNMENTS` comment carries the cure and its residue).
     Ordered by `ack_deadline` — the soonest-owed answer first, the stale
     detector's own reading order (`assign/store.py::stale_assignments`).
 
@@ -53,15 +55,33 @@ ORDER BY stale_sealed_at IS NULL, sent_at ASC, page_id
 """
 
 # THE OPEN ASSIGNMENTS — `state = 'assigned'` alone: `unassigned` is a
-# mirror-shaped default row with nothing owed on it, and an acknowledged one
+# mirror-shaped default row with nothing owed on it, an acknowledged one
 # has been answered (0049's CHECK makes the ack time and the state travel
 # together, so the predicate needs no second clause — `assign/store.py`'s
-# own measured reasoning).
+# own measured reasoning), and a `reassigned` one (0122) is history.
+#
+# AND NOT ON A TERMINAL CARD (the 4AM arc's terminal-orphan cure): an
+# assignment whose card closed underneath it is stuck `assigned` forever —
+# the store refuses its ack (a terminal card takes no acknowledgment) and
+# the escalation arm's own WHERE excludes terminal bases — so listing it
+# here was a row on the lane no act could ever clear. The exclusion list
+# MIRRORS escalation.py's third arm EXACTLY (`c.base NOT IN ('resolved',
+# 'closed_unverified','closed_not_campus','merged')`), so the lane's
+# reader and the sweep's can never disagree about which assignments are
+# live. **THE ROW'S RESIDUE, DISCLOSED NOT SMOOTHED:** the orphaned row
+# itself still stands in the table with no honest end — vanishing from
+# this read is triage, not closure — until the VOID half of the exit fork
+# exists (the reassign edge is the transfer half; void is his next
+# vocabulary word, ⚑ on sheets/DISPATCH_LANE.md).
 _ASSIGNMENTS = """
-SELECT assignment_id, card_id, assignee_ref, assigned_at, ack_deadline
-FROM spine.assignment_states
-WHERE tenant_id = %(t)s AND state = 'assigned'
-ORDER BY ack_deadline ASC, assignment_id
+SELECT a.assignment_id, a.card_id, a.assignee_ref, a.assigned_at,
+       a.ack_deadline
+FROM spine.assignment_states a
+JOIN spine.cards c ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id
+WHERE a.tenant_id = %(t)s AND a.state = 'assigned'
+  AND c.base NOT IN ('resolved','closed_unverified','closed_not_campus',
+                     'merged')
+ORDER BY a.ack_deadline ASC, a.assignment_id
 """
 
 

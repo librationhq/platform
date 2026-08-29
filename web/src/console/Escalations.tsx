@@ -13,8 +13,9 @@ import { hasVisibleCharacter } from './reason'
 // NOC"). There is no pager behind this and none is faked — ~~no paging
 // channel exists in the repo~~ THE PAGE LANE LANDED 2026-08-28 (paging.py,
 // the seam), and the same night his "Both, staged" ruling wired the
-// high-need class to it (arm 3 + 0121: the on-call paged after hours,
-// content-minimal; the named-human leg staged, ⚑ on sheets/PAGE_LANE.md).
+// high-need class to it (arm 3 + 0121: the on-call paged at ANY hour —
+// the 4AM-council lift, 2026-08-29 — content-minimal; the named-human
+// leg staged, ⚑ on sheets/PAGE_LANE.md).
 // This surface is the DAYLIGHT watcher and the at-any-hour identity
 // surface: a seam-channel page says someone high-need is unreached; this
 // screen is where a human sees who.

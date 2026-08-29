@@ -322,8 +322,10 @@ class PageLane(unittest.TestCase):
         self.assertEqual(again["high_need_pages"], 0, again)
 
     def test_l_only_the_open_high_need_class_pages(self):
-        """A resolved task, a non-high-need task, and daylight all page
-        nothing — the arm is exactly as wide as the ruled class."""
+        """A resolved task and a non-high-need task page nothing — and
+        DAYLIGHT pages the open high-need class anyway: the arm is
+        ANY-HOUR by his 4AM-council ruling ("Lift — page at any hour",
+        2026-08-29), his 0091 "immediately" honored literally."""
         _, _, resolved = self._high_need_task()
         with self.conn.cursor() as cur:
             cur.execute(
@@ -338,12 +340,16 @@ class PageLane(unittest.TestCase):
         self.assertEqual(out.get("reason"), "window_open", out)
         self.assertEqual(self._pages(resolved), [])
         self.assertEqual(self._pages(ordinary), [])
-        self.assertEqual(self._pages(daylight), [])
+        self.assertEqual(len(self._pages(daylight)), 1,
+                         "daylight did NOT page the gravest class — the "
+                         "any-hour ruling is unwired")
+        self.assertEqual(out["high_need_pages"], 1, out)
         out = sweep_pages(self.conn, tenant_id=TENANT,
                           window_at=AFTER_HOURS)
         self.assertEqual(self._pages(resolved), [])
         self.assertEqual(self._pages(ordinary), [])
-        self.assertEqual(len(self._pages(daylight)), 1)
+        self.assertEqual(len(self._pages(daylight)), 1,
+                         "the after-hours pass re-paged or dropped it")
 
     def test_j_the_beat_carries_the_page_organ(self):
         """The worker's beat runs the lane behind the window seam, and an

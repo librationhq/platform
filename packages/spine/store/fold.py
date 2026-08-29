@@ -89,6 +89,15 @@ HUMAN_ACT_LITERALS = frozenset({
     # vocabulary was ratified.
     "assign.assigned",
     "assign.acknowledged",
+    # assign/store.py (the 4AM council, 2026-08-29; 0122) — the assign
+    # forks' two ratified words, BOTH human acts: `reassigned` is a
+    # named human closing one person's assignment with a typed reason,
+    # and `acknowledged_on_behalf` is the DISPATCHER's own act (its
+    # actor is the dispatcher, never the absent assignee — the sheet's
+    # never-dressed-as-their-statement law lives in the payload's
+    # for/by split, and this fold refuses either word with no human).
+    "assign.reassigned",
+    "assign.acknowledged_on_behalf",
     # paging.py (the page lane, 2026-08-28) — the on-call's own answer.
     # HUMAN like assign.acknowledged: the acknowledgment ends a page's
     # clock, and ending one with nobody's name on it is the F5 defect.

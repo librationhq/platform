@@ -16318,3 +16318,108 @@ test_pipeline) — false since the deployed worker's beat began calling
 understand_and_route → run_pipeline — all five lifted class-scoped.
 The locked-room consequence (a mistyped assignee_ref = an assignment
 no seat can ever acknowledge) is ⚑ on the lane's sheet for his sweep.
+
+⟢ THE 4AM COUNCIL (2026-08-29, ~04:15–04:45, his call against the
+rest-first recommendation — priced to him plainly, then honored).
+Sixteen marks in four batches; every mark ruled or parked in its named
+window. RULED: the ceremony §1 waiver retirement + 1B web-tests CI job
+PROCEED (his keystrokes at close; §2 optional SKIPPED) · Q-2 branch
+protection at close · BOOK_DELTAS_2 ALL SEVEN applied · R-1's limbo →
+(a) THE WAITING-CLOCK ARM (W14-4's law; the class joins floor-4's
+sweep) · the high-need class → LIFT THE WINDOW GATE (his 0091
+"immediately" honored literally; any-hour paging) · the dispatcher's
+assign forks → ALL THREE (validate-assignee-at-assign · a ruled
+reassignment edge · the on-behalf by-column schema act) · resume-report
+fork REC 1 (the record states the gap plainly; no regrade — zero
+verdicts move) · report_seq defer RE-AFFIRMED · A45-v2 + D-086 piece 2
+= THE NEXT BUILD ARC · storm above quarantine on storm days · A5b
+CLOSED (loading-is-nothing stands, his own §7.2) · the dispatcher
+stays FOURTH. PARKED IN NAMED WINDOWS: his content rows (Q14's five
+measures · the lexicon's six alarm seeds · Q12's execution) + the ⚑
+sentence sweeps → the daylight pack; F-M16's four forks → daylight
+with its sheet; Q9's words sitting → its own window (D-136's pairing
+confirmed); Gate A home-shape → sitting ③. IN RESEARCH: the assignment
+AXIS — his order: a deep research mind measures both options and
+presents findings with clear recommendations; ruling waits on it.
+STILL HIS AT CLOSE: ceremony §1 keystrokes · Q-2 · the paste · ①.
+
+⟢ THE AXIS RULED (2026-08-29 ~05:00, closing the 4AM council's one
+in-research mark): his order sent it to a deep research mind; the brief
+came back decisive and he took its recommendation — **B: the two
+literals STAY SUB-MACHINE EVENTS.** The grounds, the research's own:
+the tuple's axes are what its guards read, and no ratified guard reads
+assignment; the one constitutional coupling (staleness) already blocks
+every terminal through stale_pending; an axis would be the tuple's
+first-ever new dimension (~3× the proven 7,144 states, explorer
+generalization, the 0049-class dual-write hazard) bought before any law
+reads it; and deferral is FREE — the sealed chain backfills. The
+sentinel (test_assignment's mapping-gap witness) stands as written.
+RIDERS taken with it: the VOID half of the exit fork (an assignment
+ending unacked without transfer) is DOCKETED as his next vocabulary
+word (the reassign/transfer half is building tonight under his earlier
+ruling); the terminal-orphan wedge the research found (a terminal'd
+card's assignment listed on /dispatch forever with no honest end) is
+CURED in the running assign-forks arc (the lane excludes terminal
+bases, the residue disclosed until void exists); the assign_stale
+base-divergence disclosure rides the same arc into model.py.
+
+⟢ THE ASSIGN-FORKS ARC (2026-08-29, executing the 4AM council's "ALL
+THREE" ruling on the dispatcher sheet's ⚑s + his vocabulary
+ratification of the same sitting): **assign.reassigned** and
+**assign.acknowledged_on_behalf** enter §5.7's closed table via 0122
+(notes carry his ruling near-verbatim; the mirror, the fold's
+HUMAN_ACT_LITERALS — both words HUMAN acts — the canon table, the
+lexicon's two null entries, and §11-A20/A35's derived counts
+[86→88 event literals · 116→118 words · 111→113 domain · 85→87 still
+wait, re-derived by the register tooth's own functions] all move in the
+same change). 0122's other acts: `acknowledged_by` enters the
+restraint's set exactly as the store's own sentence anticipated
+(both-or-neither with acknowledged_at, 0115's named-resolution
+discipline; backfilled to the assignee where history had acks; joins
+RESTRAINED in test_assignment) · the state CHECK restated DROP+re-ADD,
+prior three values byte-identical + 'reassigned' (ALLOWED_WEAKENINGS
+"0122" two drops + KNOWN_WIDENINGS entry) · one-per-card becomes ONE
+OPEN PER CARD (0115's open-unique pattern; history rows lawful beside
+one live hand-off) · 0121's high_need COMMENT re-issued at the any-hour
+truth his window-gate lift made (0120 §5 discipline). The store:
+`_require_operator_exists` kills the locked room at assign AND at the
+reassign target (absent refuses; a DEPARTED seat refuses with its own
+sentence — 0092's active law read honestly); `reassign` closes the old
+row + mints the new in one transaction, both seals in the redirecting
+human's name with the typed reason, an ACKNOWLEDGED row refused with
+its own disclosed sentence (someone is working; that decision is
+unruled); `acknowledge` now records the assignee as its own closer
+(seal unchanged); `acknowledge_on_behalf` records the DISPATCHER and
+seals the dispatcher's OWN act {for, by, reason} — never dressed as the
+assignee's statement; assign_card's CAS reshaped for the swapped unique
+(unassigned-upgrade UPDATE + guarded INSERT, race-equal to the old
+upsert, refusal sentence now naming reassign as the lawful exit). Two
+routes on the mold (ReassignIn: three facts · OnBehalfIn: reason only;
+by = session on both; reassign is a DISPATCHER act — any witnessed
+seat; the plain-ack 403 guard STAYS, the on-behalf route is why it
+can). The surface: the withheld atom retired into the ON-BEHALF
+ceremony (its sentence kept as the lead clause), a REASSIGN act on
+every row, all new chrome ⚑'d on sheets/DISPATCH_LANE.md. PLUS the
+terminal-orphan wedge cured for the lane (dispatch_read JOINs cards and
+mirrors the escalation arm's exact terminal exclusion; the row's
+no-honest-end residue disclosed — the VOID half is his next word, new ⚑)
+and the model's assign_stale ACTIVE-only-vs-sweep divergence disclosed
+in the action's own comment (the guard never binds the sweep). Sheet
+state-notes: locked-room and whose-name/on-behalf ⚑s RULED-EXECUTED;
+the sealed-vs-typed ack-clock fork STAYS open (unruled). Witnesses:
+test_console_dispatch 13→20 (ghost-seat 409 writes nothing · reassign
+end-to-end with both seals folding clean · acked-row refusal · the
+swept ack-clock ignores 'reassigned' with a live positive anchor ·
+on-behalf end-to-end · forbidden-extras/invisible-reason 422s ·
+terminal'd card's assignment leaves the lane while the row stands) ·
+test_assignment 25→27 (+history-beside-open · ack-closer both-or-
+neither; RESTRAINED grows) · test_assignment_words 4→5 ·
+Dispatch.test.tsx 22→24 · census re-pinned (assign/store.py 2→5 human
+mentions, four literals, two payload fixtures) · harness 0122 probes
+(bad state, closer-less ack, the words, one-open-per-card both halves)
+— apply GREEN; the gate suites (lexicon 17 · design 17 · stale_clock ·
+tenant_coherence · access_matrix · migrations 10) all green; tsc
+clean. Fixture ripples named, not smuggled: operators minted for every
+seat the witnesses assign to (test_assignment, test_console_dispatch
+incl. the rival's, test_stale_clock) — VALIDATE-AT-ASSIGN made free-
+text seats unlawful everywhere, which is the ruling working.

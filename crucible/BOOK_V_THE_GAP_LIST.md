@@ -107,6 +107,12 @@ Blocks corrected in place: **V-F07 · V-M01 · V-M04 · V-M07** (each carries
 its dated correction). The campaign's own residue is appended to V-U09's
 list, marked ⌁2026-08-28. The foreign lineage attacks a CURRENT list.
 
+And one absence is the record, not a hole (appended 2026-08-29, ratified,
+BOOK DELTAS 2): **the reckoning's floor-4 HIGH (H1, E5.3 floor 4) has no
+explicit close record of its own because M2 subsumed its substance** —
+`door-m2-the-clock-2026-08-27.md` opens on H1 as its gap, so the hunt for an
+H1 door ends at the clock's.
+
 ---
 
 ## §1 · THE DOUBTS — what we believe and have not proven
@@ -205,6 +211,14 @@ where it does not reach.
 > stopped by its own law at case 2 on the §5.1 first-progress budget (D-104;
 > the founder's open fork). The table below is the 2026-08-18 measurement,
 > kept as written.**
+
+> **CORRECTION 2026-08-29 (ratified, BOOK DELTAS 2): the stricter headline is
+> D-084's own accounting — 62 AUTHORED / 40 COUNTING against the 824** (u1
+> 21/128 · u2 3/80 · u4 4/80 · u6 6/72 · u7 6/96; `fix_plan.md` D-084 ·
+> *"62 cases authored, 40 counting against the ratified 824"*). The
+> test pin still says 48 (`test_corpus.py:72`, moved 47 → 48 by ratification);
+> the campaign counts by its own strata law, and the stricter number is the
+> headline.
 
 **WHAT IT IS** Measured, on disk:
 
@@ -307,6 +321,16 @@ surfaces it and explicitly does not decide it, and names the consequence: if
 he rules the stricter reading, **the witness seat becomes item 0 of the
 hands-list and everything below waits on it.**
 
+**RULED 2026-08-20 (correction ratified 2026-08-29, BOOK DELTAS 2; the words
+above stand as the record).** The founder confirmed the TWO-GATE reading by
+selection in the fifth council of 2026-08-20: **Gate A — the fictional-data
+staging deploy — needs no outside witness; Gate B — the real-data cutover —
+vests E16.7(3)** — consistent with his same-day E9.3 ruling (*"this is for
+later, when the company is actually touching lives"*). Vault
+`1_Truth/decisions/2026-08-20-council-5-v122-mint-gateA-instruction-slot.md`
+(`937dbb7`, ruling 3); `DEPLOY_RUNBOOK.md` carries it as the §0 append. The
+ATTACK below now targets a ruling's substance, not its absence.
+
 **ATTACK** This is the highest-leverage governance finding available. Argue
 the stricter reading at full strength: a deploy is a deploy; the clause says
 "first production deployment" *before* it explains itself; and the second
@@ -382,7 +406,10 @@ of these have been open for weeks while the machine grew around them.*
 
 ### V-F01 · The two-gate deploy reading
 
-See **V-D06**. Owed **before Gate A executes**.
+See **V-D06**. Owed **before Gate A executes**. **RULED 2026-08-20
+(correction ratified 2026-08-29): two-gate confirmed — see V-D06's dated
+correction; council 5 ruling 3, vault `937dbb7`; the runbook's §0 append
+carries it. No longer owed.**
 
 ### V-F02 · The 824-or-848 question
 
@@ -464,6 +491,14 @@ A44's): a shape he has not ruled sends NOTHING** — the card is refused at the
 draft rather than getting the generic line it gets today.
 **SOURCE** `A45_NOTICE_TEMPLATES.md` whole · `crucible/BOOK_IV` F-W26.
 
+**CORRECTED 2026-08-29 (ratified, BOOK DELTAS 2): THE SHEET RETURNED —
+`A45-RAT 2026-08-20`.** Migration
+`0104_the_words_a_frightened_person_reads_are_his.sql:56-111` seats all seven
+templates **`FOUNDER_RATIFIED`** (and `0106:118-174` seals the ruled v2
+bodies, same cite; the v2 sheet is `A45_NOTICE_TEMPLATES_v2.md`). The refusal
+law above did its work. Residue, whole: **the CDC human pass** (CDC ≥ 90,
+owed to a human grader — F-A45-6) **+ his F-A45-8 fork**, unruled.
+
 ### V-F11 · A44's carried-open four
 
 **F-A** the reporter sentence has no home yet (+ `Entry.tsx:50`'s minted
@@ -520,6 +555,23 @@ is worse: a prefetch fills `first_fetched_at` for a high-need resident who
 never looked, and a future unreached-escalation consumer **skips them**.
 Recommendation on record: name N, or rule that the honest answer is to stop
 counting.
+
+**RULED 2026-08-07 — AND THIS BLOCK MISSED IT (correction ratified
+2026-08-29, BOOK DELTAS 2).** The founder had ruled before this book sealed:
+**suppress fetches within 10 SECONDS of dispatch** (the handset-prefetch
+window), seeded as a `send_policy` row per the 0067 pattern; counting resumes
+after the noise drains (`fix_plan.md` · *"Q-28 RULED"*, the 2026-08-07
+rulings card). Implemented. ~~Residue, whole:
+the D3-docket fast-DLR narrowing — suppression as built anchors on
+`state='gateway_accepted'`…~~ **CORRECTED under his ⌁ 2026-08-29 (the
+books door caught the ratified sheet itself stale): that narrowing was
+CURED 2026-08-12 — 0089 (`the_accept_moment_stops_moving`) added
+`accepted_at` as "the anchor Q-28's prefetch window measures from," and
+the one counting path (`api/app.py`'s fetch route, whose own docstring
+records the old anchor as measured and cured) anchors on it with no
+state predicate. Residue, whole, as the code itself names it:
+`fetch_count` is still NOT reach — a forwarded link counts a stranger's
+open, and a prefetcher slower than the window counts as a person.**
 
 ### V-F18 · The F1 / F2 / A31 mechanical batch — FREEZES OPEN (D-087a)
 
@@ -583,6 +635,8 @@ stand unchanged:
 
 And the store cannot help, because **all seven templates are `BUILD_AUTHORED`
 with NULL cites and `render_body` REFUSES them** — not warns, refuses (V-F10).
+**(Corrected 2026-08-29, ratified: the sheet RETURNED — `A45-RAT 2026-08-20`;
+0104 seats all seven `FOUNDER_RATIFIED`. See V-F10's dated correction.)**
 The member's page still says, in its own voice, that the notice's content is
 not published there. So: a named human signs, the machine reaches a real
 person's phone, and **the person is told only THAT they were told something.**
@@ -836,10 +890,10 @@ Each is named-and-not-built in the source or in canon. None is hidden.
 | **TRV-1's reconciler** | `fix_plan.md:648-650` | a law with a function and no production caller |
 | **E10.6's SEE half** | `fix_plan.md:6481-6482` | *"the commit said the promise 'is enforced' — only REVOCABLE is"* |
 | **The intake worker at Gate A** | `DEPLOY_RUNBOOK.md:348` | deferred; *"required the day real intake arrives"* |
-| ⌁2026-08-28 **The assignment lane** | `escalation.py` + the rewritten F-W21 sentinel | writer + ack sweep unbuilt; held loudly by both |
+| ⌁2026-08-28 **The assignment lane** | `escalation.py` + the rewritten F-W21 sentinel | was *"writer + ack sweep unbuilt"* — **EXECUTED R-2 the same day** (`evals/records/door-r2-the-assignment-lane-2026-08-28.md`): both acts seal in-transaction under the humans' own names; the ack sweep is the escalation organ's third arm. Its first production caller landed 2026-08-29 with **the dispatcher lane** (#64, `evals/records/door-dispatch-lane-2026-08-29.md`), beside **the page lane** (#62, `evals/records/door-page-lane-2026-08-28.md`); ~~still open: **the assignment-axis fork** — in research by his order, 2026-08-29~~ — **RULED B the same night (2026-08-29 ~05:00): the two literals STAY SUB-MACHINE EVENTS** (fix_plan ⟢THE AXIS RULED — no ratified guard reads assignment; staleness already blocks every terminal through `stale_pending`; the sealed chain backfills, so deferral is free); the sentinel stands as the mapping-gap witness |
 | ⌁2026-08-28 **Seed #16's correction lane** | M2 banner | its policy row withheld until its sweep exists — a row nothing reads is a half-handshake |
-| ⌁2026-08-28 **The calendar seam** | `worker.py` (the D-094-ratified organ) | `triaged → active` rides `window_at=None` — routes at any hour; the campus-calendar gate is modeled, unwired |
-| ⌁2026-08-28 **Screen 2** | console | the second screen unfetched |
+| ⌁2026-08-28 **The calendar seam** | `worker.py` (the D-094-ratified organ) | was *"the campus-calendar gate is modeled, unwired"* — **EXECUTED R-3 the same day** (`evals/records/door-r3-the-campus-window-2026-08-28.md`): the window assembles FIRST and feeds BOTH organs; every silent failure made a loud refusal |
+| ⌁2026-08-28 **Screen 2** | console | was *"the second screen unfetched"* — **EXECUTED R-4 the same day** (`evals/records/door-r4-screen-2-storm-2026-08-28.md`): fetched |
 | ⌁2026-08-28 **Abort-discarded frames** | `client.py:634,668` + 0117 header | a hard-timeout's visibly-crossed deltas are not in H5's estimate |
 | ⌁2026-08-28 **Deep-SET-list scoping residual** | `test_tenancy_guard` bound statement | named blind spot; no live instance |
 | ⌁2026-08-28 **`contact_attempted` retry cadence + floor-4 clock member** | §5.8's own src + M5a banner | one attempt ships under the "Auto-attempt" re-scope; the cadence and clock are OWED |
@@ -1244,7 +1298,7 @@ severity and how quickly a probe would settle it.*
 | 7 | **Any tenant-less session can write global freeze episodes** | forgery on the gravest switch | V-M03 |
 | 8 | **The tripwire lexicon is enumerable and EN/ES only** | life-safety recall | V-D08 |
 | 9 | **`web/` has zero CI coverage** | six suites never run | V-O02 |
-| 10 | **The two-gate witness reading is unruled** | a governance P0 if the strict reading wins | V-D06 |
+| 10 | **The two-gate witness reading — RULED 2026-08-20** (was *"unruled"*; council 5 ruling 3, vault `937dbb7`; runbook §0 append) | attack the ruling's substance, not its absence | V-D06 |
 | 11 | **Timing oracle at the seat, scoped not fixed** | and the SSO cutover must not reintroduce it | V-M02 |
 | 12 | **No pager anywhere; `outcome_ambiguous` gets no clock** | the last inch has two silent exits | V-U05, V-U06 |
 | 13 | **FX-7's onset arithmetic** | a 5s promise that measures 9.097s in AC-5's own scenario | V-M06 |

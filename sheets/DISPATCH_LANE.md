@@ -24,9 +24,11 @@ extended by the page's and the assignment's own sentences),
 — `.card.esccard` ground, the 900ms hold ceremony on all three acts,
 amber admission never the calm, loading is nothing, the calm only on a
 wholly-successful empty read), mounted fourth in `ConsoleShell.tsx`;
-witnesses: `Dispatch.test.tsx` (22) and `test_console_dispatch.py` (13)
-(the door cycle grew them: the withheld-atom, the 403 guard, and the
-ratified-default witnesses).
+witnesses: `Dispatch.test.tsx` ~~(22)~~ and `test_console_dispatch.py`
+~~(13)~~ (the door cycle grew them: the withheld-atom, the 403 guard, and
+the ratified-default witnesses) — **24 web · 20 py since the assign-forks
+arc (your 4AM council rulings, 2026-08-29, executed the same night; the
+withheld-atom witness became the on-behalf-ceremony witness).**
 
 ## ⚑ The machine's chrome words, staged for your hand
 
@@ -91,9 +93,42 @@ no map entry is owed.
   assignee-ref 422 (**"an assignee ref is a machine-facing seat name —
   printable ASCII, no spaces, at most 64 characters …"**).
 
+### The assign-forks additions (2026-08-29, the 4AM-council arc — new chrome, same flagged register)
+
+- the on-behalf lead clause (the retired withheld atom's surviving
+  sentence): **"An acknowledgment is the assignee's own act — and
+  {assignee} is not at this seat."**
+- the on-behalf reason well: **"Why you are closing this for
+  {assignee}, in your words"** · hold: **"Hold to close on their
+  behalf"** · small: **"closed on behalf by {name} · reason required ·
+  sealed"** · weight-note: **"The ack closes on their behalf."** /
+  wmeta: *"your own act, sealed in your name, for the absent assignee —
+  never dressed as their statement"* · fallback: **"the close was
+  refused (N)"**
+- the reassign wells: **"The seat that takes it now"** · **"Minutes
+  allowed to acknowledge"** (the assign form's own label, reused) ·
+  **"Why this passes to another seat, in your words"** · hold: **"Hold
+  to reassign"** · small: **"reassigned by {name} · reason required ·
+  sealed"** · weight-note: **"The assignment passes to a new seat."** /
+  wmeta: *"the old assignment closes in your name, with your reason —
+  the new seat's clock starts fresh"* · fallback: **"the reassignment
+  was refused (N)"**
+- API-side sentences of mine, this arc: the two invisible-reason 422s
+  (**"a reassignment carries its typed reason …"** · **"closing an ack
+  on a colleague's behalf carries its reason …"**). The 409 refusals on
+  these routes are the STORE's own sentences (the locked-room pair, the
+  acknowledged-refusal, the missing-ack pair), surfaced whole.
+- unsigned atoms: unchanged at three — a signed-out browser sees the
+  ack's atom per row and NO reassign block at all (the gate's truth
+  said once per row, never a teased second act).
+
 ## The disclosures
 
-- **⚑ The ack ceremonies carry NO reason well — the stores' own law,
+- **⚑ ANSWERED IN PART at the 4AM council: the SELF-ack ceremonies
+  carry no reason well (the stores' law, unchanged) — but the council's
+  TWO NEW ACTS (reassign · acknowledge-on-behalf) DO carry typed
+  reasons, registered above.** The original flag, kept:
+  **The ack ceremonies carry NO reason well — the stores' own law,
   not an omission.** `acknowledge_page` takes no reason (an ack is an
   answer, not an account) and `assign/store.py::acknowledge` takes
   neither a reason nor a `by`. The hold is the deliberation; the body
@@ -115,6 +150,25 @@ no map entry is owed.
   an ack for an absent assignee — would need your word AND a schema act
   (the by-column entering the restraint's set); until then self-ack is
   the only lawful path, said everywhere it shows.
+  **⚑→ RULED-EXECUTED (the 4AM council, 2026-08-29 — the whose-name
+  fork and its on-behalf fork, both).** Your word came and the schema
+  act is 0122: `acknowledged_by` entered the restraint's set exactly as
+  the store's sentence anticipated (it joins `RESTRAINED` in
+  test_assignment.py; the plain self-ack now records the assignee as
+  its own closer, seal unchanged), and the ON-BEHALF CLOSE is built as
+  its own act — `POST …/acknowledge-on-behalf`, store
+  `acknowledge_on_behalf`, the ratified word
+  **assign.acknowledged_on_behalf** sealing the DISPATCHER's own act
+  {for: the absent assignee, by: the dispatcher, reason: typed} — never
+  dressed as the assignee's statement. The plain-ack 403 guard STAYS;
+  the other seat now has a lawful door instead of a wall. The surface's
+  withheld atom retired into the on-behalf ceremony (its load-bearing
+  sentence kept as the lead clause).
+- **⚑ One disclosed corner of the on-behalf act (door 1's note):**
+  the route does not forbid the assignee's OWN seat driving it — a
+  self-drive seals truthfully (you, for you, in your name, with your
+  reason) and no unruled guard was invented; if you want on-behalf
+  reserved to OTHER seats only, it is one clause on your word.
 - **⚑ A MISTYPED assignee ref is a locked room (door 2's note, yours
   at the sweep):** `assignee_ref` is free text — shape-checked, never
   checked against the operators table — the ack guard compares exactly,
@@ -124,6 +178,19 @@ no map entry is owed.
   fork's schema act. The cures on offer when you rule: validate the ref
   against the operators table at assign time, or open the reassignment
   edge — both yours.
+  **⚑→ RULED-EXECUTED (the 4AM council, 2026-08-29 — "ALL THREE": you
+  took BOTH cures).** VALIDATE-AT-ASSIGN: the store refuses any
+  assignee (assign AND reassign target) that is not a real
+  `spine.operators` row — absent refuses with the locked-room sentence,
+  a DEPARTED seat (0092: disabled, never deleted) refuses with its own,
+  because a seat that cannot sign in is the same room. AND THE
+  REASSIGNMENT EDGE: `reassign` closes the old row (`'reassigned'`,
+  0122's terminal; **assign.reassigned** {from, to, by, reason} sealed
+  in the redirecting human's name) and mints the new assignment with
+  its own `assign.assigned`, one transaction; an ACKNOWLEDGED
+  assignment refuses (someone is working — taking work off them is a
+  different decision, unruled, said in the refusal itself). One-per-card
+  became ONE OPEN PER CARD (0115's open-unique pattern).
 - **⚑ Assign v1 takes a PASTED card id** — the ids come from Storm's
   rows and the case-room, which render them; a picker is a future
   slice.
@@ -155,4 +222,18 @@ no map entry is owed.
 - **The api module's route count was ONE BEHIND when this lane
   re-measured it** — `handoff-confirmed` had landed unlisted;
   corrected in the same docstring, dated, beside the new three
-  (fourteen → eighteen, measured).
+  (fourteen → eighteen, measured). (Re-measured again by the
+  assign-forks arc: eighteen → TWENTY, the two new acts listed.)
+- **⚑ NEW — an assignment on a terminal'd card has no honest end until
+  the VOID half of the exit fork.** Measured this arc: assign a live
+  card, then terminal it (e.g. not-campus) — the row is stuck
+  `assigned` forever: the ack refuses (the store's terminal guard), the
+  escalation arm never sweeps it (its WHERE excludes terminal bases),
+  and the reassign edge this arc built refuses it too (the same guard —
+  the transfer half cannot hand a closed card's work to anyone). CURED
+  for the lane: `dispatch_read` now JOINs cards and excludes the arm's
+  exact terminal list, so the orphan stops rendering as answerable work
+  — but the ROW still stands in the table with no lawful end. The
+  transfer half of the exit fork is built (`reassign`); **VOID is your
+  next vocabulary word** — an `assign.voided`-class closure for work a
+  card's own closing orphaned. Yours.

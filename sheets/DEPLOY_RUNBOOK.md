@@ -239,7 +239,10 @@ law); OpenTofu from the first resource (D-007).
    `db/migrations/0001…0100` with `ON_ERROR_STOP`, then reconcile
    `spine.schema_migrations` (100 rows, `file_sha256` matching the files) —
    the harness's discipline without its docker. A gated release step, run
-   once per schema change, never automatic on boot.
+   once per schema change, never automatic on boot. **(Corrected 2026-08-29,
+   ratified: the range above froze at 100 — the runner MEASURES
+   `db/migrations/` and applies ALL of it in order; 121 files today. The
+   count is the directory's, never this sentence's.)**
 
 4. **Two named app seams (builder work, small, pre-deploy):** a health
    route for App Runner's checker (no `/` or `/healthz` exists at tip — its
@@ -352,7 +355,10 @@ Each is the founder's, none is guessed here, and none moves without him:
    two-gate reading; if stricter, the witness seat precedes Gate A.
 2. **Slate-I** — the $200/mo Anthropic spend-breaker ceiling + the two
    per-MTok rates: still awaiting ratification. Until then the key may sit
-   seated and the mind stays honest-idle.
+   seated and the mind stays honest-idle. **(Corrected 2026-08-29, ratified:
+   RULED — the ceiling row now speaks as version 3, migration 0117: $200 the
+   founder's twice over — card 7 + the re-affirmation — with a MANDATORY
+   Gate-B re-ratification inside the word.)**
 3. **The TSA name (D-014)** — which RFC-3161 authority the chain trusts;
    until named, beats fold without anchoring (lawful at Gate A only).
 4. **The budget-cap number** (§II.2) — his number, not the council's.
@@ -368,7 +374,8 @@ Each is the founder's, none is guessed here, and none moves without him:
    when `SPINE_OIDC_REQUIRED` is spoken (ARC-η is built, not crossed; the
    crossing is itself T1 and takes its own per-crossing go).
 10. **The health seam's shape** (§III.4) — a public health route is a public
-    surface; the builder proposes, he approves.
+    surface; the builder proposes, he approves. **(Corrected 2026-08-29,
+    ratified: RULED — `/healthz` stays 200-only; the deviation KEPT, P-7.)**
 
 *(C4-1 — the prompts ratification sheet — and C4-3 — the quarantine read
 surface — sit in `fix_plan.md` and are NOT deploy gates; they are listed here

@@ -32,21 +32,30 @@ import { hasVisibleCharacter } from './reason'
 // `test_console_lexicon.py`'s REGISTRIES), so raw is its lawful rendering
 // and no map entry is owed.
 //
-// **THE ACK CEREMONIES CARRY NO REASON WELL, BY THE STORES' OWN LAW** — a
-// deliberate departure from the resolve/readmit twins, said rather than
+// **THE SELF-ACK CEREMONIES CARRY NO REASON WELL, BY THE STORES' OWN LAW**
+// — a deliberate departure from the resolve/readmit twins, said rather than
 // smoothed: `acknowledge_page` takes no reason (an ack is an answer, not an
 // account) and `assign/store.py::acknowledge` takes neither a reason nor a
 // `by` (the assignee is already on the row). The hold IS the deliberation;
 // the body posts empty and the server FORBIDS more (`AckIn`, extra=forbid).
 // The assign act likewise seals no reason — §5.4's record is the
-// assignment's own facts (who, by whom, until when).
+// assignment's own facts (who, by whom, until when). **THE 4AM COUNCIL'S
+// TWO NEW ACTS DO CARRY ONE (2026-08-29):** the on-behalf close and the
+// reassign are typed-reason acts by his own ratification, so each gets the
+// reason well the twins use.
 //
 // **WHOSE NAME THE RECORD KEEPS, per act:** the page ack seals the SESSION's
 // operator (`acked_by`, `page.acknowledged`); the assign seals the SESSION's
 // operator as `assigned_by`; the assignment ack seals the ASSIGNEE on the
 // row as the statement-maker — the store's law — and the GUARD admits only
 // the assignee's own seat (door 1's finding 3), so the statement-maker and
-// the driving seat are one name; the weight-note under that button says so. The Seat prop is a
+// the driving seat are one name; the weight-note under that button says so.
+// The ON-BEHALF close (0122) is the OTHER seat's lawful path: it seals the
+// SESSION operator's OWN act (`assign.acknowledged_on_behalf`, actor = the
+// dispatcher, `for` = the absent assignee) — never the assignee's
+// statement. The REASSIGN seals the session operator closing the old row
+// (`assign.reassigned` {from, to, by, reason}) and the new row's own
+// `assign.assigned`. The Seat prop is a
 // LABEL ONLY: the server records the signed cookie's name, never this prop.
 //
 // **v1 TAKES A PASTED CARD ID** in the assign form, disclosed here and on
@@ -58,11 +67,12 @@ import { hasVisibleCharacter } from './reason'
 // listed on `sheets/DISPATCH_LANE.md` for his hand** — the calm, the amber
 // LEAD, the 401 sentence, the no-record and read-fail fallbacks, the three
 // group headers, the kickers, the meta words (card · sent · assigned · ack
-// due · ack overdue), the three unsigned atoms, the three hold labels, the
-// three accountability smalls, the three weight-notes with their wmetas,
-// the three form labels, the three act-refusal fallbacks, and the section's
-// aria label. Chrome, not wire words; none claims a person was told
-// anything.
+// due · ack overdue), the three unsigned atoms, the FIVE hold labels, the
+// five accountability smalls, the five weight-notes with their wmetas,
+// the on-behalf lead clause, the seven well labels, the five act-refusal
+// fallbacks, and the section's aria label (counts grown by the 4AM
+// council's two acts, 2026-08-29 — the sheet's register grew with them).
+// Chrome, not wire words; none claims a person was told anything.
 
 /** The wire contract, mirroring `console/dispatch_read.py`'s models — typed
  *  so a field the read renames breaks this file rather than blanking the
@@ -280,13 +290,189 @@ function AckPageAct(
   )
 }
 
+/** THE OTHER SEAT'S LAWFUL PATH — `POST /assignments/{id}/acknowledge-
+ *  on-behalf` → `assign/store.py::acknowledge_on_behalf` (the 4AM
+ *  council's third fork, 2026-08-29; 0122's by-column). This CEREMONY
+ *  replaced the pure withheld atom (the interim shape door 1 left): a
+ *  non-assignee seat no longer meets a wall with no exit — it closes the
+ *  absent assignee's ack as ITS OWN act, in its own name, with a typed
+ *  reason. The lead clause keeps the atom's one load-bearing sentence:
+ *  the acknowledgment itself stays the assignee's alone. */
+function OnBehalfAct(
+  { a, seat, onActed }:
+  { a: DispatchAssignment; seat: Seat; onActed: () => void },
+) {
+  const [reason, setReason] = useState('')
+  const [sending, setSending] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
+  const ready = hasVisibleCharacter(reason) && !sending
+  async function commit() {
+    setSending(true)
+    setRefused(null)
+    try {
+      // The reason is the body's ONE fact — both names come from the
+      // record (`OnBehalfIn`, extra=forbid: `by` is the session's
+      // witnessed operator, `for` is the assignee on the row).
+      await post(
+        `/api/console/assignments/${a.assignment_id}/acknowledge-on-behalf`,
+        { reason }, 'the close was refused')
+      onActed()
+    } catch (err) {
+      setRefused((err as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+  return (
+    <div className="escact">
+      {/* ⚑ the lead clause — the retired withheld atom's surviving
+          sentence, kept because it is the law this ceremony stands on. */}
+      <p className="escmeta">
+        An acknowledgment is the assignee&apos;s own act — and{' '}
+        <span className="mono">{a.assignee_ref}</span> is not at this seat.
+      </p>
+      {/* ⚑ the reason well's question, the A43 ask-class shape. */}
+      <label className="reasonlabel"
+             htmlFor={`behalf-${a.assignment_id}`}>
+        Why you are closing this for {a.assignee_ref}, in your words
+      </label>
+      <input
+        id={`behalf-${a.assignment_id}`}
+        className="reasonin"
+        value={reason}
+        disabled={sending}
+        onChange={(ev) => setReason(ev.target.value)}
+      />
+      <HoldToSign
+        ready={ready}
+        label="Hold to close on their behalf"
+        small={`closed on behalf by ${seat.display_name} · reason `
+          + 'required · sealed'}
+        weightId={`weight-b-${a.assignment_id}`}
+        onCommit={commit}
+      >
+        <p className="wnote" id={`weight-b-${a.assignment_id}`}>
+          <b>The ack closes on their behalf.</b>{' '}
+          The hold is the weight.
+          <span className="wmeta">
+            your own act, sealed in your name, for the absent assignee —
+            never dressed as their statement
+          </span>
+        </p>
+      </HoldToSign>
+      {refused && (
+        <p className="refused" role="status">{refused}</p>
+      )}
+    </div>
+  )
+}
+
+/** A NAMED HUMAN REDIRECTS AN UNANSWERED HAND-OFF — `POST
+ *  /assignments/{id}/reassign` → `assign/store.py::reassign` (the 4AM
+ *  council's ruled edge, 2026-08-29). The old assignment closes in the
+ *  session operator's name with a typed reason (`assign.reassigned`
+ *  {from, to, by, reason}); the new seat's clock starts as its own
+ *  `assign.assigned`. A dispatcher's act, any witnessed seat — an
+ *  acknowledged assignment refuses at the store (someone is working)
+ *  and the sentence surfaces whole. */
+function ReassignAct(
+  { a, seat, onActed }:
+  { a: DispatchAssignment; seat: Seat; onActed: () => void },
+) {
+  const [reason, setReason] = useState('')
+  const [assignee, setAssignee] = useState('')
+  // The ratified default, the assign form's own (seed #12, D-048).
+  const [minutes, setMinutes] = useState('30')
+  const [sending, setSending] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
+  const mins = Number.parseInt(minutes, 10)
+  const ready = hasVisibleCharacter(reason)
+    && hasVisibleCharacter(assignee)
+    && Number.isInteger(mins) && mins > 0 && !sending
+  async function commit() {
+    setSending(true)
+    setRefused(null)
+    try {
+      // Three facts and nothing else — the human is the session's
+      // (`ReassignIn`, extra=forbid).
+      await post(`/api/console/assignments/${a.assignment_id}/reassign`,
+                 { assignee_ref: assignee.trim(), ack_minutes: mins,
+                   reason },
+                 'the reassignment was refused')
+      onActed()
+    } catch (err) {
+      setRefused((err as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+  return (
+    <div className="escact">
+      {/* ⚑ the three wells' labels. */}
+      <label className="reasonlabel" htmlFor={`reseat-${a.assignment_id}`}>
+        The seat that takes it now
+      </label>
+      <input
+        id={`reseat-${a.assignment_id}`}
+        className="reasonin"
+        value={assignee}
+        disabled={sending}
+        onChange={(ev) => setAssignee(ev.target.value)}
+      />
+      <label className="reasonlabel" htmlFor={`remins-${a.assignment_id}`}>
+        Minutes allowed to acknowledge
+      </label>
+      <input
+        id={`remins-${a.assignment_id}`}
+        className="reasonin"
+        type="number"
+        min={1}
+        value={minutes}
+        disabled={sending}
+        onChange={(ev) => setMinutes(ev.target.value)}
+      />
+      <label className="reasonlabel" htmlFor={`rewhy-${a.assignment_id}`}>
+        Why this passes to another seat, in your words
+      </label>
+      <input
+        id={`rewhy-${a.assignment_id}`}
+        className="reasonin"
+        value={reason}
+        disabled={sending}
+        onChange={(ev) => setReason(ev.target.value)}
+      />
+      <HoldToSign
+        ready={ready}
+        label="Hold to reassign"
+        small={`reassigned by ${seat.display_name} · reason required `
+          + '· sealed'}
+        weightId={`weight-r-${a.assignment_id}`}
+        onCommit={commit}
+      >
+        <p className="wnote" id={`weight-r-${a.assignment_id}`}>
+          <b>The assignment passes to a new seat.</b>{' '}
+          The hold is the weight.
+          <span className="wmeta">
+            the old assignment closes in your name, with your reason —
+            the new seat&apos;s clock starts fresh
+          </span>
+        </p>
+      </HoldToSign>
+      {refused && (
+        <p className="refused" role="status">{refused}</p>
+      )}
+    </div>
+  )
+}
+
 /** THE WORK CLOCK STARTS — `POST /assignments/{id}/acknowledge` →
  *  `assign/store.py::acknowledge`. No reason and no `by`, the store's own
- *  law: the seal's statement-maker is the ASSIGNEE on the row — so the
+ *  law: the seal's statement-maker is the ASSIGNEE on the row — so THIS
  *  ceremony is offered ONLY to that assignee's own seat (door 1's finding
  *  3: any other seat driving it would mint a human's statement from
- *  someone else's cookie; the server refuses 403, and this surface
- *  withholds the hold rather than teasing a walk the law forbids). */
+ *  someone else's cookie; the server still refuses 403). Every other
+ *  witnessed seat gets the ON-BEHALF ceremony instead — the 4AM
+ *  council's lawful other-seat path, its own act in its own name. */
 function AckAssignmentAct(
   { a, seat, onActed }:
   { a: DispatchAssignment; seat: Seat | null; onActed: () => void },
@@ -308,15 +494,7 @@ function AckAssignmentAct(
   }
   if (!seat) return <Unsigned act="acknowledge this assignment" />
   if (a.assignee_ref !== seat.handle) {
-    return (
-      // The A43 lead-clause class, the withheld-act form: an
-      // acknowledgment is the assignee's own statement, and this seat is
-      // not that person — said plainly, never a disabled button.
-      <p className="unsigned">
-        An acknowledgment is the assignee&apos;s own act. This assignment
-        belongs to <span className="mono">{a.assignee_ref}</span>.
-      </p>
-    )
+    return <OnBehalfAct a={a} seat={seat} onActed={onActed} />
   }
   return (
     <div className="escact">
@@ -511,6 +689,12 @@ function AssignmentRow(
         {ackState(a.ack_deadline)}
       </div>
       <AckAssignmentAct a={a} seat={seat} onActed={onActed} />
+      {/* the redirect, on every row a witnessed seat can see — a
+          dispatcher's act, so it is not gated to the assignee. When no
+          seat is signed in it renders NOTHING (not a second unsigned
+          atom): the ack's atom above already speaks the gate's one
+          truth, and DON'T 11 forbids the tease, not the silence. */}
+      {seat && <ReassignAct a={a} seat={seat} onActed={onActed} />}
     </div>
   )
 }
