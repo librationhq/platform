@@ -57,3 +57,7 @@
 [canary62] attempt 1/12
 [canary62] reachability: HTTPError
 [canary62] wire unreachable — waiting for the next window
+[canary62] attempt 1/12
+[canary62] reachability: HTTP 200
+[canary62] fire classified: COMPLETE (rows 59, stop=no)
+[canary62] THE 62 COMPLETED — postmortem is next
