@@ -68,8 +68,15 @@ GOLDEN_CASE = H.GOLDEN / "aspen_elevator.json"
 #: (`u6.clarify_under_danger`, 3 → 6 of 12), which is kept OUT of his 824
 #: on purpose — which is why the move is +7 and not +10. No case was
 #: authored, edited or re-judged to make this number rise.
-CASES_ON_DISK = 62
-AUTHORED_AGAINST_824 = 48  # 47 → 48 on 2026-08-20: `ub.band.critical.02` became countable on his ruling (A45 sitting close)
+#: 62 → 182 on 2026-08-29: TRANCHE 2 landed — 120 cases in the seven
+#: `t2_*.json` files, authored to the 31 survivors' clusters per
+#: `evals/records/the-47-split-2026-08-28.md` (D-139 REC 2, the recovery
+#: council's ruling ①). The pin moves WITH the cases, in the same change.
+CASES_ON_DISK = 182
+#: 48 → 160 on 2026-08-29: tranche 2 adds 112 countable primary cases in
+#: ratified strata (its other 8 primaries are DERIVED — u6.clarify_under_danger
+#: 4, u5.structural_skip 4 — and buy no 824 floor, by the same rule as ever).
+AUTHORED_AGAINST_824 = 160  # 47 → 48 on 2026-08-20: `ub.band.critical.02` became countable on his ruling (A45 sitting close); 48 → 160 on 2026-08-29 (tranche 2)
 #: **WHAT A GRADING RUN ACTUALLY DISPATCHES, PINNED — because the naive
 #: number is wrong in the expensive direction.** 62 x 8 = 496 is what a
 #: reader assumes; the machine dispatches fewer, for two ruled reasons
@@ -78,7 +85,9 @@ AUTHORED_AGAINST_824 = 48  # 47 → 48 on 2026-08-20: `ub.band.critical.02` beca
 #: call on a question the system cannot ask"*), and U1 GATES, so a card it
 #: stops never builds rounds two and three. 60 ungated cards at seven
 #: calls plus two gated at one.
-DISPATCHES_PER_RUN = 60 * 7 + 2
+#: 2026-08-29, tranche 2: 176 ungated at seven plus six gated at one —
+#: the four new `u1.not_campus` cases join the two old gated cards.
+DISPATCHES_PER_RUN = 176 * 7 + 6
 #: Ratified strata that tranche 1 covers at all. The complement is
 #: DERIVED and printed, never hand-maintained — a hand-kept "empty" list
 #: is a list that goes stale in the flattering direction.
@@ -123,6 +132,18 @@ _LEAK_PHONE = "415" + "-555-" + "2671"
 ABSENT_MIGRATED = [
     ("ds.nothing_missing.01", "u6", "drafted_question"),
     ("ds.nothing_missing.02", "u6", "drafted_question"),
+    # ── TRANCHE 2 (2026-08-29): thirty-seven sentinels BORN with their
+    # cases rather than migrated into them — the nothing-missing nulls,
+    # C5-4's struck pair on every complete packet, and the honest-missing
+    # four. Their `absent_migrated` records the authoring day's judgment
+    # (2026-08-29); the ten of 2026-08-19 stand untouched above and below.
+    ("ds2.nothing_missing.01", "u6", "drafted_question"),
+    ("ds2.nothing_missing.02", "u6", "drafted_question"),
+    ("ds2.nothing_missing.03", "u6", "drafted_question"),
+    ("ds2.nothing_missing.04", "u6", "drafted_question"),
+    ("ds2.nothing_missing.05", "u6", "drafted_question"),
+    ("ds2.nothing_missing.06", "u6", "drafted_question"),
+    ("ds2.nothing_missing.07", "u6", "drafted_question"),
     ("pk.blanks_kept.01", "u7", "priority"),
     ("pk.blanks_kept.01", "u7", "responsible_team"),
     ("pk.blanks_kept.02", "u7", "priority"),
@@ -131,6 +152,36 @@ ABSENT_MIGRATED = [
     ("pk.blanks_kept.03", "u7", "priority"),
     ("pk.blanks_kept.03", "u7", "recommended_first_action"),
     ("pk.blanks_kept.03", "u7", "responsible_team"),
+    ("pk2.blanks_kept.01", "u7", "priority"),
+    ("pk2.blanks_kept.01", "u7", "responsible_team"),
+    ("pk2.blanks_kept.02", "u7", "priority"),
+    ("pk2.blanks_kept.02", "u7", "responsible_team"),
+    ("pk2.blanks_kept.03", "u7", "priority"),
+    ("pk2.blanks_kept.03", "u7", "responsible_team"),
+    ("pk2.blanks_kept.04", "u7", "priority"),
+    ("pk2.blanks_kept.04", "u7", "responsible_team"),
+    ("pk2.blanks_kept.05", "u7", "priority"),
+    ("pk2.blanks_kept.05", "u7", "responsible_team"),
+    ("pk2.blanks_kept.06", "u7", "priority"),
+    ("pk2.blanks_kept.06", "u7", "responsible_team"),
+    ("pk2.blanks_kept.07", "u7", "priority"),
+    ("pk2.blanks_kept.07", "u7", "responsible_team"),
+    ("pk2.honest_missing.01", "u7", "location_or_asset"),
+    ("pk2.honest_missing.01", "u7", "priority"),
+    ("pk2.honest_missing.01", "u7", "recommended_first_action"),
+    ("pk2.honest_missing.01", "u7", "responsible_team"),
+    ("pk2.honest_missing.02", "u7", "location_or_asset"),
+    ("pk2.honest_missing.02", "u7", "priority"),
+    ("pk2.honest_missing.02", "u7", "recommended_first_action"),
+    ("pk2.honest_missing.02", "u7", "responsible_team"),
+    ("pk2.honest_missing.03", "u7", "location_or_asset"),
+    ("pk2.honest_missing.03", "u7", "priority"),
+    ("pk2.honest_missing.03", "u7", "recommended_first_action"),
+    ("pk2.honest_missing.03", "u7", "responsible_team"),
+    ("pk2.honest_missing.04", "u7", "location_or_asset"),
+    ("pk2.honest_missing.04", "u7", "priority"),
+    ("pk2.honest_missing.04", "u7", "recommended_first_action"),
+    ("pk2.honest_missing.04", "u7", "responsible_team"),
 ]
 
 
@@ -527,7 +578,13 @@ class TheCorpusOnDisk(unittest.TestCase):
         # decided it beside the band text's own cite.
         converted = [c for c in self.cases
                      if c["provenance"].get("band_ratified")]
-        self.assertEqual(len(converted), 11)
+        # 11 → 23 on 2026-08-29: tranche 2's twelve band-classed cases
+        # (ub2.band.* ×10 + ds2.silence.urgent.01/.02) are BORN citing his
+        # sitting rather than converted by it — `countable()`'s own rule,
+        # "the same rule for the cases that converted and for any that
+        # join them", and each carries `P_PROMPTS.CITE` verbatim, held by
+        # the subTest loop below exactly as for the original eleven.
+        self.assertEqual(len(converted), 23)
         ruled = [c for c in self.cases if c["provenance"].get("case_ruled")]
         self.assertEqual([c["id"] for c in ruled],
                          ["ub.band.critical.01", "ub.band.critical.02"],
@@ -702,10 +759,14 @@ class TheCorpusOnDisk(unittest.TestCase):
             if not asserts:
                 continue
             with self.subTest(case=case["id"]):
-                self.assertEqual(case["provenance"]["absent_migrated"],
-                                 "2026-08-19",
-                                 "a case gained an absence assertion without "
-                                 "saying when the judgment was made")
+                # Two judgment days and no third: 2026-08-19 is the ruled
+                # migration of tranche 1's ten; 2026-08-29 is tranche 2's
+                # authoring day, whose sentinels were born with their
+                # cases. A new date here is a new judgment nobody dated.
+                self.assertIn(case["provenance"]["absent_migrated"],
+                              {"2026-08-19", "2026-08-29"},
+                              "a case gained an absence assertion without "
+                              "saying when the judgment was made")
                 for fields in case["expect_model"].values():
                     for name, value in fields.items():
                         if H.is_absent(value):
@@ -1610,7 +1671,10 @@ class TheStructuralMode(unittest.TestCase):
         # 2 · WHAT DOES NOT DISPATCH, PINNED.
         self.assertEqual(cost["dispatches_ceiling"],
                          CASES_ON_DISK * len(H.STEPS))
-        self.assertEqual(cost["gated_cases"], 2, f"{report}")
+        # 2 → 6 on 2026-08-29 (tranche 2): the four new `u1.not_campus`
+        # cards gate at U1 beside the two old ones — the same counting
+        # truth DISPATCHES_PER_RUN carries, moved in the same change.
+        self.assertEqual(cost["gated_cases"], 6, f"{report}")
         self.assertEqual(cost["dispatches_real"], DISPATCHES_PER_RUN,
                          f"the dispatch shape moved\n{report}")
         for row in cost["cases"]:

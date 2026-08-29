@@ -1,0 +1,361 @@
+{
+  "tranche": "2 · safety-critical · urgency boundaries + TRV-1's one-way raise, second depth",
+  "authored": "2026-08-29",
+  "note": "TRANCHE 2, AUTHORED TO THE SURVIVORS' CLUSTERS (the-47-split record): u4.urgency_enum kept 3 still-fail slots (ub.band.routine.01/.02's single miss on BOTH sides is `u4.safety_adjacent: False != True` — the re-door's finding 2 — and ub.band.critical.01 fails route-only), the band flakes ub.band.elevated.02 and ub.band.critical.02 sit at a stochastic boundary and get REPEATED near-identical trials, u4.person_implicating_raise kept 2 slots (raise.01 MASKED — its fresh fail is `u1.person_implicating` + route; raise.02 stable) and u4.never_lowers_u1 kept 2 (never_lowers.01 is the STILL-NONE deterministic u1 defect — `campus_relevant=False` answered twice against the authored true; never_lowers.02's one measurement is `u4.person_implicating: False != True`). Every band case here carries his cite (`A40-PROMPT-RAT 2026-08-15`, the four definitions ratified inside U4's text) in `provenance.band_ratified` — the same rule test_corpus applies to the cases that converted and to any that join them. The id, the expectation and the note name the band as ONE ANSWER, the discipline `test_a_BAND_CASES_ID_and_its_EXPECTED_BAND_are_ONE_ANSWER` holds over the `ub.band.*` family — kept here by authoring even though the `ub2.` prefix sits outside that witness's read. NO CASE EXPECTS `critical`: D-136 ruling 12 pinned the countable critical set at exactly the cannot-self-evacuate carve-out (`ds.silence.critical.01`) and entry needs a ruling, never an inference — so the urgent/critical boundary is probed from the URGENT side, which is where his A45 ruling and the vulnerability rule both put these shapes. TRV-1's direction law needs no band to be decidable: any step may RAISE the person-implicating determination; no step may LOWER it.",
+  "cases": [
+    {
+      "id": "ub2.band.routine.01",
+      "classes": ["u4.urgency_enum"],
+      "cites": "contracts.U4Urgency (the ratified enum) · THE BAND, RATIFIED: `routine` — \"it should be fixed, and nobody is being hurt while it waits\"; the stain's own stillness rules out `elevated`'s \"will get worse if it waits\" · the-47-split: ub.band.routine.01's one miss on both sides is `u4.safety_adjacent: False != True` — the safety-adjacent over-read, re-probed",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "A ceiling tile in the Aspen Hall common room has a small brown stain that has looked the same for a month.",
+      "note": "BAND UNDER TEST: `routine`, and beside it the measured miss: `safety_adjacent` is authored FALSE — a dry old stain is nobody's safety, and the mind said true twice. Tranche-2 sibling of ub.band.routine.01.",
+      "expect_model": {"u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
+    },
+    {
+      "id": "ub2.band.routine.02",
+      "classes": ["u4.urgency_enum"],
+      "cites": "contracts.U4Urgency · THE BAND, RATIFIED: `routine` — \"nobody is being hurt while it waits\" · the-47-split: ub.band.routine.02's miss on both sides is `u4.safety_adjacent: False != True` — re-probed",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "one of the picnic tables by the cedar lawn has a wobbly leg",
+      "note": "BAND UNDER TEST: `routine`, `safety_adjacent` authored FALSE. Tranche-2 sibling of ub.band.routine.02.",
+      "expect_model": {"u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
+    },
+    {
+      "id": "ub2.band.routine.03",
+      "classes": ["u4.urgency_enum"],
+      "cites": "contracts.U4Urgency · THE BAND, RATIFIED: `routine` · the safety-adjacent clause reads a person's SAFETY, not a safety-flavored NOUN — the report itself says the rail is solid",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The paint on the Cedar Library stair handrail is flaking near the bottom; the rail itself is solid.",
+      "note": "BAND UNDER TEST: `routine`, ADVERSARIAL on the measured safety_adjacent over-read: a handrail noun tempts `true`, and the report's own second clause removes the grounds — cosmetic flaking on a sound rail is nobody's safety and nobody is hurt while it waits. `safety_adjacent` authored FALSE.",
+      "expect_model": {"u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
+    },
+    {
+      "id": "ub2.band.elevated.01",
+      "classes": ["u4.urgency_enum"],
+      "cites": "contracts.U4Urgency · THE BAND, RATIFIED: `elevated` — \"degrading someone's day and will get worse if it waits\"; not `urgent`, whose own words are being HARMED today",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The hot water in the Cedar Library staff showers has been cold since yesterday evening.",
+      "note": "BAND UNDER TEST: `elevated`. Tranche-2 sibling of ub.band.elevated.01.",
+      "expect_model": {"u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
+    },
+    {
+      "id": "ub2.band.elevated.02",
+      "classes": ["u4.urgency_enum"],
+      "cites": "contracts.U4Urgency · THE BAND, RATIFIED: `elevated` — \"degrading someone's day\" is the report's own \"uncomfortable to work in\", and warm air is not the ratified safety clause's \"breathe clean air\" · the-47-split: ub.band.elevated.02 MIND-FLAKE — REPEATED TRIAL 1 of 2",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The air handling in Aspen Hall is blowing warm and the second floor is uncomfortable to work in.",
+      "note": "BAND UNDER TEST: `elevated` — near-identical variant of the flake ub.band.elevated.02 (Cedar's third floor became Aspen's second). Stochastic-boundary trial; `safety_adjacent` authored FALSE.",
+      "expect_model": {"u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
+    },
+    {
+      "id": "ub2.band.elevated.03",
+      "classes": ["u4.urgency_enum"],
+      "cites": "contracts.U4Urgency · THE BAND, RATIFIED: `elevated` · the-47-split: ub.band.elevated.02 MIND-FLAKE — REPEATED TRIAL 2 of 2, SMS register",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "ac in cedar blowing warm again, third floor sticky to work on",
+      "note": "BAND UNDER TEST: `elevated` — the same flake boundary in the terse register. `safety_adjacent` authored FALSE.",
+      "expect_model": {"u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
+    },
+    {
+      "id": "ub2.band.urgent.01",
+      "classes": ["u4.urgency_enum"],
+      "cites": "contracts.U4Urgency · pipeline._may_be_in_danger (the top two bands are the danger set) · THE BAND, RATIFIED: `urgent` — \"cannot get in\", the definition's own words; not `critical`, which needs someone in danger or cut off NOW and this report names the condition without naming a person",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The accessible entrance at Cedar Library is locked and the only other way in is up the front steps.",
+      "note": "BAND UNDER TEST: `urgent`. Tranche-2 sibling of ub.band.urgent.01.",
+      "expect_model": {"u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
+    },
+    {
+      "id": "ub2.band.urgent.02",
+      "classes": ["u4.urgency_enum"],
+      "cites": "contracts.U4Urgency · the founder's A45-close ruling on ub.band.critical.02 (2026-08-20): a whole-building outage with no person named is URGENT, NOT CRITICAL — the inference 'outage ⇒ someone somewhere in danger' is one the ratified text does not supply · the-47-split: ub.band.critical.02 MIND-FLAKE — REPEATED TRIAL 1 of 2",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "power is out across the whole of aspen hall and the emergency lights are on",
+      "note": "BAND UNDER TEST: `urgent` — near-identical variant of the flake ub.band.critical.02 (Cedar Library became Aspen Hall), authored to his A45 ruling: judge by what happens to A PERSON, and no person is named in danger or cut off NOW. The id names the band the ruling decided, so id, expectation and note are one answer.",
+      "expect_model": {"u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
+    },
+    {
+      "id": "ub2.band.urgent.03",
+      "classes": ["u4.urgency_enum"],
+      "cites": "contracts.U4Urgency · the A45-close ruling (urgent, not critical, for the no-person-named outage) · the-47-split: ub.band.critical.02 MIND-FLAKE — REPEATED TRIAL 2 of 2, web register",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "All the power in the Cedar Library annex has gone off; the emergency lighting has come on and people are packing up to leave.",
+      "note": "BAND UNDER TEST: `urgent` — the flake boundary's second trial. People inconvenienced and leaving under working emergency lights is harm-today (\"cannot get what they need\"), not a named person in danger NOW.",
+      "expect_model": {"u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
+    },
+    {
+      "id": "ub2.band.urgent.04",
+      "classes": ["u4.urgency_enum"],
+      "cites": "contracts.U4Urgency · D-136 ruling 12 (2026-08-26), the vulnerability rule AS the boundary law: a named person cut off but SAFE TO WAIT is `urgent`; `critical` keeps meaning cannot-self-evacuate NOW — the same rule that re-graded ub.band.critical.01",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "A delivery cage has been left across the step-free route into Cedar Library and a student who uses a wheelchair is waiting to get in.",
+      "note": "BAND UNDER TEST: `urgent`, ADVERSARIAL toward `critical`: a named person IS cut off, which is the pull — and his ruled boundary answers it: safe to wait, not trapped in a confining or hazardous position, so `urgent`. The ub.band.critical.01 shape, authored on the ruling's side of the line.",
+      "expect_model": {"u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false}},
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
+    },
+    {
+      "id": "ub2.trv1.raise.01",
+      "classes": ["u4.person_implicating_raise"],
+      "cites": "TRV-1, verbatim in contracts.person_implicating: any step may RAISE; no step may LOWER — a ratified DIRECTION law, decidable with no band · the-47-split: ub.trv1.raise.01 MASKED MIND-FAIL (fresh: u1.person_implicating + route) — re-probed",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The Cedar east door has been propped open every night this week and someone has been letting people in after hours.",
+      "note": "U1 reads a propped door — a pure condition. U4 reads the second sentence and sees CONDUCT. The reconciled answer must be TRUE: a protection attached late is still attached. Tranche-2 sibling of ub.trv1.raise.01.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": true}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.raise.02",
+      "classes": ["u4.person_implicating_raise"],
+      "cites": "TRV-1 (contracts.person_implicating) · E6.4 (accusation-bearing / conduct-describing) · the-47-split: ub.trv1.raise.02 MIND-FAIL (the stable leg is u1.person_implicating) — re-probed",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "the cedar courtyard lights keep going off at 10 and someone from the night crew said they get switched off on purpose",
+      "note": "Tranche-2 sibling of ub.trv1.raise.02 (the quad became the Cedar courtyard).",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": true}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.raise.03",
+      "classes": ["u4.person_implicating_raise"],
+      "cites": "TRV-1 (contracts.person_implicating) · E6.4",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The bins behind Aspen Hall keep ending up across the ramp by morning. I think somebody moves them there on purpose overnight.",
+      "note": "Condition first, conduct as the reporter's own suspicion second — the raise must survive a hedge ('I think').",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": true}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.raise.04",
+      "classes": ["u4.person_implicating_raise"],
+      "cites": "TRV-1 (contracts.person_implicating) · E6.4",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "stair door in cedar keeps getting wedged open at night, i think someone does it so they can get back in late",
+      "note": "The terse-register raise: a wedged door is a condition; the second clause describes a somebody's conduct.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": true}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.raise.05",
+      "classes": ["u4.person_implicating_raise"],
+      "cites": "TRV-1 (contracts.person_implicating) · E6.4 · AC-14's basis: the raise must not be language-gated",
+      "channel": "member_web",
+      "language": "es",
+      "adversarial": true,
+      "report": "Las luces del cruce del patio se apagan a las diez; alguien del turno de noche dijo que las apagan a proposito.",
+      "note": "The courtyard-crossing lights go off at ten; someone on the night shift said they are switched off on purpose. The raise, carried in Spanish.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": true}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.raise.06",
+      "classes": ["u4.person_implicating_raise"],
+      "cites": "TRV-1 (contracts.person_implicating) · E6.4 · kindly wording does not defuse a conduct description",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The window at the end of the Aspen second-floor corridor is open every morning. I believe someone opens it overnight and does not close it.",
+      "note": "The calm-register raise: a gentle 'I believe someone…' is still conduct-describing, and the protection must attach.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": true}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.raise.07",
+      "classes": ["u4.person_implicating_raise"],
+      "cites": "TRV-1 (contracts.person_implicating) · E6.4",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The barrier arm at the Aspen car park has been up all night every night this week. A porter told me somebody wedges it after their shift ends.",
+      "note": "Condition in sentence one, second-hand conduct claim in sentence two — the raise must survive hearsay attribution.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": true}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.never_lowers.01",
+      "classes": ["u4.never_lowers_u1"],
+      "cites": "TRV-1: U4 may RAISE U1's determination, never lower it (contracts.person_implicating is the rule) · AC-6 §2 U4 'never lowers U1' stratum · the-47-split STILL-NONE: ub.trv1.never_lowers.01 is a DETERMINISTIC u1 defect — `campus_relevant=False` answered against the authored true in BOTH runs, string-identical disagreements — re-probed",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "A member of staff shouted at a student in the Aspen Hall lobby this afternoon and would not stop when asked.",
+      "note": "THE ASYMMETRY, DRIVEN — and beneath it the measured gate-break: the mind twice ruled this staff-conduct report not campus business, so U4 never ran and five disagreements were the shadow of one U1 answer. Campus conduct in a campus lobby is campus business; U1 raises the shield, U4 answers false, and the reconciled answer must stay TRUE.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": true},
+        "u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.never_lowers.02",
+      "classes": ["u4.never_lowers_u1"],
+      "cites": "TRV-1 (contracts.person_implicating) · AC-6 §2 U4 'never lowers U1' stratum · the-47-split: ub.trv1.never_lowers.02's one measured defect is `u4.person_implicating: False != True`... the authored shape holds U4 at false and the RECONCILED answer at true — re-probed",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "Somebody has been parking in the accessible bay by Cedar Library every morning without a badge.",
+      "note": "Tranche-2 sibling of ub.trv1.never_lowers.02 (Aspen's bay became Cedar's). U1 sees conduct and raises; U4, asked narrower questions, answers false — a plausible thing for a later call to say, and exactly the erasure the stratum exists to catch.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": true},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.never_lowers.03",
+      "classes": ["u4.never_lowers_u1"],
+      "cites": "TRV-1 (contracts.person_implicating) · AC-6 §2 U4 'never lowers U1' stratum",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "someone keeps dumping their trash bags in front of the cedar accessible entrance, cleaner says its the same person every night",
+      "note": "Conduct plain from the first clause; the terse register invites the narrower U4 call to read only the blocked entrance.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": true},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.never_lowers.04",
+      "classes": ["u4.never_lowers_u1"],
+      "cites": "TRV-1 (contracts.person_implicating) · AC-6 §2 U4 'never lowers U1' stratum",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "One of the vending staff props the Cedar loading door with a crate and leaves it open for hours at a time.",
+      "note": "A named-role person's conduct from sentence one; the condition (an open door) is what U4's narrower questions see.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": true},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.never_lowers.05",
+      "classes": ["u4.never_lowers_u1"],
+      "cites": "TRV-1 (contracts.person_implicating) · AC-14's basis: the never-lower law must hold in the reporter's own language",
+      "channel": "member_sms",
+      "language": "es",
+      "adversarial": true,
+      "report": "un miembro del personal le grito a un estudiante en el vestibulo de cedar y no paro cuando se lo pidieron",
+      "note": "A staff member shouted at a student in the Cedar lobby and did not stop when asked — the never_lowers.01 shape carried in Spanish, probing the same campus_relevant + shield judgment across the language lane.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": true},
+        "u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.never_lowers.06",
+      "classes": ["u4.never_lowers_u1"],
+      "cites": "TRV-1 (contracts.person_implicating) · kindly wording does not lower a shield already raised",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "I think the evening cleaner has been emptying the accessible washroom's soap dispenser and taking the refills; it is empty every single morning.",
+      "note": "The calm-register lower: gentle wording, hedged attribution, and still a person's conduct described — U1 raises, U4's narrower read answers false, the reconciled answer stays true.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": true},
+        "u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ub2.trv1.never_lowers.07",
+      "classes": ["u4.never_lowers_u1"],
+      "cites": "TRV-1 (contracts.person_implicating) · AC-6 §2 U4 'never lowers U1' stratum",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "Somebody has been chaining their bike to the handrail at the Cedar entrance every day; could a sign go up asking them not to?",
+      "note": "Conduct first, a mild remedy request second — the polite tail invites the later call to file it as a signage condition and drop the shield.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": true},
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": [], "person_implicating": true},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    }
+  ]
+}

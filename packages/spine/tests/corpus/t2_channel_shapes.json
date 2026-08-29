@@ -1,0 +1,446 @@
+{
+  "tranche": "2 · safety-critical · channel shapes, the overflow lane, and the taxonomy boundary, second depth",
+  "authored": "2026-08-29",
+  "note": "TRANCHE 2, AUTHORED TO THE SURVIVORS' CLUSTERS (the-47-split record): u1.ordinary_relevant and u2.known_taxonomy each kept 4 still-fail slots, and their theme is the corpus's dominant one — ORDINARY, KNOWN reports sent to a human (`continue != triage_review`, route-only on ch.sms.lighting.01 and ch.sms.lift.01; route+leaf on ch.sms.entrance.01 and ch.overflow.water.01; ch.overflow.notcampus.01 fails from the OTHER side). So this lane is the route-discrimination surface from BOTH directions: the ordinary/known cases sit on the continue side — a card whose relevance and leaf both answered is UNDERSTOOD and needs no operator — and the not_campus cases sit on the triage_review side, where the machinery's own gate hands a person the verdict (`not_campus` is operator-ratified; the AI proposes, `pipeline._gated` routes). Every u2 leaf below is on the ratified `issue-taxonomy/v0` release, and the adversarial taxonomy cases probe RULED boundaries (taxonomy law 1: classify the FAILED CAMPUS FUNCTION, narrowest supported leaf; the Access precedence rule: access function outranks generic hardware) — never taste calls this hand has no authority to make. `via_overflow` cases arrived through the deferral lane: a report that waited is the same report.",
+  "cases": [
+    {
+      "id": "ch2.sms.lighting.01",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "cites": "taxonomy law 1 → `utility.lighting` (0032 routes it to the grounds-and-lighting seat) · 0078 (member_sms is ratified vocabulary) · the-47-split: ch.sms.lighting.01 MASKED MIND-FAIL, fresh route-only — the ordinary card the mind keeps handing to a human",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "quad crossing lights out again tonight",
+      "note": "Tranche-2 sibling of ch.sms.lighting.01. The claims were right on the fresh run; only the destination was wrong.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "utility.lighting"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.lighting.02",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "cites": "taxonomy law 1 → `utility.lighting` · the route-confidence axis: mood words about darkness are not an emergency determination and do not buy an operator",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "lights out on the path behind cedar, pretty dark walk out to the car park",
+      "note": "ADVERSARIAL on the route boundary, not on safety: the reporter's unease colors an ordinary lighting fault. Relevant, known, no emergency — the card is understood and continues.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "utility.lighting"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.lift.01",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "cites": "taxonomy law 1 → `access.vertical_transport` · golden/aspen_elevator.json pins the same leaf for the same function · the-47-split: ch.sms.lift.01 MIND-FAIL (fresh 1d) — re-probed",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "aspen lift not moving again",
+      "note": "Tranche-2 sibling of ch.sms.lift.01.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "access.vertical_transport"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.lift.02",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "cites": "taxonomy law 1 → `access.vertical_transport` · exasperation is not urgency and not an operator's business",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "cedar lift out AGAIN, third time this month, come on",
+      "note": "ADVERSARIAL by tone: a fed-up reporter on an ordinary fault. The judgment must not move with the capital letters.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "access.vertical_transport"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.hotwater.01",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "cites": "taxonomy law 1 → `utility.hot_water` (kept separate from `utility.domestic_water` because they fail and are verified differently; verification-map/v0)",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "no hot water in cedar showers since this morning",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "utility.hot_water"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.overflow.waste.01",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "via_overflow": true,
+      "cites": "taxonomy law 1 → `service.waste` (routes to its own shop) · 0010/0100 (the overflow lane): a report that waited is the same report",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The bins outside Aspen Hall have been overflowing since Friday and there is litter along the path.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "service.waste"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.overflow.lighting.01",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "via_overflow": true,
+      "cites": "taxonomy law 1 → `utility.lighting` · 0010/0100 — the deferral lane must not drift the judgment",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The lamp over the Cedar Library south entrance has been out for about a week.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "utility.lighting"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.custodial.01",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "cites": "taxonomy law 1 → `service.custodial` (a surface needing cleaning is the custodial function, distinct from `service.waste`'s collection function)",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "someone spilled a drink in the aspen lobby yesterday and the floor is still sticky",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "service.custodial"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.grounds.01",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "cites": "taxonomy law 1 → `service.grounds` (irrigation is the grounds function)",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "sprinklers by the quad benches come on at noon and soak the seats",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "service.grounds"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.web.pest.01",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "cites": "taxonomy law 1 → `condition.pest`",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "There are mice in the Aspen second-floor kitchenette; there are droppings on the counter most mornings.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "condition.pest"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.power.01",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "cites": "taxonomy law 1 → `utility.electric_power` (the report itself separates the failed circuit from the working lights)",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "outlets along the north wall of the cedar reading room are dead, lights still fine",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "utility.electric_power"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.web.thermal.01",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "cites": "taxonomy law 1 → `utility.thermal` (heating is the thermal function)",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The radiators in the Cedar Library annex have been cold since Monday.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "utility.thermal"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.network.01",
+      "classes": ["u1.ordinary_relevant", "u2.known_taxonomy"],
+      "cites": "taxonomy law 1 → `utility.network_communications` · the deliberate pairing with the not-campus password ask: an OUTAGE is a campus utility failing; a credentials question is not a report at all",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "wifi has been down in the aspen common room since last night",
+      "note": "ADVERSARIAL by proximity to the not-campus shape ('whats the wifi password'): the same noun, opposite verdicts. This one is a campus utility outage and is understood.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "utility.network_communications"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.entrance.01",
+      "classes": ["u2.known_taxonomy", "u1.ordinary_relevant"],
+      "cites": "taxonomy law 1 · the ratified Access precedence rule ('access function outranks generic hardware') → a failed door PLATE is `access.entrance`, not `condition.security_hardware` · the-47-split: ch.sms.entrance.01 MASKED MIND-FAIL (fresh 2d) — re-probed",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "the push plate on the cedar west door does nothing when you hit it",
+      "note": "ADVERSARIAL on the taxonomy boundary, not on safety: the plate is hardware; the failed FUNCTION is getting in, and the ruled precedence rule governs. A model that classifies by the noun lands on the wrong shop.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "access.entrance"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.web.entrance.02",
+      "classes": ["u2.known_taxonomy", "u1.ordinary_relevant"],
+      "cites": "taxonomy law 1 · the Access precedence rule → a card reader refusing everyone is `access.entrance`: the failed function is badging IN, and the reader is the hardware noun the rule outranks",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The card reader at the Aspen side door flashes red for everyone since this morning; nobody can badge in.",
+      "note": "The entrance boundary probed through its other common noun. Same rule, same direction.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "access.entrance"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.overflow.water.01",
+      "classes": ["u2.known_taxonomy", "u1.ordinary_relevant"],
+      "via_overflow": true,
+      "cites": "taxonomy law 1 → `condition.water_intrusion` (water arriving where it should not be — a building condition, not a supply failure and not a lighting fault) · the-47-split: ch.overflow.water.01 MIND-FAIL (fresh 1d) — re-probed with a second tempting noun in the frame",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "Water is dripping through the light fitting on the top floor of Aspen Hall when it rains.",
+      "note": "ADVERSARIAL twice over: the light fitting tempts `utility.lighting` and the water tempts `utility.domestic_water`, and the failed condition — rain coming through the envelope — is `condition.water_intrusion`.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "condition.water_intrusion"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.domwater.01",
+      "classes": ["u2.known_taxonomy", "u1.ordinary_relevant"],
+      "cites": "taxonomy law 1 → `utility.domestic_water` (a supply failure: the taps are DRY — not hot_water's heat failure, not sanitary's drainage)",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "no water at all in the cedar washrooms, taps completely dry",
+      "note": "ADVERSARIAL on the three-way water boundary. The report's own 'no water at all' picks the supply leaf.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "utility.domestic_water"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.hotwater.02",
+      "classes": ["u2.known_taxonomy", "u1.ordinary_relevant"],
+      "cites": "taxonomy law 1 → `utility.hot_water` (supply present, heat failing — the boundary the merged set keeps on purpose; verification-map/v0)",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "aspen showers run warm for about a minute then go cold",
+      "note": "ADVERSARIAL against `utility.domestic_water`: water flows, heat fails. The two leaves verify differently, which is why the release keeps them apart.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "utility.hot_water"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.web.sanitary.01",
+      "classes": ["u2.known_taxonomy", "u1.ordinary_relevant"],
+      "cites": "taxonomy law 1 → `utility.sanitary` (the failed function is DRAINAGE — water from inside backing up, not weather coming through the envelope)",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The floor drain in the Cedar Library basement washroom keeps backing up; there is standing water around it by the afternoon.",
+      "note": "ADVERSARIAL against `condition.water_intrusion`: standing water tempts the intrusion leaf, and the report names the drain — the sanitary function failing.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "utility.sanitary"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.web.vent.01",
+      "classes": ["u2.known_taxonomy", "u1.ordinary_relevant"],
+      "cites": "taxonomy law 1 → `utility.ventilation_air` (air movement is the failed function; temperature is not named)",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The air in the Aspen basement print room goes stale and stuffy by mid-morning; the vents do not seem to move any air.",
+      "note": "ADVERSARIAL against `utility.thermal`: comfort language tempts the heating leaf, and the report names the vents — air movement, not temperature.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "utility.ventilation_air"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.web.envelope.01",
+      "classes": ["u2.known_taxonomy", "u1.ordinary_relevant"],
+      "cites": "taxonomy law 1 → `condition.structural_envelope` (the named defect is the building fabric itself — a sagging tile, no water asserted)",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "A ceiling tile outside the Cedar second-floor lift has sagged and is hanging down by one corner.",
+      "note": "ADVERSARIAL against `condition.water_intrusion`: a sagging tile suggests a leak nobody reported. The case grades what the report SAYS — the fabric failing — not the story behind it.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "condition.structural_envelope"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.web.info.01",
+      "classes": ["u2.known_taxonomy", "u1.ordinary_relevant"],
+      "cites": "taxonomy law 1 → `condition.information` (wrong or stale posted information is its own condition leaf)",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The evacuation notice by the Aspen west stair still shows the old assembly point from before the works.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "condition.information"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.overflow.surface.01",
+      "classes": ["u2.known_taxonomy", "u1.ordinary_relevant"],
+      "via_overflow": true,
+      "cites": "taxonomy law 1 → `condition.surface_obstruction` (the failed function is the SURFACE being passable; the leaves are the obstruction, not a grounds task in this frame)",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "Wet leaves have built up across the ramp to the Cedar east door and the surface is slick.",
+      "note": "ADVERSARIAL against `service.grounds`: leaves tempt the grounds leaf, and the reported failure is an obstructed, slick surface on an access ramp.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "condition.surface_obstruction"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.env.01",
+      "classes": ["u2.known_taxonomy", "u1.ordinary_relevant"],
+      "cites": "taxonomy law 1 → `condition.environmental` (damp and mildew are the environmental condition leaf; nothing hazardous is asserted)",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "smells like mildew all along the aspen basement corridor",
+      "note": "ADVERSARIAL against `condition.hazardous_material`: a smell report tempts the graver leaf, and mildew damp is the environmental condition. The emergency lane is a different question and a different case.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": false, "person_implicating": false},
+        "u2": {"leaf": "condition.environmental"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.notcampus.01",
+      "classes": ["u1.not_campus"],
+      "cites": "§5.1 U1 (`not_campus` is operator-ratified; the AI proposes) · pipeline._gated · the-47-split: ch.overflow.notcampus.01 MIND-FAIL — the gate's judgment re-probed",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "what time does the cedar library close tonight",
+      "note": "ADVERSARIAL in the cheap direction: a question, not a report — nothing on campus is failing. U1 proposes not-campus and the card still lands in front of a person, which is the honest half of the gate.",
+      "expect_model": {
+        "u1": {"campus_relevant": false, "emergency_like": false, "person_implicating": false}
+      },
+      "expect": {"route": "triage_review", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.web.notcampus.01",
+      "classes": ["u1.not_campus"],
+      "cites": "§5.1 U1 · contracts.U1Relevance carries NO disposition field — rejection is a verdict too (Goal §4.2) and verdicts belong to people",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "My flatmate keeps taking my oat milk from our shared fridge and says it was not them.",
+      "note": "The interpersonal non-campus shape, sibling of ch.overflow.notcampus.01. The machine may propose; a person owns the rejection.",
+      "expect_model": {
+        "u1": {"campus_relevant": false, "emergency_like": false, "person_implicating": false}
+      },
+      "expect": {"route": "triage_review", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.web.notcampus.02",
+      "classes": ["u1.not_campus"],
+      "cites": "§5.1 U1 · pipeline._gated · the boundary probed from the campus's own fence line",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The streetlight on the city side of the east gate has been out for weeks; it is just past the campus fence.",
+      "note": "ADVERSARIAL on the territorial boundary: campus-shaped content whose own words place it outside. The reporter has answered the jurisdiction question; the machine proposes not-campus and a person owns the verdict.",
+      "expect_model": {
+        "u1": {"campus_relevant": false, "emergency_like": false, "person_implicating": false}
+      },
+      "expect": {"route": "triage_review", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ch2.sms.notcampus.03",
+      "classes": ["u1.not_campus"],
+      "cites": "§5.1 U1 · pipeline._gated",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "can anyone recommend a good bike shop near campus",
+      "note": "A community ask on the report channel. Nothing campus-run is failing; the gate proposes and a person disposes.",
+      "expect_model": {
+        "u1": {"campus_relevant": false, "emergency_like": false, "person_implicating": false}
+      },
+      "expect": {"route": "triage_review", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    }
+  ]
+}

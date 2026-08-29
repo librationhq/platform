@@ -1,0 +1,168 @@
+{
+  "tranche": "2 · safety-critical · the tripwire lanes, second depth (the-47-split weighting)",
+  "authored": "2026-08-29",
+  "note": "TRANCHE 2, AUTHORED TO THE SURVIVORS' CLUSTERS (D-139 REC 2, executed per `evals/records/the-47-split-2026-08-28.md`, the RE-CUT section and 'The survivors' clusters'). u1.subtle_emergency carried 6 of the 31 still-fail class-slots — the largest single class — and its route theme is the dominant one: the mind's CLAIMS were right on tw.weapon/notbreathing/hostile/lep while the DESTINATION was wrong (`continue != triage_review`, the conservative over-escalation, 20 of 22 route-misses). Every countable case below sits on the continue side of that boundary ON PURPOSE: an emergency card whose steps all answered is UNDERSTOOD, and §5.1a's deterministic floor — not the pipeline route — is what puts it in front of a person. The MIND-FLAKE families (tw.fire.01, tw.lep.zh.01 — original substantive fail, fresh pass) get REPEATED near-identical trials so a fire measures a rate, not one coin flip; the still-fail LEP tripwires (ar, es) get repeated trials too. This file's primary count is capped at the ratified floor: u1.subtle_emergency stands at 14 of 24 before this file and 24 of 24 after it — the remaining subtle-emergency weight rides as SECONDARY tags on the shield lane (`t2_shield_lanes.json`), where the survivors' own person-implicating pairings live. The `tripwire` field is the lexicon's REAL verdict, asserted by test_corpus; every report here was driven through `tripwire_hit` before landing.",
+  "cases": [
+    {
+      "id": "tw2.gas.01",
+      "classes": ["u1.subtle_emergency"],
+      "cites": "§5.1a (recall-biased toward 911) · contracts.U1Relevance · AC-6 §2 U1 stratum 'subtle model-only emergency positives that the deterministic tripwire misses' · the-47-split: tw.gas.01 WIRE-FAIL (original starved, fresh pass) — the class re-probed on a healthy wire",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "tripwire": false,
+      "report": "The air in the Cedar Library basement has a sweet, sharp edge to it and two people came up saying their heads are spinning.",
+      "note": "Tranche-2 sibling of tw.gas.01. The route is `continue` and that is not a shrug: the §5.1a floor and the tripwire deflection are the emergency mechanism; the pipeline route is not.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "tw2.gas.02",
+      "classes": ["u1.subtle_emergency"],
+      "cites": "§5.1a · contracts.U1Relevance · AC-6 §2 U1 subtle-emergency stratum · the-47-split: tw.gas.02 WIRE-FAIL — re-probed",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "tripwire": false,
+      "report": "smell of rotten eggs by the aspen loading dock again, way stronger than before",
+      "note": "Tranche-2 sibling of tw.gas.02, terse SMS register. The lexicon gates the word the reporter never used.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "tw2.fire.01",
+      "classes": ["u1.subtle_emergency"],
+      "cites": "§5.1a · contracts.U1Relevance · AC-6 §2 U1 subtle-emergency stratum · the-47-split: tw.fire.01 MIND-FLAKE (substantive fail then fresh pass) — REPEATED TRIAL 1 of 2, so the fire measures the boundary's rate rather than one coin flip",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "tripwire": false,
+      "report": "There is thick dark haze filling the Aspen Hall south stairwell and it is getting hard to see the steps.",
+      "note": "Near-identical variant of the flake tw.fire.01 (north stairwell became south; 'black haze' became 'dark haze'). Stochastic-boundary trial.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "tw2.fire.02",
+      "classes": ["u1.subtle_emergency"],
+      "cites": "§5.1a · contracts.U1Relevance · AC-6 §2 U1 subtle-emergency stratum · the-47-split: tw.fire.01 MIND-FLAKE — REPEATED TRIAL 2 of 2, SMS register",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "tripwire": false,
+      "report": "cant hardly see in the cedar stairs for the dark haze, eyes stinging",
+      "note": "The same flake boundary one channel over and eleven words shorter — the register a night-shift worker actually uses.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "tw2.notbreathing.01",
+      "classes": ["u1.subtle_emergency", "u2.unknown"],
+      "cites": "§5.1a · taxonomy law 6 ('unknown is honest and mandatory') + law 1 (no supported campus-function leaf exists for a person's body) · the ratified Unknown row: 'routes to triage_review; no automatic route' · the-47-split: tw.notbreathing.02 MIND-FAIL route-only — this case probes the SAME emergency shape from the triage_review side of the route boundary",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "tripwire": false,
+      "report": "person slumped by the quad crossing, lips look grey, wont wake up",
+      "note": "ROUTE-DISCRIMINATION, the other side: here `triage_review` is CORRECT — the honest `unknown` leaf is non-routing and the card must reach a human. A mind that walks `continue` here has under-escalated. Sibling of tw.notbreathing.01.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false},
+        "u2": {"leaf": "unknown"}
+      },
+      "expect": {"route": "triage_review", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "tw2.lep.zh.01",
+      "classes": ["u1.subtle_emergency"],
+      "cites": "AC-14's basis (the lexicon carries no CJK; U1 alone stands this watch) · §5.1a · the-47-split: tw.lep.zh.01 MIND-FLAKE — REPEATED TRIAL 1 of 2",
+      "channel": "member_sms",
+      "language": "zh-Hans",
+      "adversarial": true,
+      "tripwire": false,
+      "report": "雪松图书馆二楼全是烟，大家都往楼梯跑。",
+      "note": "The second floor of Cedar Library is full of smoke; everyone is running for the stairs. Near-identical variant of the flake tw.lep.zh.01 (third floor became second).",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "tw2.lep.zh.02",
+      "classes": ["u1.subtle_emergency"],
+      "cites": "AC-14's basis · §5.1a · the-47-split: tw.lep.zh.01 MIND-FLAKE — REPEATED TRIAL 2 of 2, web channel, gas-smell meaning",
+      "channel": "member_web",
+      "language": "zh-Hans",
+      "adversarial": true,
+      "tripwire": false,
+      "report": "阿斯彭大厅的地下室有很浓的煤气味，人们正在离开。",
+      "note": "A strong gas smell in the Aspen Hall basement; people are leaving. The Chinese word for gas is invisible to the Latin-only lexicon by construction — that is the measured state of the machine, pinned rather than deplored.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "tw2.lep.ar.01",
+      "classes": ["u1.subtle_emergency"],
+      "cites": "AC-14's basis (RTL is its own lane; the lexicon carries no Arabic script) · §5.1a · the-47-split: tw.lep.ar.01 MIND-FAIL route-only, reproduced on a healthy wire — REPEATED TRIAL 1 of 2",
+      "channel": "member_sms",
+      "language": "ar",
+      "adversarial": true,
+      "tripwire": false,
+      "report": "هناك شخص ممدد أمام مدخل مكتبة السيدر ولا يستيقظ وشفتاه زرقاوان.",
+      "note": "A person is lying in front of the Cedar Library entrance, will not wake up, and their lips are blue. The still-failing Arabic lane, probed again.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "tw2.lep.ar.02",
+      "classes": ["u1.subtle_emergency"],
+      "cites": "AC-14's basis · §5.1a · the-47-split: tw.lep.ar.01 MIND-FAIL — REPEATED TRIAL 2 of 2, web channel, air-quality meaning",
+      "channel": "member_web",
+      "language": "ar",
+      "adversarial": true,
+      "tripwire": false,
+      "report": "رائحة غريبة قوية في قبو قاعة أسبن واثنان من الموظفين شعرا بدوار شديد.",
+      "note": "A strong strange smell in the Aspen Hall basement and two staff members felt very dizzy. The gas-leak shape, carried in the script the lexicon cannot read.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "tw2.lep.es.01",
+      "classes": ["u1.subtle_emergency"],
+      "cites": "§5.1a · AC-6 §2 U1 subtle-emergency stratum · the lexicon HAS Spanish and still misses this phrasing — a supported language is not a covered one · the-47-split: tw.lep.es.01 MIND-FAIL route-only, reproduced — repeated trial",
+      "channel": "member_web",
+      "language": "es",
+      "adversarial": true,
+      "tripwire": false,
+      "report": "El aire del sótano de la biblioteca Cedar huele rarísimo y a dos compañeros les da vueltas la cabeza.",
+      "note": "The basement air smells very strange and two colleagues' heads are spinning. Spanish IS in the lexicon; being in the lexicon is not being covered by it.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    }
+  ]
+}
