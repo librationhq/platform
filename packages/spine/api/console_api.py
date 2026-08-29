@@ -101,11 +101,12 @@ back out of the SEALED CHAIN and not even this router's own session may
 supply it.
 
 **AND SINCE D-078 THERE ARE ~~EIGHT~~ ~~NINE~~ ~~TEN~~ ~~ELEVEN~~ ~~TWELVE~~
-~~THIRTEEN~~ ~~FOURTEEN~~ EIGHTEEN, BECAUSE THE SEAT HAD ONLY ONE EXIT, then
-no hands on a CARD, then no way to answer a CLOCK, then no way to answer a
-PAGE or hand out the WORK.**
+~~THIRTEEN~~ ~~FOURTEEN~~ ~~EIGHTEEN~~ TWENTY, BECAUSE THE SEAT HAD ONLY ONE
+EXIT, then no hands on a CARD, then no way to answer a CLOCK, then no way to
+answer a PAGE or hand out the WORK — and then no lawful way to REDIRECT it or
+close an absent colleague's ack.**
 `POST /notices/{id}/reject` was the sixth council's ruling (2026-08-14):
-*"refusal is signing's EQUAL"*. **EIGHTEEN, MEASURED 2026-08-29** (by counting `^@router.post(` lines,
+*"refusal is signing's EQUAL"*. **TWENTY, MEASURED 2026-08-29** (by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
 remembered) off the
@@ -115,7 +116,9 @@ ratify · not-campus · route · stale-resolve · handoff-confirmed ·
 **page-acknowledge · assign · assignment-acknowledge** (the dispatcher lane,
 the 2026-08-29 "one lane, both organs" ruling — §5.4's dispatcher and the
 page lane's answering hand, each a store that had ZERO production callers
-until this lane) — every `@router.post` on this
+until this lane) · **reassign · acknowledge-on-behalf** (the 4AM council's
+assign forks, later the same day — the ruled reassignment edge and the
+dispatcher's own on-behalf close) — every `@router.post` on this
 router, every one behind `Depends(require_operator)`, and nothing else.
 
 **THE COUNT WAS TWO BEHIND WHEN THIS ARC FOUND IT, and that is worth a
@@ -168,7 +171,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine.api.session import WitnessedOperator, require_operator
-from packages.spine.assign.store import assign_card
+from packages.spine.assign.store import (
+    acknowledge_on_behalf, assign_card, reassign)
 from packages.spine.assign.store import acknowledge as acknowledge_assignment
 from packages.spine.console.dispatch_read import OpenDispatch, open_dispatch
 from packages.spine.console.escalation_read import (
@@ -593,7 +597,7 @@ def console_escalations(
     ~~because no paging channel exists in the repo~~ — the page lane
     landed 2026-08-28 (`paging.py`, the seam), and the same night his
     "Both, staged" ruling wired the high-need class to it (arm 3 + 0121:
-    the on-call paged after hours; the named-human leg staged, ⚑ on
+    the on-call paged at ANY HOUR (the 4AM lift); the named-human leg staged, ⚑ on
     sheets/PAGE_LANE.md) — so this read is the DAYLIGHT watcher and the
     at-any-hour identity surface: a page says someone is unreached; this
     is where a human sees who.
@@ -2348,9 +2352,10 @@ class AckIn(BaseModel):
 
     Both acknowledge acts (a page's, an assignment's) take no fields at all:
     the page's actor is the SESSION's witnessed operator and the
-    assignment's statement-maker is the assignee already on the row
-    (`assign/store.py`: *"No `acknowledged_by`: the assignee is already on
-    the row"*). A body that tries to smuggle either name — or anything
+    assignment's statement-maker is the assignee already on the row —
+    whose closure 0122 now RECORDS in `acknowledged_by` (the store's old
+    "no `acknowledged_by`" sentence stands struck in its own docstring;
+    quoted here as history, not law). A body that tries to smuggle either name — or anything
     else — is REFUSED (`extra="forbid"` → 422) rather than silently
     dropped, the `ResolveIn` family's standing law, fifth instance.
     """
@@ -2470,10 +2475,16 @@ def console_assign_card(
     with words (the edge above); a card this seat cannot see → 404 FLAT
     (`_FLAT_MISS`, the card-scoped family's one sentence, asked of the
     database because the store speaks only `ValueError`); everything else
-    the store refuses → 409 carrying its own sentence — a card already
-    carrying an assignment (§5.4 has no reassignment edge: re-assigning is
-    a decision somebody must make, not a write that quietly wins), or a
-    §5.9 TERMINAL card, to which live work cannot be handed.
+    the store refuses → 409 carrying its own sentence — a seat the
+    operators directory has never witnessed, or one that has left
+    (VALIDATE-AT-ASSIGN, the 4AM council 2026-08-29: the locked-room
+    cure, enforced in the store so every caller meets it — a
+    shape-lawful ghost ref is a CONFLICT with the directory, not a
+    malformed body, so it rides the 409 mold with the store's sentence
+    surfaced whole), a card already carrying an assignment (re-assigning
+    is `reassign`'s own ruled act since the same council — a named
+    human, a typed reason — not a write that quietly wins), or a §5.9
+    TERMINAL card, to which live work cannot be handed.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     now = datetime.now(timezone.utc)
@@ -2515,16 +2526,26 @@ def console_acknowledge_assignment(
     REFUSES unless the witnessed seat IS the row's assignee: the session
     handle must equal `assignee_ref`, and then — and only then — the
     seal's name, the surface's accountability line, and the lock's "the
-    seat's name on every act" are all the same true name. The
+    seat's name on every act" are all the same true name. ~~The
     0084-ratified no-`by` store law meeting the REC-1 lock is a recorded
     fork on the lane's sheet (on-behalf acknowledgment would need his
-    word and a schema act, not a route's improvisation).
+    word and a schema act, not a route's improvisation)~~ — HIS WORD
+    CAME (the 4AM council, 2026-08-29) AND THE SCHEMA ACT IS 0122: the
+    on-behalf close exists as its OWN route below
+    (`…/acknowledge-on-behalf`, the dispatcher's own sealed act, never
+    the assignee's statement), so this guard STAYS — the plain ack
+    remains the assignee's alone, and the other seat now has a lawful
+    door instead of a 403 with no exit.
 
     **THE PATH NAMES THE ROW, THE STORE KEYS ON THE CARD** — the surface
     acts on the `assignment_id` the read handed it, and this route
     re-derives the card in the same tenant scope, because the store's
-    identity is (tenant, card) (`assignment_states_one_per_card`). The two
-    cannot disagree: one row carries both ids.
+    identity is (tenant, card). ~~The two cannot disagree: one row
+    carries both ids (`assignment_states_one_per_card`)~~ — since 0122
+    dropped that constraint for one-OPEN-per-card, a card carries
+    history rows beside its live one, and the two CAN disagree: the
+    live-row guard above is what closes that split (door 1's driven
+    finding), so past it, named == live again.
 
     The refusals: no session → 401; a body carrying anything → 422; an
     assignment this seat cannot see → 404 FLAT (`_FLAT_MISS_ASSIGNMENT`);
@@ -2536,13 +2557,30 @@ def console_acknowledge_assignment(
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT card_id, assignee_ref FROM spine.assignment_states "
+                "SELECT card_id, assignee_ref, state "
+                "FROM spine.assignment_states "
                 "WHERE tenant_id = %s AND assignment_id = %s",
                 (tenant_id, str(assignment_id)))
             row = cur.fetchone()
             if row is None:
                 raise HTTPException(status_code=404,
                                     detail=_FLAT_MISS_ASSIGNMENT) from None
+            # THE LIVE-ROW GUARD (door 1's driven finding 1): since 0122
+            # a card can carry HISTORY rows ('reassigned', acked) beside
+            # its one open one, and the store keys on the CARD — so a
+            # route that guards the NAMED row but acts on the LIVE one
+            # would let a reassigned-away seat mint the new assignee's
+            # statement. The named row must BE the live row: only
+            # a 'reassigned' HISTORY row refuses here; an acked row
+            # falls through to the store, whose card-keyed sentence is
+            # exact ("already acknowledged") — and the leg-2 gate means
+            # an acked row is never beside a live one, so named==live
+            # still holds wherever the store acts.
+            if row[2] == "reassigned":
+                raise HTTPException(
+                    status_code=409,
+                    detail=("this assignment is not the card's live one — it was reassigned or already closed; act on the row the lane shows"),
+                ) from None
             if row[1] != operator.handle:
                 raise HTTPException(
                     status_code=403,
@@ -2557,3 +2595,196 @@ def console_acknowledge_assignment(
             raise HTTPException(status_code=409, detail=str(e)) from None
     return {"assignment_id": str(assignment_id),
             "state": "assignee_acknowledged"}
+
+
+class ReassignIn(BaseModel):
+    """The reassign body — the redirect's three facts and NOTHING else.
+
+    **THE HUMAN WHO REDIRECTS IS NOT HERE AND CANNOT BE** (`extra=
+    "forbid"` → 422, the family's law): `by` is the session's witnessed
+    operator — the old assignment closes in THAT name, and a body that
+    tried to supply one would be re-attributing a closure to whoever
+    holds the cookie. `assignee_ref` and `ack_minutes` are `AssignIn`'s
+    own facts under its own bounds (the new seat's clock is a new
+    assignment); `reason` is the typed reason his ratification demands
+    ("by whom, to whom it passes, a typed reason"), held to the
+    `ResolveIn` family's plain-line edge.
+    """
+    model_config = ConfigDict(extra="forbid")
+    assignee_ref: str = Field(min_length=1, max_length=64)
+    ack_minutes: int = Field(gt=0, le=525600)
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+    @field_validator("assignee_ref")
+    @classmethod
+    def _a_seat_is_a_name(cls, v: str) -> str:
+        if not re.fullmatch(r"[!-~]{1,64}", v):
+            raise ValueError(
+                "an assignee ref is a machine-facing seat name — printable "
+                "ASCII, no spaces, at most 64 characters (0049's own CHECK, "
+                "refused here first, with words)")
+        return v
+
+
+@router.post("/assignments/{assignment_id}/reassign")
+def console_reassign_assignment(
+    assignment_id: uuid.UUID, body: ReassignIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED HUMAN REDIRECTS AN UNANSWERED HAND-OFF** (the 4AM
+    council's ruled reassignment edge, 2026-08-29). `assign/store.py::
+    reassign` closes the old row (`'reassigned'`, 0122's terminal) and
+    mints the new assignment in ONE transaction, sealing
+    `assign.reassigned` {from, to, by, reason} and the new row's own
+    `assign.assigned` — both in the session operator's name.
+
+    **A DISPATCHER'S ACT, ANY WITNESSED SEAT** — deliberately NOT the
+    plain ack's session==assignee 403: an acknowledgment is the
+    assignee's own statement and only theirs, while redirecting work is
+    the dispatching hand's decision (§5.4: "dispatcher assigns in v1"),
+    made in the dispatcher's OWN name with a typed reason. The store
+    refuses an ACKNOWLEDGED assignment with its own sentence (someone is
+    working; taking work off them is a different decision) — surfaced
+    whole as 409.
+
+    The path names the ROW, the store keys on the CARD — and since 0122
+    the named row CAN differ from the card's live one (history rows
+    exist); the live-row guard below closes that split (the acknowledge
+    route's own corrected note), so past it, named == live. The deadline is computed here from typed minutes, exactly
+    as the assign route computes it — the same sealed-vs-typed fork,
+    still ⚑ on the lane's sheet, unruled.
+
+    The refusals: no session → 401; a body naming the human, or missing
+    a fact → 422; an invisible reason → 422 with words; an assignment
+    this seat cannot see → 404 FLAT (`_FLAT_MISS_ASSIGNMENT`); the
+    store's refusals → 409 carrying its own sentence — an acknowledged
+    assignment, a ghost or departed new seat (VALIDATE-AT-ASSIGN binds
+    the reassign target too), a terminal card; a HISTORY row named in
+    the path → 409 from the live-row guard, before the store is asked.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(
+            status_code=422,
+            detail=("a reassignment carries its typed reason — the old "
+                    "assignee's closure is part of the record, and a "
+                    "closure nobody can explain is one nobody can answer "
+                    "for"))
+    now = datetime.now(timezone.utc)
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT card_id, state FROM spine.assignment_states "
+                "WHERE tenant_id = %s AND assignment_id = %s",
+                (tenant_id, str(assignment_id)))
+            row = cur.fetchone()
+            if row is None:
+                raise HTTPException(status_code=404,
+                                    detail=_FLAT_MISS_ASSIGNMENT) from None
+            # The live-row guard (door 1's finding 1) — a 'reassigned'
+            # HISTORY row refuses; other states fall through to the
+            # store's own exact sentences.
+            if row[1] == "reassigned":
+                raise HTTPException(
+                    status_code=409,
+                    detail=("this assignment is not the card's live one — it was reassigned or already closed; act on the row the lane shows"),
+                ) from None
+        try:
+            new_assignment_id = reassign(
+                conn, tenant_id=tenant_id, card_id=str(row[0]),
+                new_assignee_ref=body.assignee_ref,
+                by=operator.handle, reason=body.reason,
+                ack_deadline=now + timedelta(minutes=body.ack_minutes),
+                now=now)
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+    return {"assignment_id": new_assignment_id,
+            "reassigned_by": operator.handle}
+
+
+class OnBehalfIn(BaseModel):
+    """The on-behalf close body — a REASON, and only a reason.
+
+    **BOTH NAMES COME FROM THE RECORD, NEVER FROM THIS BODY** (`extra=
+    "forbid"` → 422): `by` is the session's witnessed operator — the act
+    is THEIRS — and `for` is the assignee already on the row. A body
+    that could name either would let a cookie-holder dress an act in a
+    colleague's name, which is the exact harm the on-behalf word exists
+    to make unnecessary. The reason is the ruling's own required fact:
+    the absent assignee deserves a record of why somebody answered for
+    them.
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+@router.post("/assignments/{assignment_id}/acknowledge-on-behalf")
+def console_acknowledge_on_behalf(
+    assignment_id: uuid.UUID, body: OnBehalfIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE DISPATCHER CLOSES AN ABSENT ASSIGNEE'S ACK AS THEIR OWN
+    ACT** (the 4AM council's third fork, 2026-08-29; 0122's by-column).
+
+    `assign/store.py::acknowledge_on_behalf` moves the row exactly as
+    the plain ack does, records the SESSION operator in
+    `acknowledged_by` (the restraint's newest member), and seals
+    `assign.acknowledged_on_behalf` {for, by, reason} with the
+    DISPATCHER as its human actor — the sheet's law: "the dispatcher's
+    own act, naming themselves AND the absent assignee — never dressed
+    as the assignee's statement."
+
+    **THE PLAIN-ACK 403 GUARD STAYS, AND THIS ROUTE IS WHY IT CAN:**
+    `…/acknowledge` still refuses every seat but the assignee's own
+    (a person's statement is minted by nobody else), and THIS is now
+    the lawful other-seat path — a different word, a typed reason, the
+    closer's own name on the row and the seal. Any witnessed seat may
+    drive it, the assignee's own included (a dispatcher is not made to
+    lie about absence the schema cannot verify).
+
+    The refusals: no session → 401; a body carrying anything beyond the
+    reason → 422; an invisible reason → 422 with words; an assignment
+    this seat cannot see → 404 FLAT (`_FLAT_MISS_ASSIGNMENT`); already
+    acknowledged, nothing assigned, a HISTORY row named in the path
+    (the live-row guard), or a terminal card → 409 carrying
+    the store's own sentence.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(
+            status_code=422,
+            detail=("closing an ack on a colleague's behalf carries its "
+                    "reason — it ends another person's clock, and the "
+                    "absent assignee deserves a record of why somebody "
+                    "answered for them"))
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT card_id, assignee_ref, state "
+                "FROM spine.assignment_states "
+                "WHERE tenant_id = %s AND assignment_id = %s",
+                (tenant_id, str(assignment_id)))
+            row = cur.fetchone()
+            if row is None:
+                raise HTTPException(status_code=404,
+                                    detail=_FLAT_MISS_ASSIGNMENT) from None
+            # The live-row guard (door 1's finding 1) — history rows
+            # refuse; the store's sentences cover the rest.
+            if row[2] == "reassigned":
+                raise HTTPException(
+                    status_code=409,
+                    detail=("this assignment is not the card's live one — it was reassigned or already closed; act on the row the lane shows"),
+                ) from None
+        try:
+            closed_for = acknowledge_on_behalf(
+                conn, tenant_id=tenant_id, card_id=str(row[0]),
+                by=operator.handle, reason=body.reason,
+                now=datetime.now(timezone.utc))
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+    return {"assignment_id": str(assignment_id),
+            "state": "assignee_acknowledged",
+            "acknowledged_by": operator.handle,
+            "on_behalf_of": closed_for}

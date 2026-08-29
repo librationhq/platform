@@ -129,7 +129,15 @@ export const LEXICON: Record<string, string | null> = {
   'event:appeal.opened': null,
   'event:appeal.routed': null,
   'event:assign.acknowledged': null,
+  // The assign forks' two words (founder-ratified 2026-08-29, the 4AM
+  // council; 0122). `null`, and deliberately: he ratified the SEALS, not
+  // sentences for them — the dispatcher lane renders the assignment
+  // TABLE's fields, and these literals reach a screen only through the
+  // card Ledger's chain rendering, raw, the safe direction until his
+  // hand. §11-A35 carries both onto the sheet.
+  'event:assign.acknowledged_on_behalf': null,
   'event:assign.assigned': null,
+  'event:assign.reassigned': null,
   'event:assign.stale_escalated': null,
   'event:card.merged': null,
   'event:card.proof_finalized': null,

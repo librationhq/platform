@@ -33,9 +33,15 @@ NOW = datetime(2026, 8, 4, 4, 0, tzinfo=timezone.utc)
 
 TABLE = "spine.assignment_states"
 
-#: The columns §5.4/Goal §11 restrain — the SEAT and the NAMED HUMAN.
-#: 0048 restrained the first and shipped the second to a console view.
-RESTRAINED = ("assignee_ref", "assigned_by")
+#: The columns §5.4/Goal §11 restrain — the SEAT, the NAMED HUMAN, and
+#: (0122) the ACK'S CLOSER. 0048 restrained the first and shipped the
+#: second to a console view; the third entered the restraint's set BY
+#: THE FOUNDER'S OWN RULING (the 4AM council, 2026-08-29: the on-behalf
+#: close — "the by-column enters the restraint's set"), exactly as the
+#: store's acknowledge docstring anticipated. Per-card it is
+#: accountability; aggregated it is the same discipline report the
+#: other two would make.
+RESTRAINED = ("assignee_ref", "assigned_by", "acknowledged_by")
 
 #: PostgreSQL's own predefined role. It holds TABLE-level SELECT on
 #: everything and column-level withholding cannot override it, so no
@@ -60,6 +66,19 @@ class AssignmentSchema(unittest.TestCase):
                         "display_name, synthetic) VALUES (%s, "
                         "'cedar-hollow', 'Cedar Hollow College', true) "
                         "ON CONFLICT DO NOTHING", (T2,))
+            # VALIDATE-AT-ASSIGN (the 4AM council, 2026-08-29): the
+            # store now refuses a seat the operators directory has never
+            # witnessed, so the seats this file's write-path witnesses
+            # assign to must BE seats (0092's own mint shape). The
+            # schema-side witnesses' direct INSERTs stay directory-free
+            # on purpose — the validator is the store's law, not the
+            # table's.
+            for seat in ("seat-locksmith-day", "seat-locksmith-night"):
+                cur.execute(
+                    "INSERT INTO spine.operators (tenant_id, handle, "
+                    "display_name, password_hash) VALUES (%s, %s, %s, "
+                    "crypt('meridian-sandbox', gen_salt('bf'))) "
+                    "ON CONFLICT DO NOTHING", (T1, seat, seat))
 
     @classmethod
     def tearDownClass(cls):
@@ -80,14 +99,22 @@ class AssignmentSchema(unittest.TestCase):
     def _assign(self, card, *, tenant=T1, state="assigned",
                 seat="seat-locksmith-day", by="dispatch.rivera",
                 at=NOW, deadline=NOW + timedelta(minutes=30),
-                acked=None, escalated=None):
+                acked=None, acked_by=None, escalated=None):
+        # 0122's both-or-neither: an ack time travels with its closer,
+        # so a fixture that sets one defaults the other to the row's own
+        # seat (the pre-0122 truth). The CHECK's own witness drives the
+        # halves apart with a raw INSERT below.
+        if acked is not None and acked_by is None:
+            acked_by = seat
         with self.conn.cursor() as cur:
             cur.execute(
                 f"INSERT INTO {TABLE} (tenant_id, card_id, state, "
                 "assignee_ref, assigned_by, assigned_at, ack_deadline, "
-                "acknowledged_at, escalated_at) VALUES "
-                "(%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING assignment_id",
-                (tenant, card, state, seat, by, at, deadline, acked, escalated))
+                "acknowledged_at, acknowledged_by, escalated_at) VALUES "
+                "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "RETURNING assignment_id",
+                (tenant, card, state, seat, by, at, deadline, acked,
+                 acked_by, escalated))
             return str(cur.fetchone()[0])
 
     # ── the sub-machine and its honesty CHECKs (the ledger's docket) ──
@@ -166,10 +193,52 @@ class AssignmentSchema(unittest.TestCase):
                      escalated=NOW + timedelta(minutes=1))
 
     def test_ONE_ASSIGNMENT_PER_CARD(self):
+        """~~One assignment ever~~ — ONE OPEN PER CARD since 0122 (the
+        4AM council's reassignment edge made closed assignments history
+        rows): both rows here are `'assigned'`, so the swap from 0049's
+        full unique to `assignment_one_open_per_card` still refuses
+        exactly this write. The lawful-history positive control is its
+        own witness below."""
         card = self._card()
         self._assign(card)
         with self.assertRaises(psycopg.errors.UniqueViolation):
             self._assign(card, seat="seat-locksmith-night")
+
+    def test_a_REASSIGNED_history_row_is_LAWFUL_company_for_an_open_one(
+            self):
+        """The other half of 0122's unique swap, without which the
+        witness above proves the old law still stands: a `'reassigned'`
+        terminal row and a live `'assigned'` row coexist on one card —
+        that IS a reassignment's shape at rest — while a SECOND open row
+        still refuses at the index."""
+        card = self._card()
+        self._assign(card, state="reassigned")
+        self._assign(card, seat="seat-locksmith-night")
+        with self.assertRaises(psycopg.errors.UniqueViolation):
+            self._assign(card, seat="seat-locksmith-day")
+
+    def test_the_ACK_TIME_and_its_CLOSER_travel_together(self):
+        """0122's both-or-neither (`assignment_states_ack_is_named`,
+        0115's named-resolution discipline), two-sided like every
+        honesty CHECK in this file: a time with no closer and a closer
+        with no time each refuse; the pair lands. Driven RAW because
+        `_assign` deliberately defaults the pair together."""
+        with self.conn.cursor() as cur:
+            for acked_at, acked_by in ((NOW, None), (None, "seat-x")):
+                with self.subTest(acked_at=acked_at, acked_by=acked_by), \
+                        self.assertRaises(psycopg.errors.CheckViolation):
+                    cur.execute(
+                        f"INSERT INTO {TABLE} (tenant_id, card_id, state, "
+                        "assignee_ref, assigned_by, assigned_at, "
+                        "ack_deadline, acknowledged_at, acknowledged_by) "
+                        "VALUES (%s, %s, %s, %s, 'dispatch.rivera', %s, "
+                        "%s, %s, %s)",
+                        (T1, self._card(),
+                         "assignee_acknowledged" if acked_at else "assigned",
+                         "seat-locksmith-day", NOW,
+                         NOW + timedelta(minutes=30), acked_at, acked_by))
+        self._assign(self._card(), state="assignee_acknowledged",
+                     acked=NOW, acked_by="seat-locksmith-day")
 
     def test_AN_ASSIGNMENT_CANNOT_BE_ATTACHED_TO_ANOTHER_TENANTS_CARD(self):
         """TWO-SIDED. `card_id` alone is a surrogate PK and a G-17 rider
@@ -345,9 +414,12 @@ class AssignmentSchema(unittest.TestCase):
                 self.assertIsNotNone(acked, "the work clock never started")
 
     def test_A_SECOND_DISPATCHER_CANNOT_QUIETLY_WIN_THE_CARD(self):
-        """The upsert's WHERE is a COMPARE-AND-SWAP. §5.4's sub-machine
-        has no reassignment edge, so the second write must REFUSE rather
-        than overwrite whoever was already told to do the work."""
+        """The CAS refuses the quiet win — ~~one upsert; §5.4 has no
+        reassignment edge~~ (0122: two legs now, and the RULED
+        /reassign edge exists — named, reasoned, sealing the closure) —
+        so a bare second assign must still REFUSE rather than overwrite
+        whoever was already told to do the work: the edge is the ruled
+        act, never a write that wins."""
         card = self._blank()
         assign_card(self.conn, tenant_id=T1, card_id=card,
                     assignee_ref="seat-locksmith-day",
@@ -546,7 +618,8 @@ class AssignmentSchema(unittest.TestCase):
         # growth) is a FOUNDER-LANE statespec decision, not a build's.
         # The tripwire stays armed for that ruling's day:
         mapped = {lit for lits in REFINEMENT.values() for lit in lits}
-        for lit in ("assign.assigned", "assign.acknowledged"):
+        for lit in ("assign.assigned", "assign.acknowledged",
+                    "assign.reassigned", "assign.acknowledged_on_behalf"):
             self.assertNotIn(
                 lit, mapped,
                 f"{lit} is now mapped to an action — the assignment AXIS "
@@ -691,7 +764,18 @@ class AssignmentSchema(unittest.TestCase):
 
     def test_A_TERMINAL_CARD_TAKES_NO_ACKNOWLEDGMENT_EITHER(self):
         """The sibling. When I cure, I sweep every sibling — the door
-        found this class of half-application twice in G-17."""
+        found this class of half-application twice in G-17.
+
+        AND THE REFUSAL LEAVES AN ORPHAN, NAMED (the terminal-orphan
+        wedge, 2026-08-29): this row is now stuck `'assigned'` forever —
+        ack refused here, never swept (the escalation arm excludes
+        terminal bases), reassign refused too (the store's terminal
+        guard runs first). Since the 4AM arc it at least VANISHES from
+        the dispatch lane (dispatch_read mirrors the arm's exclusion,
+        witnessed in test_console_dispatch), but the row itself has no
+        honest end until the VOID half of the exit fork exists — the
+        reassign edge is the transfer half; void is his next vocabulary
+        word, ⚑ on sheets/DISPATCH_LANE.md."""
         card = self._blank()
         assign_card(self.conn, tenant_id=T1, card_id=card,
                     assignee_ref="seat-locksmith-day",

@@ -15,8 +15,9 @@ properties the surface cannot hold for itself:
   3. each act drives its store's seal into `event_staging` and FOLDS
      CLEAN into the chain as a HUMAN act — the page ack naming the
      SESSION's operator, the assign naming the SESSION's dispatcher, and
-     the assignment ack naming the ASSIGNEE on the row (the store's own
-     law: no `acknowledged_by` column exists), each witnessed as such;
+     the assignment ack naming the ASSIGNEE on the row (who since 0122
+     is also RECORDED in `acknowledged_by`; the seal's statement-maker
+     stays the assignee), each witnessed as such;
   4. a body carrying anything the act does not take → 422, and nothing
      is written;
   5. a second ack / a second assign → 409 carrying the store's own
@@ -26,7 +27,22 @@ properties the surface cannot hold for itself:
   7. a rival campus's pages and assignments never leak onto this seat,
      and this seat's acts cannot touch them;
   8. an UNSET tenant GUC REFUSES rather than reading the calm empty —
-     the silent zero that would read as the best possible news.
+     the silent zero that would read as the best possible news;
+  9. (the 4AM council's assign forks, 2026-08-29 · 0122) a ghost seat
+     refuses at assign time with the store's locked-room sentence and
+     nothing written; the REASSIGN edge closes the old row
+     ('reassigned' + its seal, the redirecting human's name and typed
+     reason) and mints the new one (its own assign.assigned), folds
+     clean, refuses an ACKNOWLEDGED row, and the swept ack-clock
+     ignores 'reassigned' history; the ON-BEHALF close records the
+     DISPATCHER in acknowledged_by and seals the dispatcher's OWN act
+     naming the absent assignee — while the plain ack stays the
+     assignee's alone (the 403 guard unmoved) and now also records its
+     closer;
+ 10. (the terminal-orphan cure, same arc) a terminal'd card's stuck
+     assignment VANISHES from the lane — the read mirrors the
+     escalation arm's terminal exclusion — while the row itself stands
+     untouched in the table, its no-honest-end residue ⚑ on the sheet.
 
 The campus is this file's OWN (a fresh tenant uuid, unclaimed across the
 suite — the tenant-squatting a door once caught), its seat minted the way
@@ -89,6 +105,15 @@ class Dispatch(unittest.TestCase):
                 "INSERT INTO spine.operators (tenant_id, handle, "
                 "display_name, password_hash) VALUES (%s,%s,'Dean Rivera',"
                 "crypt(%s,gen_salt('bf')))", (TENANT, HANDLE, PW))
+            # VALIDATE-AT-ASSIGN (0122): every seat this file assigns
+            # to must be a witnessed operators row now — the ghost-seat
+            # witness below is the one that stays unminted on purpose.
+            for seat in ("facilities-day", "grounds-night",
+                         "switchboard-night"):
+                cur.execute(
+                    "INSERT INTO spine.operators (tenant_id, handle, "
+                    "display_name, password_hash) VALUES (%s,%s,%s,"
+                    "crypt(%s,gen_salt('bf')))", (TENANT, seat, seat, PW))
         # THE RIVAL CAMPUS on its OWN connection, whose session tenant is
         # the rival's for the rest of the run (the _seed_campus discipline:
         # this connection acts AS that campus; cls.conn stays TENANT's).
@@ -100,6 +125,11 @@ class Dispatch(unittest.TestCase):
                 "College',true)", (RIVAL,))
             cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                         (RIVAL,))
+            # the rival's own seat, for the same 0122 reason.
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s,'rival-seat',"
+                "'Rival Seat',crypt(%s,gen_salt('bf')))", (RIVAL, PW))
 
     @classmethod
     def tearDownClass(cls):
@@ -359,8 +389,10 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(got[0]["assignee_ref"], "facilities-day")
 
     def test_a_SECOND_assign_refuses_409_no_quiet_reassignment(self):
-        """§5.4's sub-machine has no reassignment edge — re-assigning is a
-        decision somebody must make, not a write that quietly wins. The
+        """Re-assigning is a decision somebody must make, not a write that
+        quietly wins — ~~§5.4 had no reassignment edge~~ (0122 opened the
+        RULED one, named + reasoned); a bare second /assign still
+        refuses: the edge is `/reassign`, never a quiet overwrite. The
         store's CAS refuses; the route surfaces its sentence as 409."""
         card = self._card()
         self._sign_in()
@@ -403,6 +435,15 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(state, "assignee_acknowledged")
         self.assertIsNotNone(acked, "the ack state landed without its "
                                     "time — 0049's CHECK should refuse it")
+        # 0122: the plain self-ack now RECORDS its closer — the row's own
+        # assignee, because this path is that person's own statement.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT acknowledged_by FROM "
+                        "spine.assignment_states WHERE assignment_id = %s",
+                        (assignment_id,))
+            self.assertEqual(cur.fetchone()[0], HANDLE,
+                             "the self-ack did not record the assignee as "
+                             "its own closer (0122's by-column)")
         staged = self._staged("assign.acknowledged", "by", HANDLE)
         by_card = [s for s in staged]
         self.assertTrue(by_card, "the ack did not seal")
@@ -421,6 +462,69 @@ class Dispatch(unittest.TestCase):
             json={})
         self.assertEqual(again.status_code, 409, again.text)
         self.assertIn("already acknowledged", again.json()["detail"])
+
+    def test_a_REASSIGNED_AWAY_seat_cannot_ack_the_OLD_row_and_flip_the_LIVE_one(
+            self):
+        """**THE LIVE-ROW GUARD, RED-FIRST (door 1's DRIVEN finding 1).**
+        Since 0122 a card carries history rows beside its one open row,
+        and the store keys on the CARD — so before the guard, the
+        reassigned-away seat could POST the OLD row's id, pass the 403
+        (the named row's assignee IS the session), and mint the NEW
+        assignee's statement from their own cookie: the exact
+        fabricated-actor F5 harm, driven live by the door. Now: the
+        named row must BE the live row — 409 on every route, the live
+        row unmoved, nothing staged."""
+        card = self._card()
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": "facilities-day",
+                                   "ack_minutes": 30})
+        old_id = r.json()["assignment_id"]
+        r = self.client.post(
+            f"/api/console/assignments/{old_id}/reassign",
+            json={"assignee_ref": "switchboard-night", "ack_minutes": 30,
+                  "reason": "the day seat is off shift"})
+        self.assertEqual(r.status_code, 200, r.text)
+        # the reassigned-away seat, at their own witnessed session
+        self.client.cookies.clear()
+        r = self.client.post("/api/console/session/login",
+                             json={"handle": "facilities-day",
+                                   "password": PW})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.client.post(
+            f"/api/console/assignments/{old_id}/acknowledge", json={})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("not the card's live one", r.json()["detail"])
+        # the other two routes refuse the stale row by the same guard
+        r = self.client.post(
+            f"/api/console/assignments/{old_id}/reassign",
+            json={"assignee_ref": "facilities-day", "ack_minutes": 30,
+                  "reason": "trying to take it back through history"})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("not the card's live one", r.json()["detail"])
+        r = self.client.post(
+            f"/api/console/assignments/{old_id}/acknowledge-on-behalf",
+            json={"reason": "closing through the dead row"})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("not the card's live one", r.json()["detail"])
+        # the LIVE row never moved and no ack sealed
+        state, assignee, acked_by, acked = self._row_by_id_live(card)
+        self.assertEqual((state, assignee, acked),
+                         ("assigned", "switchboard-night", None),
+                         "the stale-row path REACHED the live row")
+        self.assertEqual(
+            self._staged("assign.acknowledged", "by", "switchboard-night"), [],
+            "a fabricated statement STAGED through the dead row")
+        self._sign_in()
+
+    def _row_by_id_live(self, card):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT state, assignee_ref, acknowledged_by, "
+                "acknowledged_at FROM spine.assignment_states "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "  AND state = 'assigned'", (TENANT, card))
+            return cur.fetchone()
 
     def test_an_OTHER_SEATS_ack_refuses_403_an_acks_the_assignees_own_act(
             self):
@@ -583,6 +687,308 @@ class Dispatch(unittest.TestCase):
                           "an unwitnessed caller CLOSED a page")
         self.assertIsNone(self._assignment_row(card),
                           "an unwitnessed caller ASSIGNED a card")
+
+    # ── the 4AM council's assign forks (2026-08-29 · 0122) ────────────
+
+    def _row_by_id(self, assignment_id):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT state, assignee_ref, assigned_by, acknowledged_at, "
+                "acknowledged_by FROM spine.assignment_states "
+                "WHERE assignment_id = %s", (assignment_id,))
+            return cur.fetchone()
+
+    def test_a_GHOST_seat_refuses_at_assign_time_and_writes_NOTHING(self):
+        """VALIDATE-AT-ASSIGN, the locked-room cure: a seat the
+        operators directory has never witnessed refuses 409 with the
+        store's own sentence, and no row lands — the assignment that no
+        seat could ever acknowledge is now unmintable. The refusal is a
+        CONFLICT with the directory (the ref is shape-lawful), so it
+        rides the 409 mold, not the malformed-body 422."""
+        card = self._card()
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": "gh0st-seat",
+                                   "ack_minutes": 30})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("matches no operator seat", r.json()["detail"])
+        self.assertIn("locked room", r.json()["detail"],
+                      "the sentence lost the harm it exists to name")
+        self.assertIsNone(self._assignment_row(card),
+                          "a refused ghost-seat assign WROTE a row")
+        # …and the validator binds the REASSIGN target too (the same
+        # room with a second door): a real assignment cannot be
+        # redirected to a ghost, and the open row stands unmoved.
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": "facilities-day",
+                                   "ack_minutes": 30})
+        assignment_id = r.json()["assignment_id"]
+        r = self.client.post(
+            f"/api/console/assignments/{assignment_id}/reassign",
+            json={"assignee_ref": "gh0st-seat", "ack_minutes": 30,
+                  "reason": "sending it to the night seat"})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("matches no operator seat", r.json()["detail"])
+        self.assertEqual(self._row_by_id(assignment_id)[0], "assigned",
+                         "a refused reassign MOVED the open row")
+
+    def test_the_REASSIGN_closes_the_old_row_mints_the_new_and_seals_BOTH(
+            self):
+        """The ruled edge, end to end: old row → 'reassigned' (its seal
+        naming from/to/by/reason, the SESSION human's own act), new row
+        'assigned' to the new seat with its own `assign.assigned`, both
+        folding clean; the lane then carries the NEW assignment only."""
+        card = self._card()
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": "facilities-day",
+                                   "ack_minutes": 45})
+        old_id = r.json()["assignment_id"]
+        r = self.client.post(
+            f"/api/console/assignments/{old_id}/reassign",
+            json={"assignee_ref": "grounds-night", "ack_minutes": 30,
+                  "reason": "facilities-day is off shift until Monday"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["reassigned_by"], HANDLE)
+        new_id = r.json()["assignment_id"]
+        self.assertNotEqual(new_id, old_id,
+                            "the reassign reused the old row instead of "
+                            "minting the new assignment")
+        self.assertEqual(self._row_by_id(old_id),
+                         ("reassigned", "facilities-day", HANDLE, None,
+                          None),
+                         "the old row is not closed history")
+        state, assignee, by, acked_at, _ = self._row_by_id(new_id)
+        self.assertEqual((state, assignee, by, acked_at),
+                         ("assigned", "grounds-night", HANDLE, None))
+        # keyed on this witness's own unique reason, so a sibling test's
+        # lawful reassign to the same seat cannot double this count.
+        why = "facilities-day is off shift until Monday"
+        staged = self._staged("assign.reassigned", "reason", why)
+        self.assertEqual(len(staged), 1,
+                         "the closure did not seal, or sealed twice")
+        self.assertEqual(staged[0]["from"], "facilities-day")
+        self.assertEqual(staged[0]["to"], "grounds-night")
+        self.assertEqual(staged[0]["by"], HANDLE)
+        self.assertEqual(staged[0]["_actor"], {"type": "human",
+                                               "ref": HANDLE})
+        new_seal = self._staged("assign.assigned", "assignment_id", new_id)
+        self.assertEqual(len(new_seal), 1,
+                         "the new assignment did not seal its own act")
+        self.assertEqual(new_seal[0]["assignee"], "grounds-night")
+        self._fold_clean()
+        sealed = self._sealed("assign.reassigned", "reason", why)
+        self.assertEqual(len(sealed), 1)
+        self.assertEqual((sealed[0][0], sealed[0][1]), ("human", HANDLE))
+        mine = [a for a in self._read()["assignments"]
+                if a["card_id"] == card]
+        self.assertEqual([a["assignment_id"] for a in mine], [new_id],
+                         "the lane shows the closed history, or lost the "
+                         "live hand-off")
+
+    def test_an_ACKNOWLEDGED_assignment_REFUSES_the_reassign(self):
+        """An acknowledged assignment is someone WORKING — taking work
+        off a person who said 'I have it' is a different decision, and
+        this edge refuses it with its own sentence, writing nothing."""
+        card = self._card()
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": HANDLE,
+                                   "ack_minutes": 30})
+        assignment_id = r.json()["assignment_id"]
+        self.client.post(
+            f"/api/console/assignments/{assignment_id}/acknowledge",
+            json={})
+        r = self.client.post(
+            f"/api/console/assignments/{assignment_id}/reassign",
+            json={"assignee_ref": "grounds-night", "ack_minutes": 30,
+                  "reason": "trying to take acknowledged work"})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("ACKNOWLEDGED", r.json()["detail"])
+        self.assertIn("different decision", r.json()["detail"])
+        self.assertEqual(self._row_by_id(assignment_id)[0],
+                         "assignee_acknowledged",
+                         "a refused reassign moved an acknowledged row")
+        self.assertEqual(
+            self._staged("assign.reassigned", "to", "grounds-night"), [],
+            "a refused reassign STAGED a closure")
+
+    def test_the_swept_ack_clock_IGNORES_reassigned_history(self):
+        """The escalation arm's WHERE covers `state = 'assigned'` only
+        (verified against escalation.py's third arm), so a 'reassigned'
+        row whose old deadline has long passed is HISTORY, not debt.
+        Anchored by a positive control — an overdue row left open on a
+        second card DOES open its task — so a broken sweep cannot pass
+        this as a vacuous zero."""
+        from packages.spine.escalation import sweep_stale
+        self._sign_in()
+        # the reassigned card: overdue, then redirected with fresh clock.
+        card = self._card()
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": "facilities-day",
+                                   "ack_minutes": 30})
+        old_id = r.json()["assignment_id"]
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.assignment_states SET "
+                        "assigned_at = now() - interval '2 hours', "
+                        "ack_deadline = now() - interval '90 minutes' "
+                        "WHERE assignment_id = %s", (old_id,))
+        r = self.client.post(
+            f"/api/console/assignments/{old_id}/reassign",
+            json={"assignee_ref": "grounds-night", "ack_minutes": 240,
+                  "reason": "redirected before the sweep"})
+        self.assertEqual(r.status_code, 200, r.text)
+        # the anchor: a second card's assignment, overdue and left open.
+        anchor = self._card()
+        r = self.client.post(f"/api/console/cards/{anchor}/assign",
+                             json={"assignee_ref": "facilities-day",
+                                   "ack_minutes": 30})
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.assignment_states SET "
+                        "assigned_at = now() - interval '2 hours', "
+                        "ack_deadline = now() - interval '90 minutes' "
+                        "WHERE assignment_id = %s",
+                        (r.json()["assignment_id"],))
+        sweep_stale(self.conn, tenant_id=TENANT)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id FROM spine.escalation_tasks "
+                        "WHERE tenant_id = %s AND kind = 'assignment_ack' "
+                        "AND card_id IN (%s, %s)", (TENANT, card, anchor))
+            swept = {str(c) for (c,) in cur.fetchall()}
+        self.assertIn(anchor, swept,
+                      "the anchor's overdue open assignment did not "
+                      "escalate — the sweep is broken and the zero below "
+                      "proves nothing")
+        self.assertNotIn(card, swept,
+                         "the sweep escalated a 'reassigned' history row "
+                         "— redirected work is being paged as if still "
+                         "owed by the old seat")
+
+    def test_the_ON_BEHALF_close_is_the_DISPATCHERS_own_sealed_act(self):
+        """The third fork: a witnessed seat that is NOT the assignee
+        closes the ack with a typed reason. The row records the
+        DISPATCHER in `acknowledged_by` (0122's by-column), the seal is
+        `assign.acknowledged_on_behalf` with the dispatcher as its HUMAN
+        actor and the absent assignee under `for` — never the
+        assignee's own statement — and it folds clean. The plain-ack
+        403 keeps standing one witness over (`test_an_OTHER_SEATS_ack_
+        refuses_403…`): this route is the lawful door, not a hole in
+        that wall."""
+        card = self._card()
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": "facilities-day",
+                                   "ack_minutes": 30})
+        assignment_id = r.json()["assignment_id"]
+        r = self.client.post(
+            f"/api/console/assignments/{assignment_id}"
+            "/acknowledge-on-behalf",
+            json={"reason": "facilities-day radioed in from the roof"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["acknowledged_by"], HANDLE)
+        self.assertEqual(r.json()["on_behalf_of"], "facilities-day")
+        state, assignee, _, acked_at, acked_by = self._row_by_id(
+            assignment_id)
+        self.assertEqual(state, "assignee_acknowledged")
+        self.assertIsNotNone(acked_at)
+        self.assertEqual(acked_by, HANDLE,
+                         "the row does not name the DISPATCHER as the "
+                         "closer — the act is being dressed as the "
+                         "assignee's")
+        self.assertEqual(assignee, "facilities-day",
+                         "the close rewrote the assignee")
+        staged = self._staged("assign.acknowledged_on_behalf", "for",
+                              "facilities-day")
+        self.assertEqual(len(staged), 1)
+        self.assertEqual(staged[0]["by"], HANDLE)
+        self.assertIn("radioed", staged[0]["reason"])
+        self.assertEqual(staged[0]["_actor"], {"type": "human",
+                                               "ref": HANDLE},
+                         "the seal's actor is not the dispatcher — a "
+                         "human act minted in the absent person's name")
+        self._fold_clean()
+        sealed = self._sealed("assign.acknowledged_on_behalf", "for",
+                              "facilities-day")
+        self.assertEqual(len(sealed), 1)
+        self.assertEqual((sealed[0][0], sealed[0][1]), ("human", HANDLE))
+        # a second close (either flavor) refuses on the store's sentence.
+        again = self.client.post(
+            f"/api/console/assignments/{assignment_id}"
+            "/acknowledge-on-behalf",
+            json={"reason": "second close"})
+        self.assertEqual(again.status_code, 409, again.text)
+        self.assertIn("already acknowledged", again.json()["detail"])
+
+    def test_the_new_bodies_refuse_EXTRAS_and_INVISIBLE_reasons_422(self):
+        """The forbidden-extras family, sixth and seventh instances: a
+        reassign smuggling a `by`, an on-behalf smuggling a `for`, and a
+        zero-width reason on each → 422, nothing written."""
+        card = self._card()
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": "facilities-day",
+                                   "ack_minutes": 30})
+        assignment_id = r.json()["assignment_id"]
+        for url, body in (
+                (f"/api/console/assignments/{assignment_id}/reassign",
+                 {"assignee_ref": "grounds-night", "ack_minutes": 30,
+                  "reason": "x", "by": "somebody-else"}),
+                (f"/api/console/assignments/{assignment_id}/reassign",
+                 {"assignee_ref": "grounds-night", "ack_minutes": 30,
+                  "reason": "​"}),
+                (f"/api/console/assignments/{assignment_id}"
+                 "/acknowledge-on-behalf",
+                 {"reason": "x", "for": "somebody-else"}),
+                (f"/api/console/assignments/{assignment_id}"
+                 "/acknowledge-on-behalf",
+                 {"reason": "​"}),
+        ):
+            r = self.client.post(url, json=body)
+            self.assertEqual(r.status_code, 422, f"{url}: {r.text}")
+        state, assignee, _, acked_at, acked_by = self._row_by_id(
+            assignment_id)
+        self.assertEqual((state, assignee, acked_at, acked_by),
+                         ("assigned", "facilities-day", None, None),
+                         "a refused body WROTE")
+
+    def test_a_TERMINALED_cards_stuck_assignment_LEAVES_the_lane(self):
+        """The terminal-orphan cure: the read excludes terminal bases
+        with the escalation arm's own list, so the lane stops showing a
+        row no act can clear — while the ROW ITSELF stands untouched in
+        the table (its no-honest-end residue is real and ⚑ on the sheet
+        until a VOID edge exists). The ack and the reassign both still
+        refuse it at the store's terminal guard."""
+        card = self._card()
+        self._sign_in()
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": "facilities-day",
+                                   "ack_minutes": 30})
+        assignment_id = r.json()["assignment_id"]
+        self.assertIn(assignment_id,
+                      [a["assignment_id"] for a in
+                       self._read()["assignments"]],
+                      "the live assignment never reached the lane, so "
+                      "its vanishing below proves nothing")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = 'closed_not_campus' "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (TENANT, card))
+        self.assertNotIn(assignment_id,
+                         [a["assignment_id"] for a in
+                          self._read()["assignments"]],
+                         "a terminal'd card's orphaned assignment is "
+                         "still listed — a row on the lane no act can "
+                         "ever clear")
+        self.assertEqual(self._row_by_id(assignment_id)[0], "assigned",
+                         "the cure MOVED the row — vanishing from the "
+                         "read is triage; the table keeps the orphan "
+                         "honestly until the void edge")
+        r = self.client.post(
+            f"/api/console/assignments/{assignment_id}/reassign",
+            json={"assignee_ref": "grounds-night", "ack_minutes": 30,
+                  "reason": "trying to move a closed card's work"})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("TERMINAL", r.json()["detail"])
 
 
 if __name__ == "__main__":

@@ -39,7 +39,8 @@ therefore claims only that the LAW ran — the trigger fired, the row and
 seal exist, the ack clock is live — never that anything physical was
 sent (§5.6a's honesty ceiling, applied to staff).
 
-THE WINDOW GATES THE SENDING ARMS ONLY: during `business_hours` the
+THE WINDOW GATES ARMS 1–2 ONLY (the high-need arm is ANY-HOUR by his
+4AM-council ruling, 2026-08-29): during `business_hours` the
 campus is watching itself and no page fires, but the STALE arm runs on
 every beat regardless — a page sent at 2 AM and still unanswered at
 9 AM is a debt daylight does not forgive.
@@ -146,13 +147,8 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
                      json.dumps(payload)))
         out["stale_pages"] += 1
 
-    # ── the WINDOW gate: sending arms run after hours only ────────────
-    moment = now if now is not None else datetime.now(timezone.utc)
-    if window_at(moment) == "business_hours":
-        out["reason"] = "window_open"
-        return out
-
-    # ── the on-call contact (unconfigured-honest) ─────────────────────
+    # ── the on-call contact (unconfigured-honest; every sending arm
+    # needs a recipient, the any-hour arm included) ────────────────────
     with conn.cursor() as cur:
         cur.execute(
             "SELECT contact_ref, channel FROM spine.oncall_contacts "
@@ -162,6 +158,49 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
         out["unconfigured"] = "oncall_contact"
         return out
     contact_ref, channel = contact
+
+    # ── arm 3 · ANY-HOUR: the unreached HIGH-NEED member (founder RULED 2026-08-28:
+    # "Both, staged" — the on-call wired now, the named-human leg staged
+    # for the operator-contacts lane; 0121 admits the subject class).
+    # His 2026-08-11 sentence (0091): unreached HIGH-NEED "pages the
+    # named human immediately at timeout". CONTENT-MINIMAL, deliberately:
+    # the payload carries the task and its notice/card — NEVER
+    # member_ref. A page says "someone high-need is unreached — open the
+    # console"; the person's identity lives on the gated escalations
+    # surface, not in a page row. ANY-HOUR, unlike its siblings — his
+    # 4AM-council ruling (2026-08-29): "Lift — page at any hour"; the
+    # gravest class pages in daylight too, the word "immediately"
+    # honored literally, and this arm therefore runs ABOVE the window
+    # gate (the on-call contact is the only precondition).
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT r.task_id, n.card_id, r.notice_id "
+            "FROM spine.restore_reach_tasks r "
+            "JOIN spine.notices n ON n.tenant_id = r.tenant_id "
+            "  AND n.notice_id = r.notice_id "
+            "LEFT JOIN spine.pages p ON p.tenant_id = r.tenant_id "
+            "  AND p.subject_kind = 'restore_reach_high_need' "
+            "  AND p.subject_id = r.task_id "
+            "WHERE r.tenant_id = %s AND r.high_need "
+            "  AND r.resolved_at IS NULL AND p.page_id IS NULL",
+            (tenant_id,))
+        unreached = cur.fetchall()
+    for task_id, card_id, notice_id in unreached:
+        out["high_need_pages"] += _page(
+            conn, tenant_id=tenant_id,
+            subject_kind="restore_reach_high_need",
+            subject_id=str(task_id), card_id=card_id,
+            contact_ref=contact_ref, channel=channel,
+            ack_minutes=ack_minutes,
+            extra={"class": "high_need_unreached",
+                   "notice_id": str(notice_id)})
+
+    # ── the WINDOW gate: arms 1–2 run after hours only (arm 3 above is
+    # ANY-HOUR by his ruling) ─────────────────────────────────────────
+    moment = now if now is not None else datetime.now(timezone.utc)
+    if window_at(moment) == "business_hours":
+        out["reason"] = "window_open"
+        return out
 
     # ── arm 1: open escalation tasks not yet paged ────────────────────
     with conn.cursor() as cur:
@@ -201,42 +240,6 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
             mark_quarantine=True)
         out["quarantine_pages"] += n
 
-    # ── arm 3: the unreached HIGH-NEED member (founder RULED 2026-08-28:
-    # "Both, staged" — the on-call wired now, the named-human leg staged
-    # for the operator-contacts lane; 0121 admits the subject class).
-    # His 2026-08-11 sentence (0091): unreached HIGH-NEED "pages the
-    # named human immediately at timeout". CONTENT-MINIMAL, deliberately:
-    # the payload carries the task and its notice/card — NEVER
-    # member_ref. A page says "someone high-need is unreached — open the
-    # console"; the person's identity lives on the gated escalations
-    # surface, not in a page row. Window-gated like its siblings: during
-    # business_hours the console's escalations read carries the mark to
-    # watching operators; after hours this arm is the only watcher. The
-    # "immediately" nuance (page in daylight too?) is ⚑ on the lane's
-    # sheet for his eye — the direction of error here is disclosed, not
-    # guessed.
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT r.task_id, n.card_id, r.notice_id "
-            "FROM spine.restore_reach_tasks r "
-            "JOIN spine.notices n ON n.tenant_id = r.tenant_id "
-            "  AND n.notice_id = r.notice_id "
-            "LEFT JOIN spine.pages p ON p.tenant_id = r.tenant_id "
-            "  AND p.subject_kind = 'restore_reach_high_need' "
-            "  AND p.subject_id = r.task_id "
-            "WHERE r.tenant_id = %s AND r.high_need "
-            "  AND r.resolved_at IS NULL AND p.page_id IS NULL",
-            (tenant_id,))
-        unreached = cur.fetchall()
-    for task_id, card_id, notice_id in unreached:
-        out["high_need_pages"] += _page(
-            conn, tenant_id=tenant_id,
-            subject_kind="restore_reach_high_need",
-            subject_id=str(task_id), card_id=card_id,
-            contact_ref=contact_ref, channel=channel,
-            ack_minutes=ack_minutes,
-            extra={"class": "high_need_unreached",
-                   "notice_id": str(notice_id)})
     return out
 
 

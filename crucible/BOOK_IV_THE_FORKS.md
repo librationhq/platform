@@ -2267,6 +2267,23 @@ ruling, both directions. **Still open, held loudly by the rewritten
 sentinel:** the write-path seal (`assign.assigned` / `assign.acknowledged`
 staging) and the ack-clock sweep arm.
 
+**AND BOTH LANDED — R-2 (2026-08-28), riding the M-arc's escalation organ
+(correction ratified 2026-08-29, BOOK DELTAS 2).** The write-path seal: both
+acts clock AND seal in the same transaction as their CAS — `assign.assigned`
+by the dispatcher's name, `assign.acknowledged` as the assignee's own
+statement — through the fold. The ack-clock arm: the escalation organ's third
+arm, escalating by the row's own `ack_deadline`
+(`evals/records/door-r2-the-assignment-lane-2026-08-28.md`: *"F-W21's
+write-path half is CLOSED"*). ~~What the rewritten sentinel still holds
+armed: the assignment-axis statespec fork — a founder-lane decision, in
+research by his order, 2026-08-29~~ — **RULED B the same night (~05:00):
+the two literals STAY SUB-MACHINE EVENTS** (fix_plan ⟢THE AXIS RULED —
+no ratified guard reads assignment; the one constitutional coupling,
+staleness, already blocks every terminal through `stale_pending`; the
+sealed chain backfills, so deferral cost nothing). The sentinel stands
+as written — the mapping-gap witness, RED in both directions, exactly
+the shape the ruling keeps.
+
 **SOURCE** `fix_plan.md:2409-2412` · `fix_plan.md:4417-4429`.
 
 ---

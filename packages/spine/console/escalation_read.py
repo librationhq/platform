@@ -9,7 +9,8 @@ surfaces it to the named human. ~~`restore_reach.py`'s own header says
 LANDED 2026-08-28** (`paging.py`, the seam), and the SAME NIGHT the
 founder ruled the high-need class onto it ("Both, staged", council):
 arm 3 + 0121 page the ON-CALL for every open unreached-high-need task
-after hours; the NAMED-HUMAN leg is staged for the operator-contacts
+at ANY HOUR (his 4AM-council lift, 2026-08-29 — "immediately" honored
+literally); the NAMED-HUMAN leg is staged for the operator-contacts
 lane, ⚑ on sheets/PAGE_LANE.md. During business hours THIS READ is
 still the watcher — the mark surfaces here, high_need first — and at
 any hour a seam-channel page proves the law ran, not that the member

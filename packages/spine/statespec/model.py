@@ -343,6 +343,14 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
         # delay §5.4 says must never become a quiet veto — escalates on the
         # same axis. ACTIVE only: `resolve` tracks open at `owner_assigned`,
         # so an unacknowledged assignment is an ACTIVE card's fact.
+        # AND THE SWEEP'S BASE SET IS WIDER THAN THIS GUARD'S, lawfully
+        # — the sibling sentence to the card-classes disclosure
+        # escalation.py's waiting-set comment already carries ("the
+        # sweep's set GREW past the statespec guard's"): the store
+        # assigns on ANY non-terminal base and escalation.py's third arm
+        # escalates that same set, while this guard stays ACTIVE-only;
+        # the three writes bypass `commit_action` by escalation.py's own
+        # header, so the guard never binds the sweep.
         "assign_stale",
         "§5.4/Q-18 ②: an assignment unacknowledged past its clock seals "
         "assign.stale_escalated — event + waiting-task on the escalation "
@@ -605,6 +613,15 @@ CLOSED_LITERALS = frozenset({
     "workorder.conflict_detected",
     "assign.assigned", "assign.acknowledged",  # Q-18 ratified (0084)
     "assign.stale_escalated",
+    # the assign forks — founder RATIFIED 2026-08-29 (the 4AM council,
+    # ruling the dispatcher sheet's ⚑s; 0122 is the versioned schema
+    # act): the old assignment's closure (by whom, to whom it passes, a
+    # typed reason) and the dispatcher's OWN on-behalf close (naming
+    # themselves AND the absent assignee — never dressed as the
+    # assignee's statement). Ledger-scoped like their three siblings:
+    # no card-machine action reaches them, so closed-table members with
+    # no REFINEMENT row (report.received's own precedent).
+    "assign.reassigned", "assign.acknowledged_on_behalf",
     # the page lane — founder RATIFIED 2026-08-28 (the lane's own council
     # question under his "Prep + on-call page" + seam rulings; 0120 is
     # the versioned schema act). Ledger-scoped like assign.*: no card-

@@ -63,8 +63,9 @@ from packages.spine.tenancy import assert_session_tenant
 #: `notice_draft` rides `notice.stale_escalated` (floor 4's approval
 #: clock, carried by the statespec's `notice_stale`); the card classes
 #: ride `report.stale_escalated` (`stale_escalate`'s own literal — the
-#: bases below are exactly its guard's set, minus ACTIVE, whose waiting
-#: fact is the assignment clock that cannot be swept yet).
+#: sweep's set GREW past the statespec guard's, lawfully: the three
+#: writes bypass `commit_action` by this module's own header, so the
+#: guard never binds the sweep, and each joiner carries its ruling).
 #: 'understanding' joined 2026-08-28 (R-1 — the claim REWRITTEN after
 #: the door caught a stale cause: the dirty prompt was F-11-cured into
 #: `triage_review` a fortnight before this arc). What actually rests
@@ -76,8 +77,19 @@ from packages.spine.tenancy import assert_session_tenant
 #: down (organ 1 reports `unconfigured` and picks nothing) THIS CLOCK IS
 #: THE ONLY COVER — which is the floor working, not a gap: silence
 #: noticed, a human told.
+#: 'triaged' joined 2026-08-29 (the 4AM council's R-1 ruling: "(a) the
+#: waiting-clock arm", the founder's word the R-1 docket required —
+#: "widening a ratified clock's scope over a pre-existing population
+#: needs his word"). What rests here is R-1's OWN LIMBO: a
+#: narrow-recovered card lands in unratified-`triaged` — counted by
+#: organ 6, worked by nothing, reachable by no human lever — and, per
+#: W14-4's no-re-zero law, its BIRTH age is the age; a ratified card
+#: that routes onward leaves this base in seconds, so the 240-minute
+#: clock can only ever catch a card nobody is moving, of either
+#: flavor. The floor tells a human; the human's levers stay the
+#: ratify/override paths their own laws name.
 _CARD_WAITING_BASES = ("received", "understanding", "triage_review",
-                       "routing_exception")
+                       "routing_exception", "triaged")
 
 
 def _clock_minutes(cur, key: str) -> dict:

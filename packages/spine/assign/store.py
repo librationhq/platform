@@ -15,8 +15,8 @@ words.
 
 **A DOOR CORRECTED AN EARLIER VERSION OF THIS PARAGRAPH AND IT MATTERS.**
 It said the ESCALATION was blocked by the same vocabulary collision.
-It is not. Measured: **50 of the model's 74 closed literals are mapped to
-no action** — being unmapped is the NORM, not a bar — and
+It is not. Measured: **61 of the model's 88 closed literals are mapped to
+no action** (re-measured 2026-08-29; the pair moves with the vocabulary) — being unmapped is the NORM, not a bar — and
 `workorder/store.py` seals its literals straight into `event_staging`
 while consulting `REFINEMENT` **zero** times. `spine.escalation_tasks`
 (`0003`) and `spine.cards.stale_pending` (`0003`) both exist.
@@ -63,6 +63,9 @@ import json
 
 from dataclasses import dataclass, fields
 
+import psycopg
+
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 from datetime import datetime
 
@@ -114,6 +117,51 @@ def _refuse_a_terminal_card(cur, tenant_id: str, card_id: str, act: str) -> None
             "page a backup owner and a manager about it")
 
 
+def _require_operator_exists(cur, tenant_id: str, ref: str) -> None:
+    """VALIDATE-AT-ASSIGN — the 4AM council's first fork (founder ruled
+    2026-08-29, on the dispatcher sheet's locked-room ⚑).
+
+    `assignee_ref` was free text: shape-checked, never checked against
+    the directory, while the ack guard compares exactly — so a typo'd
+    seat yielded an assignment NO seat could ever acknowledge (403 for
+    everyone, nagged forever by the escalation arm). The cure the sheet
+    offered and he took: the ref must match a real `spine.operators` row
+    (0092, the seat's witnessed-name directory).
+
+    AN INACTIVE SEAT IS THE SAME LOCKED ROOM, SAID PLAINLY: 0092's law
+    is "a seat that has left is disabled, never deleted — the session
+    guard reads `active`", so a disabled seat cannot sign in and cannot
+    acknowledge. Refused with its own sentence rather than folded into
+    absence, because the two facts send an operator to different cures.
+    """
+    cur.execute("SELECT active FROM spine.operators "
+                "WHERE tenant_id = %s AND handle = %s", (tenant_id, ref))
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError(
+            f"{ref!r} matches no operator seat in this campus: an "
+            "assignment to a seat the directory has never witnessed is "
+            "one nobody can ever acknowledge — the locked room the 4AM "
+            "council's validate-at-assign ruling exists to refuse. The "
+            "seat must be a spine.operators handle (0092)")
+    if not row[0]:
+        raise ValueError(
+            f"{ref!r} is a seat that has left (0092: disabled, never "
+            "deleted): a disabled seat cannot sign in to acknowledge, "
+            "and handing it live work re-creates the locked room")
+
+
+def _stage(cur, tenant_id: str, card_id: str, literal: str,
+           payload: dict) -> None:
+    """One staged seal, beside the card it moves — every act's writes
+    ride the caller's own transaction so the state and its record land
+    together or not at all (R-2's law, kept in one spelling)."""
+    cur.execute(
+        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+        "payload) VALUES (%s, %s, %s, %s)",
+        (tenant_id, card_id, literal, json.dumps(payload)))
+
+
 def _require_an_instant(now, what: str) -> datetime:
     """A naive datetime is compared in the SESSION's timezone, which
     silently moves the verdict by hours — a door measured a card three
@@ -154,39 +202,81 @@ def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
     because the migration's comment used to assert it.
 
     **COMPARE-AND-SWAP, not select-then-update** (`route/apply.py` learned
-    this from a door): the upsert's `WHERE` is the swap, so two
-    dispatchers racing the same card produce one assignment and one
-    refusal, not a lost write.
+    this from a door) — ~~the upsert's `WHERE` is the swap~~ RESHAPED by
+    0122 (the one-per-card unique became one-OPEN-per-card, so the old
+    `ON CONFLICT` arbiter no longer exists): the swap is now the
+    unassigned-row UPDATE's own `WHERE`, and the fresh-card INSERT leg
+    is guarded by 0122's `assignment_one_open_per_card` partial unique —
+    two dispatchers racing the same card still produce one assignment
+    and one refusal, not a lost write, on both legs.
+
+    The assignee is VALIDATED against the operators directory before
+    anything writes — the 4AM council's first fork (2026-08-29): a
+    mistyped seat was a locked room. And since the same council ruled
+    the reassignment edge, the already-carries refusal names `reassign`
+    as the lawful exit instead of declaring there is none.
     """
     _require_an_instant(now, "assign_card's clock")
+    already = (
+        "this card already carries an assignment: §5.4's sub-machine "
+        "hands each card's work to one seat at a time, so re-assigning "
+        "is `reassign`'s own ruled act — a named human with a typed "
+        "reason (the 4AM council, 2026-08-29) — not a write that "
+        "quietly wins")
     with conn.transaction():
         with conn.cursor() as cur:
             _refuse_a_terminal_card(cur, tenant_id, card_id, "assignment")
+            _require_operator_exists(cur, tenant_id, assignee_ref)
+            # leg 1: upgrade 0007's unassigned row in place (its design:
+            # the start state is a ROW, minted to be mirrored).
+            # ⚑ LATENT SEAM (the forks re-door's note): this leg carries
+            # no acked-row check — unreachable today because NOTHING in
+            # production mints 'unassigned' rows (0048: "unassigned is
+            # the ABSENCE of a row"), but the day the CMMS mirror lane
+            # mints them, this leg could seat an 'assigned' row beside
+            # an acked one and crack the acked-is-never-beside-live
+            # invariant the routes' fall-through rests on. Guard this
+            # leg when that lane opens.
             cur.execute(
-                "INSERT INTO spine.assignment_states "
-                "  (tenant_id, card_id, state, assignee_ref, assigned_by, "
-                "   assigned_at, ack_deadline, updated_at) "
-                "VALUES (%s, %s, 'assigned', %s, %s, %s, %s, %s) "
-                "ON CONFLICT (tenant_id, card_id) DO UPDATE SET "
-                "  state = 'assigned', "
-                "  assignee_ref = EXCLUDED.assignee_ref, "
-                "  assigned_by = EXCLUDED.assigned_by, "
-                "  assigned_at = EXCLUDED.assigned_at, "
-                "  ack_deadline = EXCLUDED.ack_deadline, "
-                "  updated_at = EXCLUDED.updated_at "
-                "WHERE spine.assignment_states.state = 'unassigned' "
+                "UPDATE spine.assignment_states SET "
+                "  state = 'assigned', assignee_ref = %s, "
+                "  assigned_by = %s, assigned_at = %s, "
+                "  ack_deadline = %s, updated_at = %s "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "  AND state = 'unassigned' "
                 "RETURNING assignment_id",
-                (tenant_id, card_id, assignee_ref, assigned_by, now,
-                 ack_deadline, now))
+                (assignee_ref, assigned_by, now, ack_deadline, now,
+                 tenant_id, card_id))
             row = cur.fetchone()
             if row is None:
-                raise ValueError(
-                    "this card already carries an assignment: §5.4's "
-                    "sub-machine goes unassigned → assigned → "
-                    "assignee_acknowledged and has no reassignment edge "
-                    "(the CMMS side owns `reassigned`), so re-assigning "
-                    "is a decision somebody must make, not a write that "
-                    "quietly wins")
+                # leg 2: no upgradable row. An OPEN assignment refuses
+                # (an acknowledged one is someone WORKING — undoing that
+                # is not this act either); only a card with no live row
+                # takes the INSERT. Terminal history rows
+                # ('reassigned') are lawful company for a new one.
+                cur.execute(
+                    "SELECT 1 FROM spine.assignment_states "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "  AND state IN ('assigned', 'assignee_acknowledged')",
+                    (tenant_id, card_id))
+                if cur.fetchone() is not None:
+                    raise ValueError(already)
+                try:
+                    cur.execute(
+                        "INSERT INTO spine.assignment_states "
+                        "  (tenant_id, card_id, state, assignee_ref, "
+                        "   assigned_by, assigned_at, ack_deadline, "
+                        "   updated_at) "
+                        "VALUES (%s, %s, 'assigned', %s, %s, %s, %s, %s) "
+                        "RETURNING assignment_id",
+                        (tenant_id, card_id, assignee_ref, assigned_by,
+                         now, ack_deadline, now))
+                except psycopg.errors.UniqueViolation:
+                    # the race's loser, refused with the same honest
+                    # sentence the slow path speaks (0122's partial
+                    # unique is the arbiter the old upsert had).
+                    raise ValueError(already) from None
+                row = cur.fetchone()
             # §5.4's "clocked AND SEALED" — the sealed half at last
             # (R-2, 2026-08-28: the write-path seal the fork's sentinel
             # held open since the vocabulary was ratified). Same
@@ -194,24 +284,49 @@ def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
             # together or not at all. Actor "human" — 0002's ratified
             # word (the M5a corpse: any other word quarantines at the
             # fold and the act leaves no permanent record).
-            cur.execute(
-                "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES (%s, %s, 'assign.assigned', %s)",
-                (tenant_id, card_id, json.dumps({
-                    "assignment_id": str(row[0]),
-                    "assignee": assignee_ref, "by": assigned_by,
-                    "ack_deadline": ack_deadline.isoformat(),
-                    "_actor": {"type": "human", "ref": assigned_by}})))
+            _stage(cur, tenant_id, card_id, "assign.assigned", {
+                "assignment_id": str(row[0]),
+                "assignee": assignee_ref, "by": assigned_by,
+                "ack_deadline": ack_deadline.isoformat(),
+                "_actor": {"type": "human", "ref": assigned_by}})
             return str(row[0])
+
+
+def _refuse_the_missing_ack(cur, tenant_id: str, card_id: str,
+                            act: str) -> None:
+    """The ack CAS matched nothing — say which nothing, honestly. Reads
+    the card's LIVE row first (0122 made 'reassigned' history rows
+    lawful company, so a bare fetchone over the card would answer from
+    whichever row happened to come back)."""
+    cur.execute(
+        "SELECT state FROM spine.assignment_states "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "ORDER BY (state = 'reassigned'), updated_at DESC LIMIT 1",
+        (tenant_id, card_id))
+    found = cur.fetchone()
+    state = found[0] if found else None
+    why = ("this card was already acknowledged and the work "
+           "clock has already started"
+           if state == "assignee_acknowledged" else
+           "an ack is a statement about work somebody was given, "
+           "and nobody currently holds it")
+    raise ValueError(
+        f"{act} expected an assigned card and found {state!r}: {why}")
 
 
 def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
     """The assignee acknowledges, and **the work clock starts** (§5.4).
 
-    No `acknowledged_by`: the assignee is already on the row, and a
-    second person-column would have to enter the restraint's set. The
-    schema refuses the state without the time and the time without the
-    state, so this cannot half-land.
+    ~~No `acknowledged_by`: the assignee is already on the row, and a
+    second person-column would have to enter the restraint's set.~~ —
+    **IT ENTERED (0122, the 4AM council 2026-08-29):** the on-behalf
+    close made "whose hand closed this ack" a fact the row itself must
+    keep, so `acknowledged_by` exists, sits in `RESTRAINED` beside its
+    two siblings, and THIS path records the row's own assignee in it —
+    the ack stays the assignee's own statement, the seal unchanged.
+    The schema refuses the state without the time, the time without the
+    state, and (0122) either without the closer, so this cannot
+    half-land.
     """
     _require_an_instant(now, "acknowledge's clock")
     with conn.transaction():
@@ -221,35 +336,165 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
             cur.execute(
                 "UPDATE spine.assignment_states "
                 "SET state = 'assignee_acknowledged', acknowledged_at = %s, "
-                "    updated_at = %s "
+                "    acknowledged_by = assignee_ref, updated_at = %s "
                 "WHERE tenant_id = %s AND card_id = %s AND state = 'assigned' "
                 "RETURNING assignee_ref",
                 (now, now, tenant_id, card_id))
             acked = cur.fetchone()
-            if acked is not None:
-                # the ack's seal (R-2): the assignee's own statement, in
-                # the same transaction as the state it makes true.
-                cur.execute(
-                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                    "literal, payload) VALUES "
-                    "(%s, %s, 'assign.acknowledged', %s)",
-                    (tenant_id, card_id, json.dumps({
-                        "by": acked[0],
-                        "_actor": {"type": "human", "ref": acked[0]}})))
             if acked is None:
-                cur.execute("SELECT state FROM spine.assignment_states "
-                            "WHERE tenant_id = %s AND card_id = %s",
-                            (tenant_id, card_id))
+                _refuse_the_missing_ack(cur, tenant_id, card_id,
+                                        "acknowledgment")
+            # the ack's seal (R-2): the assignee's own statement, in
+            # the same transaction as the state it makes true.
+            _stage(cur, tenant_id, card_id, "assign.acknowledged", {
+                "by": acked[0],
+                "_actor": {"type": "human", "ref": acked[0]}})
+
+
+def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,
+             by: str, reason: str, ack_deadline, now) -> str:
+    """THE RULED REASSIGNMENT EDGE — the 4AM council's second fork
+    (founder, 2026-08-29): a NAMED HUMAN closes the old assignment with
+    a TYPED REASON and hands the work to a new seat, in one transaction.
+
+    §5.4's old sentence — "no reassignment edge … re-assigning is a
+    decision somebody must make" — is exactly what this is: the
+    decision, made recordable. The old row goes `'reassigned'` (0122's
+    terminal; its seat, human and clocks stay on it as history) and
+    seals **assign.reassigned** {from, to, by, reason}; a NEW row is
+    minted `'assigned'` for the new seat and seals its own
+    `assign.assigned` — the existing act's exact shape, because the new
+    seat's clock is a new assignment, not a continuation.
+
+    **AN ACKNOWLEDGED ASSIGNMENT IS SOMEONE WORKING** — reassigning it
+    is a different decision this edge deliberately refuses, with its own
+    sentence (disclosed, not smoothed): the ruling opened the edge over
+    the ack still owed, and taking work OFF a person who said "I have
+    it" needs its own ruling. The CAS therefore demands
+    `state = 'assigned' AND acknowledged_at IS NULL` — the second
+    clause is REDUNDANT with 0049's only-the-ack-state CHECK and is
+    kept anyway as the ruling's own condition stated where the swap
+    happens (the opposite call from `stale_assignments`' dropped
+    clause, made on purpose: this predicate IS the ruled law, not a
+    derived optimization).
+
+    A terminal card refuses (a closed card's orphaned assignment has no
+    honest end until a VOID edge exists — the transfer half is built,
+    the void half is his next vocabulary word, ⚑ on the lane's sheet),
+    and the new seat is validated like any assign — a reassignment into
+    the locked room would be the same room with a second door.
+    """
+    _require_an_instant(now, "reassign's clock")
+    if not has_visible_character(by):
+        raise ValueError(
+            "a reassignment needs a named human — closing one person's "
+            "assignment and opening another's under no name is the "
+            "anonymous gravity the console refuses")
+    if not has_visible_character(reason):
+        raise ValueError(
+            "a reassignment needs a typed reason: the old assignee's "
+            "closure is part of the record, and a closure nobody can "
+            "explain is one nobody can answer for")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _refuse_a_terminal_card(cur, tenant_id, card_id,
+                                    "reassignment")
+            _require_operator_exists(cur, tenant_id, new_assignee_ref)
+            cur.execute(
+                "UPDATE spine.assignment_states "
+                "SET state = 'reassigned', updated_at = %s "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "  AND state = 'assigned' AND acknowledged_at IS NULL "
+                "RETURNING assignment_id, assignee_ref",
+                (now, tenant_id, card_id))
+            old = cur.fetchone()
+            if old is None:
+                cur.execute(
+                    "SELECT state FROM spine.assignment_states "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "ORDER BY (state = 'reassigned'), updated_at DESC "
+                    "LIMIT 1", (tenant_id, card_id))
                 found = cur.fetchone()
                 state = found[0] if found else None
-                why = ("this card was already acknowledged and the work "
-                       "clock has already started"
-                       if state == "assignee_acknowledged" else
-                       "an ack is a statement by the person the work was "
-                       "given to, and nobody has been given it")
+                if state == "assignee_acknowledged":
+                    raise ValueError(
+                        "this assignment was ACKNOWLEDGED — the assignee "
+                        "said 'I have it' and the work clock is running. "
+                        "Taking work off a person who is working it is a "
+                        "different decision than redirecting an unanswered "
+                        "hand-off, and this edge does not make it")
                 raise ValueError(
-                    f"acknowledgment expected an assigned card and found "
-                    f"{state!r}: {why}")
+                    f"reassignment expected an open assignment and found "
+                    f"{state!r}: there is no unacknowledged hand-off on "
+                    "this card to redirect")
+            # the old assignment's closure — by whom, to whom it passes,
+            # a typed reason (his ratification's own three facts).
+            _stage(cur, tenant_id, card_id, "assign.reassigned", {
+                "from": old[1], "to": new_assignee_ref,
+                "by": by, "reason": reason,
+                "_actor": {"type": "human", "ref": by}})
+            cur.execute(
+                "INSERT INTO spine.assignment_states "
+                "  (tenant_id, card_id, state, assignee_ref, assigned_by, "
+                "   assigned_at, ack_deadline, updated_at) "
+                "VALUES (%s, %s, 'assigned', %s, %s, %s, %s, %s) "
+                "RETURNING assignment_id",
+                (tenant_id, card_id, new_assignee_ref, by, now,
+                 ack_deadline, now))
+            new_row = cur.fetchone()
+            _stage(cur, tenant_id, card_id, "assign.assigned", {
+                "assignment_id": str(new_row[0]),
+                "assignee": new_assignee_ref, "by": by,
+                "ack_deadline": ack_deadline.isoformat(),
+                "_actor": {"type": "human", "ref": by}})
+            return str(new_row[0])
+
+
+def acknowledge_on_behalf(conn, *, tenant_id: str, card_id: str, by: str,
+                          reason: str, now) -> str:
+    """THE ON-BEHALF CLOSE — the 4AM council's third fork (founder,
+    2026-08-29): a dispatcher closes an ABSENT assignee's ack as THEIR
+    OWN act, never dressed as the assignee's statement.
+
+    The row moves exactly as `acknowledge` moves it — same CAS, same
+    clock — but `acknowledged_by` records **the dispatcher** (0122's
+    by-column, the restraint's newest member), and the seal is
+    **assign.acknowledged_on_behalf** {for, by, reason} with the
+    DISPATCHER as its human actor: the record says "I closed this for
+    them", which is the sheet's law, and never mints the absent
+    person's own words. Returns the assignee the close was for.
+    """
+    _require_an_instant(now, "the on-behalf close's clock")
+    if not has_visible_character(by):
+        raise ValueError(
+            "an on-behalf close needs the dispatcher's own name — it is "
+            "that person's act, and an act under no name is the "
+            "anonymous gravity the console refuses")
+    if not has_visible_character(reason):
+        raise ValueError(
+            "an on-behalf close needs a typed reason: it closes another "
+            "person's clock, and the absent assignee deserves a record "
+            "of why somebody answered for them")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _refuse_a_terminal_card(cur, tenant_id, card_id,
+                                    "the on-behalf acknowledgment")
+            cur.execute(
+                "UPDATE spine.assignment_states "
+                "SET state = 'assignee_acknowledged', acknowledged_at = %s, "
+                "    acknowledged_by = %s, updated_at = %s "
+                "WHERE tenant_id = %s AND card_id = %s AND state = 'assigned' "
+                "RETURNING assignee_ref",
+                (now, by, now, tenant_id, card_id))
+            acked = cur.fetchone()
+            if acked is None:
+                _refuse_the_missing_ack(cur, tenant_id, card_id,
+                                        "the on-behalf acknowledgment")
+            _stage(cur, tenant_id, card_id,
+                   "assign.acknowledged_on_behalf", {
+                       "for": acked[0], "by": by, "reason": reason,
+                       "_actor": {"type": "human", "ref": by}})
+            return str(acked[0])
 
 
 def stale_assignments(conn, *, tenant_id: str, now) -> list[Stale]:

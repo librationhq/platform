@@ -2377,6 +2377,55 @@ def main() -> int:
               "classes admitted (the high-need arm under his 'Both, "
               "staged' ruling), a bogus kind refused by name.")
 
+        # ── 0122: the assign forks — the three re-stated laws re-witnessed ──
+        # (a) the widened state CHECK still refuses a state outside its
+        # four words, by its own name.
+        acard = psql("INSERT INTO spine.cards (tenant_id) VALUES "
+                     f"('{TENANT}') RETURNING card_id;", tenant=TENANT)
+        psql("INSERT INTO spine.assignment_states (tenant_id, card_id, "
+             f"state, assignee_ref, assigned_by, assigned_at, ack_deadline)"
+             f" VALUES ('{TENANT}', '{acard}', 'bogus_state', 'seat-a', "
+             "'probe', now(), now() + interval '30 minutes');",
+             expect_fail=True, named="assignment_states_state_check",
+             tenant=TENANT)
+        # (b) the by-column's both-or-neither: an ack closer with no ack
+        # time refuses at the new CHECK's own name (the isolating half —
+        # a time with no closer would also trip the 0049 state CHECKs).
+        psql("INSERT INTO spine.assignment_states (tenant_id, card_id, "
+             f"state, assignee_ref, assigned_by, assigned_at, ack_deadline,"
+             f" acknowledged_by) VALUES ('{TENANT}', '{acard}', 'assigned',"
+             " 'seat-a', 'probe', now(), now() + interval '30 minutes', "
+             "'probe');",
+             expect_fail=True, named="assignment_states_ack_is_named",
+             tenant=TENANT)
+        # (c) the ratified pair is in the closed table.
+        got = psql("SELECT count(*) FROM spine.event_literals WHERE "
+                   "literal IN ('assign.reassigned', "
+                   "'assign.acknowledged_on_behalf');")
+        assert got == "2", (
+            f"0122: the assign forks' ratified pair is {got!r}/2 in "
+            "spine.event_literals")
+        # (d) ONE OPEN PER CARD, both halves: a 'reassigned' history row
+        # and a live 'assigned' row coexist (a reassignment's shape at
+        # rest — the swap's whole point), while a SECOND open row still
+        # refuses at the partial unique's own name.
+        psql("INSERT INTO spine.assignment_states (tenant_id, card_id, "
+             f"state, assignee_ref, assigned_by, assigned_at, ack_deadline)"
+             f" VALUES ('{TENANT}', '{acard}', 'reassigned', 'seat-a', "
+             "'probe', now(), now() + interval '30 minutes'), "
+             f"('{TENANT}', '{acard}', 'assigned', 'seat-b', 'probe', "
+             "now(), now() + interval '30 minutes');", tenant=TENANT)
+        psql("INSERT INTO spine.assignment_states (tenant_id, card_id, "
+             f"state, assignee_ref, assigned_by, assigned_at, ack_deadline)"
+             f" VALUES ('{TENANT}', '{acard}', 'assigned', 'seat-c', "
+             "'probe', now(), now() + interval '30 minutes');",
+             expect_fail=True, named="assignment_one_open_per_card",
+             tenant=TENANT)
+        print("• 0122: the assign forks' laws hold — four states and no "
+              "fifth (refused by name), the ack closer travels with its "
+              "time, both ratified words seated, one OPEN assignment per "
+              "card with 'reassigned' history lawfully beside it.")
+
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
     finally:

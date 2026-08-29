@@ -156,8 +156,9 @@ sentence, kept for the reason it was right: when it was written, taking
 an open task for someone having been told was the lie §8.4 exists to
 refuse. WHAT IS STILL TRUE OF THIS MODULE: it tells no one itself — it sets the
 mark, and since the SAME NIGHT's second ruling ("Both, staged",
-2026-08-28) the page lane's arm 3 carries that mark to the ON-CALL after
-hours (0121; content-minimal — task and notice ids, never member_ref).
+2026-08-28) the page lane's arm 3 carries that mark to the ON-CALL at ANY HOUR
+(the 4AM-council lift, 2026-08-29 — "immediately" literal; 0121;
+content-minimal — task and notice ids, never member_ref).
 The NAMED-HUMAN leg of his 2026-08-11 sentence is STAGED for the
 operator-contacts lane (0092's law: operators carry no email/phone); the
 "immediately vs after-hours" nuance stays ⚑ on sheets/PAGE_LANE.md. A
