@@ -7,3 +7,5 @@ __pycache__/
 
 # Session-orientation markers (E8.1 hook; per-machine)
 .claude/.oriented/
+.env
+*.env

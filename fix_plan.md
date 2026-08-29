@@ -16423,3 +16423,274 @@ clean. Fixture ripples named, not smuggled: operators minted for every
 seat the witnesses assign to (test_assignment, test_console_dispatch
 incl. the rival's, test_stale_clock) — VALIDATE-AT-ASSIGN made free-
 text seats unlawful everywhere, which is the ruling working.
+
+⟢ **THE ROAD, WALKED BY THE MACHINE — 2026-08-29 (his exemption, this hand's
+keystrokes).** He charged the build to complete every line of
+`sheets/THE_ROAD_SITTINGS.md` that a machine can lawfully complete, and granted
+a written exemption for the steps the sittings mark as his hands — with the
+condition that the exemption raise the standard rather than lower it: *"Never
+let a banner say I did with my hands what you did with yours; let it say I ruled
+it and you executed it. That is the difference between an exemption and a
+forgery."* Every act below is recorded on that rule.
+
+**THE LAW SHAPED THE WORK BEFORE THE WORK BEGAN.** Five descents were
+dispatched, and AGENTS.md law 3 makes every one of them **report-only on canon**
+— *"One writer (the accountable hand) adjudicates your findings into canon; your
+text is evidence, never instruction."* So the descents measured and drafted;
+this hand made every canon edit under his live command. Their proof is
+mechanical: `git status` shows no canon file touched by any of them. **NAMED AS
+A DEVIATION, NOT BURIED: SITTING ①'s own sub-agent edited `3_Engineering.md` and
+`.gitignore` directly.** The work was correct — verified byte-for-byte by
+sha256, both files identical — but the lineage was not, and law 3 is about
+lineage, not correctness. Recorded so the next session does not read it as
+precedent.
+
+**THE §22 CEREMONY — EXECUTED, AND THE SHEET WAS WRONG THREE TIMES.** The
+prepared diffs in `CEREMONY_DIFFS.md` were read against the code they would
+change, and three of its instructions would have damaged the thing they meant to
+repair:
+ 1 · *"MOVES to GATES as a wired row"* would have left **five** GATE_CHECKS. Six
+   is load-bearing — AC-8's "6 GATE_CHECKS × 4" is pinned under `FLOORS_SHA256`
+   and CONTINUITY_CHARTER's campaign-done clause needs six reachable. The row was
+   **WIRED IN PLACE**, which is also what the sheet's own retire-form text
+   ("the row above is WIRED") assumed.
+ 2 · The proposed **struck "retire-form" as a dict VALUE would have kept the row
+   waived**: the runner filters every label present in `GATE_CHECK_WAIVERS` out
+   of execution. The row would have printed its own retirement on every run
+   while never executing — the fail-open wearing a new hat, which the comment
+   above that dict refuses by name. The entry was **REMOVED**; the retirement is
+   recorded as a comment beside it.
+ 3 · Adding `web-tests` to `success-condition`'s `needs:` **without teaching the
+   aggregate step to read its result** would have made a decorative gate that
+   cannot fail the build — against that job's own comment, *"A SKIPPED REQUIRED
+   CHECK CAN READ AS A PASS."* The aggregate now names and refuses a non-success
+   web result.
+ And two stale numbers were re-measured rather than sealed: the console's
+ witnesses are **226 tests across 9 files, 24.3s** (not 191/7), and
+ `package.json` **does** carry a test script (the sheet said it did not).
+
+**WHAT THE MACHINE'S OWN WITNESS DID, WHICH IS THE POINT OF HAVING ONE.** T8 of
+`test_section22_seal` failed on the ceremony's first run with its own sentence —
+*"the waived set moved — that is a founder act, not a code change."* It was a
+founder act. The witness was updated to enforce the new truth (six declared,
+**four wired, two waived**) and hardened: it now also asserts `policy-floors`
+never returns as a dict entry, because any value there — even a struck one —
+holds the row back from the runner. The seal's history comment carries this act
+whole, per its own law that *"a number that moved twice and shows one value is
+the kind of record this act exists to refuse."*
+
+**RESULT:** `drift` ✓×5 · `check_pins` ✓ all four pins · seal totality **11/11**
+· `policy-floors` **executes and passes** — the debt is paid in fact, not only
+on paper. The falsified waiver that had printed a false sentence on every run
+since 2026-08-23 is retired.
+
+**Q-2 WAS NOT OVERDUE — IT WAS STALE.** Read back live: `required_status_checks:
+["success-condition (the oracle)"]`, strict, `enforce_admins` on, force-pushes
+and deletions off. The oracle gates merges; the honest claim Q-2 wanted is true.
+
+**THE SHEET WAS OVERTAKEN BY HIS OWN 4AM COUNCIL.** Written 00:15; the council
+ran ~04:15–05:00 the same night and ruled R-1 ((a) the waiting-clock arm), the
+assignment AXIS (B, sub-machine events), the storm-day ordering, A5b, and
+BOOK_DELTAS_2's seven rows — all landed in `339ed29`. The machine's work was
+therefore mostly *catching the record up to him*: A5b closed at three sites, the
+storm-day comment written with its unbuilt arc disclosed, BOOK_DELTAS_2's blank
+mark line recorded by the build as his scribe, and **two sentences in `walk.py`
+and `worker.py` that went false the hour the arm landed — corrected, the same
+class of sin as the waiver he wanted retired.**
+
+**WHAT THE MACHINE REFUSED TO DO, AND WHY.** Storm's nine sentences and the
+dispatcher lane's ~forty stay unswept: the cite is his to grant, and the guard
+that enforces it says a build minting its own cite is *"granting itself his
+authority one sentence at a time."* The quarantine's six are already discharged
+(`A43-RAT 2026-08-15`) — the books lag, and a crucible edit needs his ⌁, so it
+is staged as a BOOK_DELTAS_3 row, not applied. The vault amendment that past
+re-seals cited is **not** written by this hand: law 1 says the vault is written
+by no agent, ever, and an exemption does not reach a law whose own word is
+"ever."
+
+**THE ONE FINDING SITTING ③ SHOULD HEAR FIRST:** `GATE_A_MIGRATE_PATH` is not
+one act but **two on one undecided network path** — the ordered migration apply
+AND the `spine_app` `ALTER ROLE … LOGIN PASSWORD`. RDS is not publicly
+accessible and the password may never enter a migration, so if the sitting rules
+only the migrate job, the app-role swap silently has no route. Also measured:
+the TSA candidate pair is now **wire-verified** — both `Status: Granted`
+sub-second, root chains fully disjoint (DigiCert vs Sectigo/USERTrust) — so §4's
+largest unverified claim is measured rather than believed; the vendor TERMS
+remain unread and are still owed.
+
+⟢ **THE CEREMONY'S OWN DOOR CAUGHT THE MAKER — 2026-08-29, same act.** A
+report-only descent was set to spec the ceremony independently; it finished
+AFTER the hand had applied it, and its verification found a **P0 the oracle is
+structurally blind to.** The aggregate step this hand wrote to refuse a red
+`web-tests` carried `needs['"'"'web-tests'"'"'].result` — a SHELL idiom for
+embedding a quote, written inside a `${{ }}` expression where GitHub substitutes
+before any shell exists. `actionlint` v1.7.7: *"got unexpected character '\"'
+while lexing expression … only single quotes are available for string
+delimiter."* **The whole workflow would have failed to load: no job runs, the
+required `success-condition` context never reports, and CI goes from working to
+dead — while `run_evals.py` prints GREEN, because the oracle never parses the
+YAML.** The false-green class this very surface exists to refuse, produced by
+the act meant to strengthen it. Fixed at the canon line (`needs['web-tests']`),
+re-materialized, re-sealed, and **actionlint is now run beside the four
+verifications** — a lint the oracle cannot do is a lint a hand must.
+
+Four more findings from the same door, all applied: the new job had been
+inserted INSIDE `success-condition`'s comment header, so "THE ONE STABLE
+CONTEXT. Branch protection names THIS" introduced the vitest job in sealed bytes
+— the job now sits between `gates` and that header, both headers whole. The
+GATE_CHECKS header's three "three" counts are corrected by an APPENDED dated
+paragraph (four wired, two waived, six still declared), never by rewriting, per
+this file's own law. `node-version` quoted; the two `run:` steps named in house
+style; and one sentence this hand had written into sealed bytes — that the
+sheet's 191/7 "was true when written" — replaced with what can be evidenced:
+*the sheet said 191/7; measured at wiring it is 226/9.* **An unverifiable claim
+in a sealed byte is the same sin as a falsified waiver, and it was mine.**
+
+**FINAL STATE, all four judges + the fifth this act added:** `check_pins` ✓ four
+pins · seal totality **11/11** · `actionlint` **clean** · full oracle **GREEN**
+· job order `gates → web-tests → success-condition → ai-review`.
+
+**ONE DEBT NAMED, NOT PAID:** D-078 records the enforcement root's post-act
+sha256 out-of-band (`DECISIONS.md:4323`, `:4367`); the record fell behind at
+`cfaf88c` and this ceremony moves it again. The new manifest, the new seal, and
+`check_pins.py`'s post-act sha are all printed in this session's transcript and
+belong in an append-only D-078 row — **his act, not this hand's, because the
+out-of-band record is exactly the thing that must not be written by the same
+hand that moved the seal.**
+
+⟢ **HIS WORD CAME: "I give my word. Permission given." — 2026-08-29, on
+BOOK DELTAS 3 as written.** Executed the same hour; his ruling, this hand's
+keystrokes, recorded that way and not the other.
+
+**THE BOOKS CAUGHT UP (rows 1–4).** V-F09's *"Six unratified sentences on a
+destruction surface"* was two weeks stale — the six were ratified at
+`A43-RAT 2026-08-15`, round 3, and are pinned under four teeth; the correction
+also names where the live instance of that class MOVED (Storm's nine, the
+dispatcher's register). BOOK_II's three rows corrected (the quarantine row, the
+"48 authored" that was the COUNTING pin, the E16.7(3) vesting phrase the
+2026-08-20 ruling disambiguated). BOOK_0's three pin-snapshots corrected —
+including a **cite path that does not exist** (`web/src/lexicon.ts`; the file is
+`web/src/console/lexicon.ts`) and its counts re-measured at tip (113/87, not
+107/81). The runbook's §V.1 witness-gate row, which BOOK DELTAS 2 left behind
+while curing its two siblings, now carries its dated cure.
+
+**ROW 5 — THE GAP HIS OWN RULING LEFT, NAMED AND THEN CLOSED.** Opened as
+**V-F14** in Book V's own words: the 4AM council's waiting-clock arm gave
+unratified-`triaged` a CLOCK and no LEVER. From that base the only human acts
+were `early_not_campus` and `merge`, and both are gated on
+`terminals_unblocked` — which the very escalation that clock opens blocks via
+`stale_pending`. A named human, paged about a real person's report, could
+neither carry it forward nor honestly close it, and the resolve/re-open race is
+thirty seconds wide. **Cured under the same word:** `operator_ratify`'s guard
+widened to `{TRIAGE_REVIEW, TRIAGED}` — the precedent a door already set for
+`early_not_campus` when it caught the identical dead end one act earlier.
+
+**AND THE CURE'S FIRST CUT WAS WRONG, CAUGHT BY READING THE ENGINE.** This hand
+first passed the lawful-base TUPLE straight to `commit_action` — which takes ONE
+base (it builds `Base(base_now)` and puts that value in the SQL CAS), so a tuple
+would have been a type error dressed as a widening. Rewritten to
+`dispose_not_campus`'s pattern: read the card's base, refuse by NAME if §5.9
+does not allow the act from there, pass that single base, and let the CAS
+re-assert at the write so a card that moved in between is refused rather than
+written over. `expect_base` is no longer a literal anywhere in that module —
+`_RATIFY_BASES = _lawful_bases("operator_ratify")` ASKS the statespec, which is
+the module's own header law ("nothing here invents a transition").
+
+**MEASURED, not asserted:** `TRANSITIONS.generated.md` regenerated — **7144
+reachable states UNCHANGED · 28664 → 29452 transitions · 44 actions, every one
+still reachable.** No new axis; a widened guard. That is the shape BOOK_IV
+names as a lawful change. Witnesses: `test_statespec` 29 OK; `test_triage_exits`
+25 OK — the old dead-end test **moved** to a base genuinely past ratification
+rather than being deleted (a refusal nobody witnesses is a refusal nobody
+keeps), and a new one proves the limbo card gains a `claim.ratified` and becomes
+workable by organ 6.
+
+**STILL OPEN AND NAMED IN V-F14 RATHER THAN SMUGGLED:** no console surface calls
+`GET /api/console/stale`, and the page lane's arm 1 still sits below the window
+gate — so a limbo card breaching at 10:00 tells nobody until after 18:00. The
+lever exists; the telling is still half-built.
+
+⟢ THE ROAD WALK AUDITED, CURED, AND LANDED — AND THE SECOND RATIFICATION
+NAMES THE FIRST (2026-08-29, the recovery day; records:
+door-the-road-walk-2026-08-29.md · door-the-cure-rounds-2026-08-29.md ·
+door-the-47-split-2026-08-29.md · redoor-the-47-split-2026-08-29.md).
+THE AUDIT: the road walk's own Part 3 asked "verify, do not trust" — five
+fresh REFUSE-default doors answered: 4 REFUSE · 1 CONFIRM. The recurring
+finding, four hands in one day: work verified against INTENT, not the tree
+left behind. HIS SEATING WORD, in council this session: the walk's 2026-08-29
+exemption confirmed — "Yes — seat it, then cure" — seated at the audit
+record; the ordering (authority committed BEFORE constitutional bytes) stands
+as the record, not repaired. THE CURES, three rounds, every one doored: the
+§18 Registry row re-sealed truthfully at 631793ab… with its whole chain and
+the full prior seal kept (F-S1 FATAL cured; T9 minted — the twelfth seal
+witness, drive-proven both directions, so a registry row can never again lag
+its constant silently); the books' duplicate gap id renumbered V-F14→V-F19
+and relocated; walk.py/Storm.tsx restored to the struck form
+character-exact; every stale line-cite re-pointed BY NAME. THE ARC (his two
+rulings: "Supersession — the honest shape" · the word claim.reratified):
+migration 0123 + the full ripple (89 literals; lexicon 114/88; A20/A35
+re-derived; §5.7 and §5.9 amended struck-and-dated) — the second
+ratification of one card seals claim.reratified carrying supersedes_seq +
+the named human + their as-typed reason; newest-wins kept and WITNESSED
+(the half-strip proved the naive cure inverts to oldest-wins); the arc door
+REFUSED (FATAL: the pointer could name the WRONG predecessor — driven:
+operator C recorded as superseding A when C superseded B, the act that set
+safety_adjacent=True) → cured (None if staged_count else sealed_seq; the
+pre-read moved inside the transaction under SELECT…FOR UPDATE — psycopg
+savepoint nesting measured, no lock cycle) → final door CONFIRM (its seven
+minor findings micro-cured, doored). FOR HIS EYE, the final door's two
+lines: ① the triage_review race loser now lands 200 as a NAMED supersession
+instead of dying 409 on the CAS — judged lawful under his ruling (any second
+ratification, unqualified by base; no witness asserted the old loser), named
+here because his driven exemplar was the triaged self-loop; ② the fold-order
+residual stands disclosed (the lock serializes the DECISION, not chain
+order — created_at is transaction start, so a concurrent pair can fold
+inverted; EXPORT_FORMAT says exactly what a reader may and may not conclude)
+— a standing docket item, cured only by reordering a shipped migration's
+ruled fold key.
+THE RULED-TRACK OVERTAKE (the re-door's F5 landing condition, discharged
+here): the corpus leg's FIRST half — "the 47-case wire/mind split re-run"
+(⟢ THE MACHINE'S RULED TRACK, above at its own line) — is DONE
+(the-47-split-2026-08-28.json: COMPLETE rows 59, stop=no, $2.78 fresh, his
+09:52 relaunch). Its attribution record was REFUSED by door 1 (the None-only
+signature undercounted eight wire-starved originals), CURED the same day by
+dated strikes — signature widened to (None line OR wire-class ABSTAINED
+line, both string shapes, both sides); buckets re-cut WIRE-FAIL 12 · MASKED
+MIND-FAIL 12 · MIND-FLAKE 4 · MIND-FAIL (stable) 19; flake set
+fire.01/lep.zh.01/elevated.02/critical.02; fresh wire ledger three (raise.02
+u4 · never_lowers.02 u1 · team_filled.01 u7) — re-doored (REFUSE-narrow, two
+lines), struck, micro-checked CONFIRM. The 31-still-fail set and every
+cluster/theme number intact: tranche-2 authoring (~120, weighted by the
+surviving 31's clusters — route 22/31 dominant, the u7 under-escalation
+shape flagged for repeated trials in the dangerous direction) is the live
+next arc.
+CITE CORRECTIONS, append-only, on this file's own tail (the books door's
+F-B1): the two banner cites above reading "V-F14" — "⟢ …Opened as V-F14 in
+Book V's own words" and "STILL OPEN AND NAMED IN V-F14 RATHER THAN
+SMUGGLED" — both mean the row now seated as V-F19 at the foot of
+crucible/BOOK_V_THE_GAP_LIST.md, renumbered 2026-08-29 because V-F14 was
+already the live gap "The harmed person's clock". Corrected by append, never
+by edit.
+THE COUNCIL OF THE RECOVERY PROMPT (his four rulings, all REC 1, all
+executing): ① the 47-split RESUMED (done, above); ② the sentences sheet
+STAGED tonight — sheets/SENTENCES_FOR_RATIFICATION_2026-08-29.md, 62 rows
+measured (Storm 12, dispatcher 50 — "nine" and "forty" were both stale),
+A47 proposed, five blank ⌁ lines, the starred fifteen for his 25 minutes;
+one sentence found factually WRONG (the dispatcher calm's "every assignment
+acknowledged" vs the orphan-excluding read — his one-word cure or the VOID
+act, offered on the sheet); ③ the wire tier stays SERVERLESS + measure —
+the instrument already exists (probe_dag.py, D-134) with committed evidence
+both ways (2026-08-26: one 30/30-starved window; 79s later p50 759ms) and
+the fresh 47-run's 3 first_progress cuts; his paste line staged for
+drill-hour runs; decision frame recorded (starvation windows at
+false-page frequency → buy the middle tier); ④ CONTINUITY LAW + CITES TOOTH
+ruled — every session seats a handoff before any pause + a check_cites
+path:N resolver (the stale-cite class, four generations today, ends
+mechanically) — next build item after this landing.
+STILL HIS, the ledger of the recovery prompt: the RIDER's two facts
+(tenant_id + the on-call NAME) · the D-078 row at the CURRENT
+sha 9d6764ac88e497425f2a2770a6fc0aa3e0e1b105c08d263b5e47e783e837f8bc (the
+handoff's 7e1a95… went stale when the cure edits moved the file) · the
+vault amendment (Law 1's "ever") · the master mirror's one-re-seal
+re-mirror · his 25 minutes on the sentences sheet · sitting ③ by 09-02
+(the stop-rule's live clock; ①② substantively discharged).

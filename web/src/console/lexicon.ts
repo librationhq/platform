@@ -34,25 +34,42 @@
 // says the opposite of why that task exists.
 //
 // **`null` IS NOT A GAP IN THIS FILE — IT IS THE FLAG.** The map is TOTAL
-// over every word the six registries admit (107 keys), so a word he has given
+// over every word the six registries admit (~~107~~ **114** keys), so a word
+// he has given
 // no sentence is present and explicitly `null`: the surface renders the
 // literal raw — the safe direction, honest-ugly rather than fluent-false —
-// and the word is on §11-A35's list for his hand. **Eighty-one of the 107 are
+// and the word is on §11-A35's list for his hand. **~~Eighty-one of the 107~~
+// Eighty-eight of the 114 are
 // null.** He drew eight words and ratified eighteen more, and the eighteen are
 // the ones an operator meets first.
+//
+// **THE COUNTS IN THIS HEADER WENT STALE AND NOBODY SAW — RE-COUNTED
+// 2026-08-29 (the road-walk door's CLOSURE list: *"`lexicon.ts`'s own prose
+// still says 107/81 while the book it corrected now says 113/87 — the same
+// defect one file over"*).** Old numbers struck, never rewritten. They were
+// true at `4d41ebc` and drifted through four migrations minting SEVEN words
+// (82 → 89) — 0114's `understand.card_landed`, 0120's three `page.*`, 0122's
+// two `assign.*`, and 0123's `claim.reratified`, the supersession word the
+// founder ratified this same day. **§11-A20 is the surface that is GUARDED
+// (`test_console_lexicon.py` re-derives its six numbers from the migrations
+// every run); this header is prose, and prose is what rots. Counted from the
+// map itself, now: 114 keys · 26 with a sentence · 88 `null`.**
 //
 // **~~"every word the four built slots can actually render now speaks in his
 // voice"~~ — RETIRED 2026-08-21 (the re-door's c9f0232 F4). It was false when
 // it was written, and the same commit's own test proved it:**
 // `event:notice.dispatched` is `null` and the ledger headline renders it RAW.
-// The true shape, counted from this map on `4d41ebc` — 107 keys, 26 with a
-// sentence, 81 `null`:
+// The true shape, counted from this map on `4d41ebc` — ~~107 keys, 26 with a
+// sentence, 81 `null`~~ **114 keys, 26 with a sentence, 88 `null`** at
+// 2026-08-29:
 //
 //   · SPEAK IN HIS VOICE, COMPLETELY — `notice_state` (9 of 9) and the
 //     restore-reach `reason` axis (3 of 3). Those two slots are total.
 //   · SPEAK IN PART — `channel` 3 of 5 (`in_app` and `push` are null),
-//     `delivery` 2 of 8, `event` 9 of 82. The ledger headline is the slot
-//     this matters most on: seventy-three event words reach it with no
+//     `delivery` 2 of 8, `event` 9 of ~~82~~ **89**. The ledger headline is
+//     the slot
+//     this matters most on: ~~seventy-three~~ **eighty** event words reach it
+//     with no
 //     sentence and render as the wire's own term.
 //   · RAW BY HIS RULING, and not in the map at all — `delivery:
 //     gateway_accepted`, `urgency:urgent`, `urgency:critical` (he writes the
@@ -114,8 +131,10 @@
  *  goes RED on a word that gained a sentence he never gave it, a word that
  *  lost one, and a word the schema added with no entry at all. */
 export const LEXICON: Record<string, string | null> = {
-  // ── EVENT LITERALS · `spine.event_literals` (82 words, 0002+0076+0079+
-  //    0084+0094+0095+0102) → §5.7's ledger headline. HE DREW THREE AND
+  // ── EVENT LITERALS · `spine.event_literals` (~~82 words, 0002+0076+0079+
+  //    0084+0094+0095+0102~~ **89 words, those seven plus 0114+0120+0122+
+  //    0123** — re-counted 2026-08-29, old list struck) → §5.7's ledger
+  //    headline. HE DREW THREE AND
   //    RATIFIED SIX — the six whose producers are routed or already
   //    observed there.
   'event:access.audience_viewed': null,
@@ -144,6 +163,15 @@ export const LEXICON: Record<string, string | null> = {
   'event:card.reopened': null,
   'event:card.reterminalized': null,
   'event:claim.ratified': null,
+  // The supersession word (founder-ratified 2026-08-29, his ruling on the
+  // road-walk door's F-T1; 0123). `null`, and deliberately: he ratified the
+  // WORD and its shape, not a sentence for it. This one will matter on a
+  // surface the day the ledger renders it — a second named human replacing
+  // a first one's verdict, `safety_adjacent` included — so it goes onto
+  // §11-A35 with the rest and waits for his hand rather than taking this
+  // build's prose. Raw is the safe direction; a sentence about whose verdict
+  // just got overwritten is exactly the kind this build may not write.
+  'event:claim.reratified': null,
   'event:correction.issued': 'Correction issued', // L438
   'event:correction.reach_expired': null,
   'event:degrade.entered': null,

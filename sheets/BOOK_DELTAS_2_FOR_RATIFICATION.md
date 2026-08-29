@@ -11,4 +11,14 @@
 7. **Corpus counts** — where the books say "62 of 824," the stricter truth is 62 authored / 40 counting (D-084's own accounting).
 
 ## Your mark
-- Apply 1–7 into the books (the machine applies; the doors check) — **⌁** ______
+- Apply 1–7 into the books (the machine applies; the doors check) — **⌁ RATIFIED, 2026-08-29 — applied the same night (#65, `339ed29`)**
+
+*(Ruled by the founder at the 4AM council of 2026-08-29 — "BOOK_DELTAS_2 ALL
+SEVEN applied" — recorded in `fix_plan.md`'s ⟢THE 4AM COUNCIL banner. Two doors
+ran (maker ≠ checker); door 1 refused two rows; he ⌁-marked both amendments as
+the door wrote them; the orchestrator applied; a narrow re-door confirmed
+byte-for-byte — `evals/records/door-book-deltas-2-2026-08-29.md`. Marked here by
+the build as his scribe on 2026-08-29, under his written exemption of the same
+day: the sheet that authorized the act carried no mark while the books it
+authorized carried nine. The mark records the ruling he made; it does not
+manufacture one, and the keystroke was not his.)*

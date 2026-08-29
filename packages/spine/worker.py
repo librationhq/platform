@@ -230,6 +230,7 @@ from packages.spine.route.resolve import Assignment
 from packages.spine.store.anchor import checkpoint_card
 from packages.spine.store.fold import fold_staging
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.triage.ratify import RATIFICATION_LITERALS
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.pipeline import BUDGETS
@@ -433,18 +434,74 @@ def _recover_sealed_strand(conn, *, tenant_id: str, card_id: str) -> bool:
     _advance_to_triaged(conn, tenant_id=tenant_id, card_id=card_id)
     # **WHERE THE RECOVERED CARD LANDS, SAID PLAINLY (the R-1 re-door's
     # B1):** `triaged` with no `claim.ratified` — the unclaimed backlog.
-    # Organ 6 COUNTS it (`unclaimed`) and never works it; no waiting
-    # clock times `triaged`; no route leads out but a human's ratify
-    # from... nowhere (ratify CAS's from `triage_review`). And this
+    # Organ 6 COUNTS it (`unclaimed`) and never works it; ~~no waiting
+    # clock times `triaged`;~~ ~~no route
+    # leads out but a human's ratify
+    # from... nowhere (ratify CAS's from `triage_review`)~~
+    # — DATED LIFT 2026-08-29 (the road-walk door's F-B3; old words kept
+    # because they were true when written and the sweep that should have
+    # caught them edited the lines above and below this one). FALSE
+    # against `triage/ratify.py:_RATIFY_BASES = _lawful_bases(
+    # "operator_ratify")`, which ASKS the statespec rather than naming a
+    # base, and the statespec has said `triage_review | triaged` since
+    # his ⌁ of the same morning. THE ROUTE OUT IS A HUMAN'S RATIFY FROM
+    # RIGHT HERE: driven live, `ratify()` on a stale unratified `triaged`
+    # card succeeds.
+    # **AND THE FIRST OF THOSE TWO STRUCK CLAUSES WAS RESTORED 2026-08-29
+    # (the arc's own door, F3): the same lift DELETED it outright while
+    # striking its neighbour.** In `git show HEAD:packages/spine/worker.py`
+    # the sentence spans lines 436-438: *"Organ 6 COUNTS it (`unclaimed`)
+    # and never works it; no waiting clock times `triaged`; no route
+    # leads out but a human's ratify from... nowhere"* — three clauses;
+    # the tree kept two.
+    # That is the in-place rewrite this very block calls out ("old words
+    # kept because they were true when written"), at the line range it
+    # calls it out at, committed by the act of calling it out. The
+    # replacement verdict is TRUE and stands unchanged below —
+    # `escalation.py`'s `_CARD_WAITING_BASES` really does contain
+    # `triaged`, so a waiting clock really does time it now — so what was
+    # owed here was the FORM and never the correction: the true new words
+    # keep their place, and the old ones keep theirs beside them, struck.
+    # And this
     # recovery typically fires on the FIRST beat after the crash — i.e.
     # it removes the card from the understanding clock's reach before
     # that clock can ever tell a human. The card is SAVED from a re-run
     # and PARKED, visibly counted, quietly unworked. The onward member
     # — a waiting-clock arm for unratified-`triaged`, or a
-    # deterministic re-route from the sealed claims — is a FOUNDER-LANE
-    # decision, DOCKETED in the R-1 banner and owed at his next
-    # sitting; slipping either in here would widen a ratified clock's
-    # scope over a pre-existing population without his word.
+    # deterministic re-route from the sealed claims — was a FOUNDER-LANE
+    # decision, and HE RULED IT on 2026-08-29 at the 4AM council:
+    # "(a) the waiting-clock arm". `triaged` is now in
+    # `escalation.py`'s `_CARD_WAITING_BASES`, so W14-4's birth-age
+    # clock reaches this card and a named human is told. Corrected here
+    # 2026-08-29 by this hand under his exemption — the arm landed the
+    # same night and these words did not follow it until now.
+    # ~~STILL TRUE AND STILL OWED: the clock TELLS someone; it does not
+    # give them a lever. From unratified-`triaged` the only human acts
+    # are `early_not_campus` and `merge`, and both are gated on
+    # `terminals_unblocked`, which the very escalation this arm opens
+    # blocks via `stale_pending`. Named, not smuggled.~~
+    # — DATED LIFT 2026-08-29 (the road-walk door's F-T2; old words kept).
+    # This paragraph was written into this file by the same change that
+    # falsified it: `statespec/model.py` in the same tree already made
+    # `operator_ratify` a human act from `triaged`. **HALF OF IT WAS
+    # ALWAYS FALSE AND HALF OF IT IS STILL OWED, and both halves are
+    # driven rather than reasoned:**
+    #   · THE CARRYING-FORWARD HALF IS CURED. The clock now opens on a
+    #     lever: `ratify()` on a stale unratified-`triaged` card
+    #     SUCCEEDS — measured — because `operator_ratify`'s guard reads
+    #     `base` alone and carries no `terminals_unblocked` clause to be
+    #     blocked by. A human paged about this card can say "yes, this is
+    #     ours, here is what it is" and organ 6 carries it on.
+    #   · THE CLOSING HALF IS STILL OWED, exactly as written. Measured on
+    #     a stale `triaged` card: `dispose_not_campus` → REFUSED,
+    #     `merge` → REFUSED, both by 0115's `stale_blocks_terminals`
+    #     CHECK at the write (never by the vacuous statespec guard this
+    #     paragraph credited — `commit_action`'s own docstring says why).
+    #     A human who reads this card and concludes it is NOT the
+    #     campus's still cannot honestly close it while the clock its own
+    #     escalation opened is running. That is the surviving half of the
+    #     dead end, and it is the founder's.
+    # Named, not smuggled — which is what the old sentence got right.
     return True
 
 
@@ -737,19 +794,38 @@ def _ratified_claims(conn, *, tenant_id: str, card_id: str) -> dict | None:
     store and nowhere else** — no projection table was invented for it. So
     the only honest place to read a ratification is the record that holds
     it. Newest wins. ~~"a card ratified twice (the second correcting the
-    first)"~~ — RETIRED as unreachable the day it was written: after the
-    first ratification the card is `triaged` and `ratify()`'s CAS refuses.
-    The REACHABLE case is the opposite hazard, named rather than guarded:
-    `reopen_verdict_error` returns a card to `triaged` still carrying the
-    ratification that preceded the error, so this read would hand routing a
-    claim a human has since disowned. It has no performer today; the day one
-    is wired, that act owes a fresh ratification.
+    first)"~~ ~~— RETIRED as unreachable the day it was written: after the
+    first ratification the card is `triaged` and `ratify()`'s CAS
+    refuses.~~ — **DATED LIFT 2026-08-29 (the road-walk door's F-T1; the
+    founder's supersession ruling; 0123). Old words kept above because
+    they were the reasoning, and BOTH HALVES OF THEM WENT FALSE:** the
+    2026-08-29 widen put `triaged` into `operator_ratify`'s guard, so the
+    class is REACHABLE — and the CAS does not refuse it, because
+    `TRIAGED → TRIAGED` is a SELF-LOOP and `UPDATE … SET base='triaged'
+    … WHERE base='triaged'` returns rowcount 1. It was driven live: a
+    second ratification succeeded and silently overwrote the first's
+    `urgency='critical', safety_adjacent=True` with `routine/False`.
+    **WHAT GOVERNS IT NOW is not a refusal but a name:** the second and
+    later ratifications of one card seal `claim.reratified` carrying
+    `supersedes_seq`, the chain position of the ratification they replace,
+    plus the superseding human and their typed reason. NEWEST STILL WINS
+    here — that is the ruled behaviour and it is right; what changed is
+    that the record now says what was replaced and why. The read below
+    therefore asks for BOTH words: asking for one while the writer sealed
+    the other would silently revert this organ to OLDEST-wins, which is
+    the same silent overwrite pointing the other way.
+    The OTHER hazard, named rather than guarded and unchanged by that
+    ruling: `reopen_verdict_error` returns a card to `triaged` still
+    carrying the ratification that preceded the error, so this read would
+    hand routing a claim a human has since disowned. It has no performer
+    today; the day one is wired, that act owes a fresh ratification.
     """
     with conn.cursor() as cur:
         cur.execute(
             "SELECT payload FROM spine.events WHERE tenant_id = %s "
-            "AND card_id = %s AND literal = 'claim.ratified' "
-            "ORDER BY seq DESC LIMIT 1", (tenant_id, card_id))
+            "AND card_id = %s AND literal = ANY(%s) "
+            "ORDER BY seq DESC LIMIT 1",
+            (tenant_id, card_id, list(RATIFICATION_LITERALS)))
         row = cur.fetchone()
     return row[0] if row else None
 
@@ -791,15 +867,20 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             # Organ 1 has no such shape (`_understand` always moves a card
             # off `received`), and a door caught the difference. The
             # EXISTS is what makes this window self-clearing.
+            # BOTH ratification words, from the one asked constant the
+            # writer seals with (`triage/ratify.py`): "does this card
+            # carry a ratification" must mean the same thing in all three
+            # places that ask it, or a supersession would answer one and
+            # not the next.
             "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id = %s "
             "AND c.base = 'triaged' AND EXISTS (SELECT 1 FROM spine.events e "
             "WHERE e.tenant_id = c.tenant_id AND e.card_id = c.card_id "
-            "AND e.literal = 'claim.ratified') "
+            "AND e.literal = ANY(%s)) "
             # OLDEST FIRST, by the card's own clock. `card_id` is a random
             # uuid, so ordering by it is arbitrary rather than fair —
             # and fairness here is a person waiting longest.
             "ORDER BY c.created_at LIMIT %s",
-            (tenant_id, RATIFIED_PER_BEAT))
+            (tenant_id, list(RATIFICATION_LITERALS), RATIFIED_PER_BEAT))
         cards = [str(r[0]) for r in cur.fetchall()]
         # COUNTED, NEVER WORKED: a `triaged` card with no ratification is
         # the machine path's own momentary state, or one whose routing
@@ -809,8 +890,8 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             "SELECT count(*) FROM spine.cards c WHERE c.tenant_id = %s "
             "AND c.base = 'triaged' AND NOT EXISTS (SELECT 1 FROM "
             "spine.events e WHERE e.tenant_id = c.tenant_id "
-            "AND e.card_id = c.card_id AND e.literal = 'claim.ratified')",
-            (tenant_id,))
+            "AND e.card_id = c.card_id AND e.literal = ANY(%s))",
+            (tenant_id, list(RATIFICATION_LITERALS)))
         unclaimed = int(cur.fetchone()[0])
     routed = drafted = 0
     failures: list[dict] = []
@@ -837,7 +918,15 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
                 # its first draft credited `override()` as "the door" while
                 # `override()` had zero callers, so this organ's own success
                 # path ended in a state with no exits — the specified
-                # dead-end `ARCHITECTURE.md:1406` names by that name.
+                # dead-end ~~`ARCHITECTURE.md:1406`~~ §5.9's stale-clock
+                # row names by that name *("the old row named a target
+                # state with no exits, a specified dead-end")*. CITE
+                # RE-ANCHORED 2026-08-29: the line number was already 7
+                # off at HEAD and this arc's own §5.7 amendment moved it
+                # 14 further, so it is replaced by the section and the
+                # phrase — `crucible/check_cites.py`'s own lesson, "a
+                # bare line number carries nothing to recover from",
+                # applied to a source-side cite nothing gates.
                 continue
             # The class the human ratified must reach the notice — the same
             # seam `_understand` drops a card's work on if it forgets it
@@ -974,10 +1063,16 @@ def beat(conn, *, tenant_id: str, adapter=None,
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id))
     organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
-    # AFTER THE CHAIN, deliberately: `ratify()` seals `claim.ratified` into
+    # AFTER THE CHAIN, deliberately: `ratify()` seals ~~`claim.ratified`~~
+    # A RATIFICATION WORD (`claim.ratified` first, `claim.reratified`
+    # every time after — 2026-08-29, his supersession ruling; 0123; old
+    # word kept, corrected here by the arc's own cure because this
+    # sentence was not swept when the second word was minted) into
     # `event_staging`, and this organ reads the ratification from
     # `spine.events` — so the fold above is what makes a ratification made
-    # since the last beat visible to the routing on this one.
+    # since the last beat visible to the routing on this one. The read
+    # below asks for BOTH words (`RATIFICATION_LITERALS`), which is why
+    # the correction is to the sentence and not to the code.
     organ("ratified",
           lambda: _route_ratified(conn, tenant_id=tenant_id,
                                   window_at=window_at, now=now),

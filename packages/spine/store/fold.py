@@ -70,6 +70,15 @@ from packages.spine.reasons import has_visible_character
 #: which is the F5 defect one literal over.
 HUMAN_ACT_LITERALS = frozenset({
     "claim.ratified",          # triage/ratify.py — the operator's own verdict
+    # triage/ratify.py (his supersession ruling 2026-08-29; 0123) — the
+    # SECOND and later ratification of one card, which the widened
+    # `operator_ratify` guard made lawful by making TRIAGED → TRIAGED a
+    # self-loop no CAS can refuse. HUMAN for a graver reason than its
+    # sibling: this act is the one that OVERWRITES an earlier named
+    # human's verdict — including `safety_adjacent`, the Q-38 flag that
+    # reaches a person in danger — so a supersession the chain cannot
+    # attribute to a person is precisely the F5 defect at its worst.
+    "claim.reratified",
     # triage/ratify.py — "this is not ours", and REFUSAL IS A VERDICT TOO.
     # Seated HUMAN rather than MIXED deliberately: `REFINEMENT` maps both
     # `early_not_campus` (operator-ratified, ARCHITECTURE §5.9) and

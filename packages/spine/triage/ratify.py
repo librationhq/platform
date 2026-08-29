@@ -45,7 +45,7 @@ from __future__ import annotations
 
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import _action, commit_action
-from packages.spine.statespec.model import Base, CardState
+from packages.spine.statespec.model import REFINEMENT, Base, CardState
 
 #: U4's ratified vocabulary (`understand/contracts.py`) — restated at this
 #: boundary for the reason every sibling restates its column's: a value the
@@ -87,9 +87,84 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
     here would silently un-reach exactly the people the carve-out exists
     for, so the person who owns the verdict declares it.
 
-    Raises `ValueError` if the actor or reason is blank; raises from
-    `commit_action` if the card is not in `triage_review` (the CAS refuses
-    rather than writing over whatever moved it).
+    Raises `ValueError` if the actor or reason is blank, or if the card is
+    standing in a base §5.9 does not allow this act from; raises from
+    `commit_action` if its CAS refuses — since F2 (2026-08-29) the card
+    row's lock makes movement between the read and the write impossible
+    for this act, so the CAS is the wall for every OTHER writer and the
+    belt behind the lock here.
+
+    **TWO LAWFUL BASES since 2026-08-29 (his ⌁, BOOK DELTAS 3 row 5):**
+    `triage_review` — the mind asking for a human — and `triaged`, the
+    unratified limbo his R-1 ruling gave a clock and no lever. From there
+    the only acts were `early_not_campus` and `merge`, both gated behind
+    the very escalation that clock opens. A human can now say "yes, this
+    is ours, here is what it is, carry it on."
+
+    **AND THE SECOND RATIFICATION SAYS SO — `claim.reratified`, his
+    ruling 2026-08-29 on the road-walk door's F-T1; 0123 is the versioned
+    schema act.** That widen made `TRIAGED → TRIAGED` a SELF-LOOP, and a
+    compare-and-swap cannot refuse a self-loop: `UPDATE … SET
+    base='triaged' … WHERE base='triaged'` returns rowcount 1. Driven live
+    before this cure existed, on a throwaway database:
+
+        after ratify #1: triaged ['claim.ratified']
+        SECOND RATIFY SUCCEEDED (no refusal)
+        after ratify #2: triaged ['claim.ratified', 'claim.ratified']
+        organ 6 routes with (newest wins):
+            {'urgency': 'routine', 'safety_adjacent': False}
+
+    Operator A's `urgency='critical', safety_adjacent=True` was SILENTLY
+    overwritten by operator B's `routine/False` — `safety_adjacent` being
+    the very flag the paragraph above says exists so a person in danger is
+    still reached. Given the three shapes (refuse the second · revert the
+    widen · **name the supersession**) the founder ruled the third:
+    *allow the second, but make it explicit — a new event literal that
+    points back at the ratification it supersedes, the way
+    `notice_withdraw_approved` already does.* So the ACT is unchanged —
+    one action, one guard, one effect — and only the WORD moves: first
+    ratification seals `claim.ratified`, every one after seals
+    `claim.reratified` with `supersedes_seq` beside it.
+    `worker.py::_ratified_claims` keeps NEWEST-WINS, which is right; what
+    changed is that the record now says what was replaced, by whom, and
+    why, instead of the older claim vanishing.
+
+    **THE POINTER IS `seq`, NOT `event_id`, and the reason is the reader's
+    not ours.** `verifier/EXPORT_FORMAT.md` puts `seq` INSIDE the
+    canonical bytes every row hash covers, and says of the other one:
+    *"`event_id` is **not** part of the canonical bytes, and it is hashed
+    nowhere else either… It is a transport identifier"*, so *"a relabel
+    applied consistently to both tables is invisible to the proof"*. A
+    pointer a reader-side verifier cannot resolve against proof-bound
+    content is decoration. NO NEW COLUMN either — the payload suffices,
+    exactly as ruling ② put the claims there. **~~The one honest gap~~ THE
+    COMMON CASE, named rather than papered over** (RE-SIZED 2026-08-29,
+    the arc's own door F1; old words struck — it was called a gap while
+    the code was not even taking it): `seq` is assigned at FOLD time
+    (`store/fold.py`), so a supersession staged while the act it replaces
+    is ITSELF still staged-and-unfolded carries `supersedes_seq: None` —
+    the chain has not placed that act yet, and a number invented for it
+    would be the false record this arc exists to refuse. The fold runs on
+    a 30-second beat (`worker.py`'s `BEAT_SECONDS`), so **every
+    self-correction inside one beat carries a null pointer.** That is not
+    an edge; it is what a hurried operator's second thought looks like,
+    and the reader-side rule for resolving it is specified in
+    `verifier/EXPORT_FORMAT.md` rather than left in this docstring where
+    no reader of a bundle will ever meet it.
+
+    ~~Fold order preserves stage order, so the superseded act is still the
+    card's immediately-preceding ratification event by `seq` in any bundle
+    carrying both.~~ — CORRECTED 2026-08-29 (the same door): that promises
+    more than the data supports. The fold orders `ORDER BY created_at,
+    staging_seq` and `created_at` DEFAULTs to `now()` = TRANSACTION START,
+    so it preserves stage order WITHIN one transaction and only within
+    one. Two operators correcting one card concurrently both BEGIN before
+    either takes this act's row lock, so the fold can seat the SECOND
+    operator's act at a LOWER `seq` than the first's — measured. The
+    immediately-preceding-ratification rule is therefore a RESCUE, sound
+    on the single-writer path that produces almost every null and not a
+    guarantee under concurrency; EXPORT_FORMAT.md says exactly that to the
+    reader who has to apply it.
     """
     _named(actor_ref, "a ratification")
     _reasoned(reason, "a ratification")
@@ -112,6 +187,12 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
         "entities": [entity_ref],
         "urgency": urgency,
         "safety_adjacent": bool(safety_adjacent),
+        # AS TYPED. No `.strip()` anywhere on this path, edge to store: a
+        # padded visible reason is lawful and is sealed byte-for-byte the
+        # way the operator wrote it. `reasons.py`'s own law — "refuse or
+        # accept, never silently mutate" — and a guard that quietly
+        # deleted characters out of a sentence about to be sealed would be
+        # the same false record by a politer route.
         "ratification_reason": reason,
         # THE ACTOR IS A NAMED HUMAN, never a system job — the whole point
         # of this act. `route/apply.py` seals `system_job` everywhere the
@@ -119,8 +200,140 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
         # tell those two apart forever.
         "_actor": {"type": "human", "ref": actor_ref},
     }
-    commit_action(conn, tenant_id, card_id, "operator_ratify", payload,
-                  expect_base="triage_review")
+    # WHICH base this card is standing in — READ, then re-asserted by the
+    # CAS. `commit_action` takes ONE base (it builds `Base(base_now)` and
+    # puts that value in the WHERE clause), so a tuple would be a type
+    # error dressed as a widening. The pattern is `dispose_not_campus`'s,
+    # for the same reason: the read is a LAWFULNESS check, never the
+    # authority — and here it runs under the card row's lock (F2, below),
+    # so nothing can move the card between this read and the write; the
+    # CAS re-asserted at the write is the wall for every OTHER writer,
+    # belt behind the lock on this path.
+    #
+    # AND — **THE ONE PRE-READ THAT IS NOT A SECOND SPELLING OF THE CAS**
+    # (his supersession ruling, 2026-08-29; 0123): whether this card is
+    # ALREADY ratified. A CAS re-asserts a card's BASE, and this act's own
+    # widened edge is `TRIAGED → TRIAGED` — a self-loop, where the base
+    # before and after are the same value and there is nothing for a CAS
+    # to disagree with. "Has this card been ratified before" is not a fact
+    # about the base at all, so no compare-and-swap in any spelling can
+    # answer it. Both halves in ONE round trip: the newest ratification
+    # already IN THE CHAIN (its `seq` — the pointer), and whether one is
+    # STAGED AND NOT YET FOLDED (which has no `seq` to point at, and would
+    # otherwise let two acts inside one beat both call themselves the
+    # first).
+    #
+    # **AND THAT ROUND TRIP IS NOW INSIDE THE WRITE'S OWN TRANSACTION,
+    # UNDER THE CARD ROW'S LOCK — the arc's own door, F2, 2026-08-29.**
+    # ~~the pre-read ran on its own autocommit round trip before
+    # `commit_action` opened `conn.transaction()`~~ — and because
+    # `TRIAGED → TRIAGED` is a self-loop the CAS returned rowcount 1 for
+    # BOTH racers, so nothing anywhere refused the loser. Driven, two
+    # threads released off a `threading.Barrier` onto one `triaged` card
+    # with no ratification:
+    #
+    #     outcomes: {'operator-B': 'OK', 'operator-A': 'OK'}
+    #     seq 1 claim.ratified operator-B routine  /false  (no pointer)
+    #     seq 2 claim.ratified operator-A critical /true   (no pointer)
+    #
+    # Two `claim.ratified`, no `claim.reratified`, no pointer — the F-T1
+    # harm intact THROUGH the cure that named itself its end. (Same class
+    # on an already-ratified card: two `claim.reratified` pointing at the
+    # same predecessor and neither at the other, measured in the same
+    # run.) **It is the WIDEN's defect, not the supersession's** — the
+    # control leg proved it at diagnosis: the same race, run then from
+    # `triage_review`, refused the loser by CAS, because that edge is not
+    # a self-loop. The arc claimed to close it, so it is cured here —
+    # both legs now serialize on this lock, and the race's loser seals a
+    # named supersession instead of dying on the CAS.
+    #
+    # `SELECT … FOR UPDATE` on the card, inside the same transaction as
+    # the write, is the whole fix: the row lock makes the read that
+    # decides the WORD and the POINTER unovertakeable, and psycopg
+    # nests `commit_action`'s own `conn.transaction()` as a SAVEPOINT
+    # inside this one (measured on psycopg 3.3.4 — an inner rollback
+    # leaves the outer alive, and the outer `BEGIN` really is issued on
+    # an autocommit connection), so §5.7's one-transaction law is
+    # untouched. Measured: the waiting racer blocks on the lock 1.02s
+    # behind a holder that sleeps 1.0s.
+    #
+    # **WHAT THIS DOES NOT FIX, said plainly.** The lock serializes the
+    # DECISION, not the CHAIN ORDER. `event_staging.created_at` defaults
+    # to `now()` = TRANSACTION START (0096/0093's ruled ordering), and
+    # both racers BEGIN before either takes the lock — so the fold's
+    # `ORDER BY created_at, staging_seq` can seat the second operator's
+    # act at a LOWER `seq` than the first operator's. The words stay
+    # right (exactly one `claim.ratified`); the chain positions can
+    # invert. Curing that means changing what the fold orders by, which
+    # is a shipped migration's ruled semantics and a bigger act than
+    # this cure. It is disclosed in `verifier/EXPORT_FORMAT.md` where a
+    # reader meets it, and witnessed in `test_triage_exits.py`.
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s FOR UPDATE", (tenant_id, card_id))
+            row = cur.fetchone()
+            cur.execute(
+                "SELECT (SELECT max(seq) FROM spine.events "
+                "        WHERE tenant_id = %s AND card_id = %s "
+                "          AND literal = ANY(%s)), "
+                "       (SELECT count(*) FROM spine.event_staging "
+                "        WHERE tenant_id = %s AND card_id = %s "
+                "          AND folded = false AND literal = ANY(%s))",
+                (tenant_id, card_id, list(RATIFICATION_LITERALS),
+                 tenant_id, card_id, list(RATIFICATION_LITERALS)))
+            sealed_seq, staged_count = cur.fetchone()
+        if row is None:
+            raise ValueError(
+                f"card {card_id!r} is not readable in this campus — "
+                "there is nothing to ratify")
+        base = row[0]
+        if base not in _RATIFY_BASES:
+            raise ValueError(
+                f"a card in {base!r} cannot be ratified; §5.9 allows it from "
+                f"{_RATIFY_BASES!r}. `triage_review` is the mind asking for a "
+                "human; `triaged` is the unratified limbo his 2026-08-29 "
+                "ruling gave a clock and this act gives a lever")
+        literal = RATIFICATION_LITERALS[0]
+        if sealed_seq is not None or staged_count:
+            literal = RATIFICATION_LITERALS[1]
+            # THE POINTER, and `None` is an answer rather than a hole:
+            # ~~the prior act is staged and the chain has not placed it
+            # yet.~~ — CORRECTED 2026-08-29 (the arc's own door, F1; old
+            # words kept, because the sentence said what this line was
+            # SUPPOSED to do and the LINE was the liar). The line read
+            # `payload["supersedes_seq"] = sealed_seq` unconditionally,
+            # and `sealed_seq` is `max(seq)` over FOLDED ratifications
+            # ONLY. `staged_count` was fetched on the same round trip and
+            # used only to choose the WORD, never to qualify the POINTER.
+            # So a card carrying one FOLDED ratification and a second act
+            # STAGED-but-unfolded sealed its THIRD act pointing at the
+            # FIRST. Driven through `ratify()` and `fold_staging()` on a
+            # throwaway database, NO concurrency:
+            #
+            #     seq 1  claim.ratified    operator-A  routine  /false
+            #     seq 2  claim.reratified  operator-B  critical /TRUE  → 1
+            #     seq 3  claim.reratified  operator-C  routine  /false → 1
+            #
+            # The record says C superseded A. C superseded **B** — the act
+            # that set `safety_adjacent=True`. A reader following pointers
+            # concludes B's `True` was never superseded while the organ
+            # routes with C's `False`: this arc's own harm one layer in,
+            # and WORSE than the disclosed null, because a null invites
+            # the rescue rule and a wrong number is trusted. Reachable on
+            # the ordinary production route — two corrections inside one
+            # 30-second fold beat, on a card ratified in an earlier beat.
+            # The cure is the variable already in hand: a STAGED
+            # predecessor has no chain position, so the honest answer for
+            # it is `None`.
+            #
+            # Never `event_id` — EXPORT_FORMAT.md binds `seq` inside the
+            # canonical bytes and calls `event_id` a transport identifier
+            # the proof does not cover, so it is the one of the two a
+            # reader-side verifier can actually resolve.
+            payload["supersedes_seq"] = None if staged_count else sealed_seq
+        commit_action(conn, tenant_id, card_id, "operator_ratify", payload,
+                      expect_base=base, literal=literal)
 
 
 def _lawful_bases(action_name: str) -> tuple[str, ...]:
@@ -142,6 +355,26 @@ def _lawful_bases(action_name: str) -> tuple[str, ...]:
 #: created a worse one. A human must always be able to say "this is not
 #: ours", from wherever the card is standing.
 _NOT_CAMPUS_BASES = _lawful_bases("early_not_campus")
+
+#: **ASKED, NEVER HARDCODED — the same law, applied to this act.** The
+#: first cut wrote `expect_base="triage_review"` as a literal, which is
+#: the second copy of a state machine this module's header forbids. When
+#: his 2026-08-29 ⌁ widened the guard to reach `triaged`, a literal would
+#: have silently kept the old door while the statespec advertised a new
+#: one. This asks.
+_RATIFY_BASES = _lawful_bases("operator_ratify")
+
+#: **THE TWO WORDS THIS ACT MAY SEAL — ASKED FOR THE SAME REASON THE
+#: BASES ARE** (`REFINEMENT` is the H-5 map: each action → the real §5.7
+#: literals its runtime transaction seals). Order is the model's own and
+#: is load-bearing: `[0]` is the first ratification, `[1]` the
+#: supersession his 2026-08-29 ruling minted (0123). A hand-written pair
+#: here would be the second copy of a vocabulary — the same defect one
+#: constant up, one namespace over. PUBLIC because `worker.py` reads the
+#: chain back with exactly this set and the two must never drift: a read
+#: that asked for one word while the writer sealed the other would hand
+#: routing the ratification a human has since superseded.
+RATIFICATION_LITERALS = REFINEMENT["operator_ratify"]
 
 
 def dispose_not_campus(conn, *, tenant_id: str, card_id: str,

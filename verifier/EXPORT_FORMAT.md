@@ -1,11 +1,20 @@
 # The Libration sealed-export format
 
 This is the file format `verify_libration_export.py` reads. It is specified
-here from the reader's side: everything below is a rule the verifier actually
-enforces, and nothing below is a promise the verifier does not check. A
-bundle that follows this spec and whose record is intact verifies GREEN on
-anyone's machine; a bundle that deviates fails with a named layer, or is
-refused as UNUSABLE before any verdict is rendered.
+here from the reader's side: ~~everything below is a rule the verifier
+actually enforces, and nothing below is a promise the verifier does not
+check.~~ — NARROWED 2026-08-29, old words kept: every rule below **is** one
+the verifier enforces, with exactly one exception, and that exception is
+marked as one. The penultimate section, *Reading a supersession*, describes what a
+`payload` field means; the verifier treats `payload` as opaque and checks
+none of it. It is written down anyway because the alternative was worse — a
+rule a reader must apply to interpret the record, living only in the
+producer's source where no reader of a bundle would ever meet it. Nothing
+below is a promise the verifier does not check **except what that section
+says it does not check, in its own first paragraph.** A bundle that follows
+this spec and whose record is intact verifies GREEN on anyone's machine; a
+bundle that deviates fails with a named layer, or is refused as UNUSABLE
+before any verdict is rendered.
 
 ## The file
 
@@ -49,7 +58,7 @@ travels even when the reader cares about one card.
 | `literal`         | string          | the event's name                                 |
 | `actor_type`      | string          | who acted (e.g. `"system"`, `"human"`)           |
 | `actor_ref`       | string or null  | which actor                                      |
-| `payload`         | JSON value      | the event's data, as recorded                    |
+| `payload`         | JSON value      | the event's data, as recorded (opaque to the verifier; see *Reading a supersession*) |
 | `canonical_bytes` | base64          | the exact bytes that were hashed                 |
 | `prev_hash`       | base64 or null  | the previous row's hash; null at genesis         |
 | `row_hash`        | base64          | this row's hash                                  |
@@ -180,6 +189,72 @@ obtained **out of band** — exactly as the CA bundle is — and passed to the
 verifier as `--head SEQ:ROWHASH_HEX`. Without it the verdict still renders,
 but says `HEAD NOT PINNED` rather than claiming a completeness the file
 cannot prove.
+
+## Reading a supersession — `payload`, which the verifier does not check
+
+**This section is the spec's one unenforced part, and says so before it says
+anything else.** The verifier never interprets `payload`: it appears in
+`verify_libration_export.py` exactly once, inside the canonical envelope it
+re-serializes. The proof *binds* these bytes — change a `supersedes_seq` and
+CANONICAL fails — but no layer reads them. What follows is what the bytes
+MEAN, for a reader who has a bundle and needs to know which verdict replaced
+which.
+
+**`claim.ratified` and `claim.reratified`.** A card's triage claims — its
+issue class, its resolved entity, its urgency, and `safety_adjacent` — are
+settled by a named human. The FIRST such act on a card seals
+`claim.ratified`. Every later one seals `claim.reratified`: a human
+replacing the earlier verdict, carrying their own name in `actor_ref` and
+their own typed `ratification_reason` in the payload. Both survive; the
+store is append-only and nothing is overwritten. **The claims in force on a
+card are those of the ratification event with the highest `seq`.**
+
+**`supersedes_seq`.** Present only on `claim.reratified`. It is the `seq` —
+the chain position, which the canonical bytes bind — of the ratification
+this act replaces. Deliberately not `event_id`: `event_id` is a transport
+identifier no digest covers (see `events[]` above), so a pointer written in
+it would be a pointer the proof does not hold still.
+
+**`supersedes_seq: null` is COMMON, not exceptional.** `seq` is assigned
+when the producer folds staged events into the chain, on a 30-second beat. A
+supersession staged while the act it replaces is *itself* still unfolded has
+no chain position to point at, and seals `null` rather than a number
+invented for it. Every self-correction inside one beat looks like this. A
+null means *"my predecessor had no `seq` yet when I was written"*; it never
+means *"there is no predecessor."*
+
+**The rule for resolving a null.** On the card carrying the
+`claim.reratified` event at `seq = S`, the act it superseded is the
+ratification event — `claim.ratified` or `claim.reratified` — with the
+greatest `seq` strictly less than `S`. If the card carries none, the bundle
+is incomplete for that card and the pointer is unresolvable.
+
+**What that rule cannot guarantee, precisely.** It names the ratification
+immediately previous *in the chain*, which is the act the operator was
+correcting only when chain order matches the order the operators acted. The
+two can differ. The producer folds staged events in `(created_at,
+staging_seq)` order, where `created_at` is the staging transaction's START
+time — so two operators correcting the same card concurrently, both of whom
+began before either reached the producer's serialization point, can be
+sealed in the opposite order to the order they acted. Measured on the
+producer, not reasoned: a race between two operators on one card sealed the
+SECOND operator's `claim.reratified` at a LOWER `seq` than the first
+operator's `claim.ratified`. Exactly one act still seals `claim.ratified`
+(the producer serializes that decision under a row lock), so the WORDS stay
+right; the ORDER can invert. Under such an inversion the rescue rule
+applied to a null names an act that came after rather than before, or names
+nothing at all — and "highest `seq` wins" names the earlier operator's
+claims.
+
+So, stated plainly rather than promised away: a **non-null**
+`supersedes_seq` is exact, and is the pointer to trust. The rescue rule for
+a **null** is sound on the single-writer path — one operator correcting
+their own card inside one beat, which is where nearly every null comes from
+— and is a RESCUE, not a proof. A reader who needs certainty should treat a
+null on a card whose ratifications may have been concurrent as UNRESOLVED
+rather than guessing. Nothing in this format records the wall-clock order in
+which humans acted; `seq` is the only order the proof binds, and this
+paragraph exists so no reader mistakes the one for the other.
 
 ## What the producer refuses to mint
 

@@ -834,7 +834,16 @@ export function ConsoleShell() {
               RAIL, not section order): whether the queue belongs above
               the quarantine on a storm day is an unfiled ordering
               question this comment raises and does not answer (docketed in
-              the R-4 fix_plan banner for his sweep). Like the siblings it is
+              the R-4 fix_plan banner for his sweep).
+              RULED at the 4AM council, 2026-08-29 — "storm above
+              quarantine on storm days" (his words; recorded here by the
+              build as his scribe). The order below is the CALM order and
+              is the ruled default only while the storm is not real. The
+              storm-day swap is a BUILD this comment does not perform: the
+              shell cannot tell calm from storm at this line — the queue
+              read that would say so is fetched one mount down, never up
+              here. Named, not smuggled: until that arc lands, a real
+              storm renders in calm order. Like the siblings it is
               a READ and stands whether or not anyone is signed in; its
               rows offer no acts (the act ceremonies are their own arc,
               in the escalations grammar, with the seat's name). */}

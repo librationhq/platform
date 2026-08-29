@@ -1071,6 +1071,15 @@ GATES: list[tuple[str, str]] = [
 # covenant layer being a NAMED, separately-verdicted surface instead of a line
 # item inside a 1,500-test suite — and of AC-8's "actually EXECUTED" being
 # observable. Collapse it only if the cost is measured, never to shorten output.
+#
+# AMENDED 2026-08-29 (this ceremony). The three counts above — "Three had a
+# real referent … Three had none", "The three waived checks", "the three
+# wired rows" — describe 2026-08-19 and are KEPT EXACTLY AS WRITTEN, because
+# this file corrects by appending and never by rewriting. AS OF TODAY IT IS
+# FOUR WIRED AND TWO WAIVED: `policy-floors` was wired the hour its debt was
+# paid, per the record on its own row below, and its assertions join the ones
+# that execute twice per gate. SIX STILL STAY DECLARED, so AC-8's
+# "6 GATE_CHECKS × 4" arithmetic holds and FLOORS_SHA256 does not move.
 GATE_CHECKS: list[tuple[str, str]] = [
     # WIRED: asserts a notice's owner_ref, its approval (approver_ref + reason
     # + approved_at) and its expiry — E3.4's "every notice carries owner,
@@ -1081,7 +1090,17 @@ GATE_CHECKS: list[tuple[str, str]] = [
     # action plane except through the typed decision layer (E5.2 — the
     # injection firewall, by architecture)" — including the ValidationError leg.
     ("action-plane-typed",  "python3 -m unittest packages.spine.tests.test_understand"),
-    ("policy-floors",       "<floors test: the 4 ratified floors fail closed (E5.3)>"),
+    # WIRED 2026-08-29 (the batched §22 re-seal, D-123 ruling 6): E5.3's four
+    # floors asserted AS A SET — the exact command this row has always claimed —
+    # under a totality binding (no floor without a probe, no probe without a
+    # declared floor) with per-floor names, so a RED says WHICH floor fell. The
+    # probes drive real Postgres for the floors whose rules live in schema, in a
+    # grant and in a policy row. Landed by D-121; floor 3's schema half by D-124.
+    # WIRED IN PLACE, NOT MOVED TO GATES: the row stays declared here because
+    # six is load-bearing — AC-8's "24 oracle meta-tests (6 GATE_CHECKS × 4)" is
+    # pinned under FLOORS_SHA256, and CONTINUITY_CHARTER's campaign-done ("the
+    # six GATE_CHECKS wired and proven to have executed") must stay reachable.
+    ("policy-floors",       "python3 -m unittest packages.spine.tests.test_policy_floors"),
     # WIRED: the static repo-wide person-data scan (no person-data LITERAL in
     # the tree) plus its runtime companion (no person-data reaches the model in
     # a prompt built from live data). Both read `packages/spine/pii.py`, so
@@ -1102,15 +1121,20 @@ GATE_CHECK_WAIVERS: dict[str, str] = {
         "Judge-Agent charter as owed before the first feature that can judge a "
         "person. The waiver lifts in the act that builds that surface — a judgment "
         "the machine can make is what Gate 1 exists for, and may not ship unguarded.",
-    "policy-floors":
-        "WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. "
-        "E5.3's four floors — no silent suffering · reporter shield · no unbounded "
-        "verdicts · stale-silence escalation — have partial, scattered coverage "
-        "(the reporter shield lives in a migration view; the standing 911 line has "
-        "a deletion guard), but NO command asserts the four failing closed as a "
-        "set, which is what this row claims. Pointing it at a smaller test under a "
-        "bigger name would be worse than the debt. E5.3's own Check — 'the floors "
-        "have permanent tests' — is OWED, and is visibly owed on every run.",
+    # "policy-floors" — WAIVER RETIRED 2026-08-29. HIS RULING (Eighth Council
+    # ruling 6, re-affirmed with the §22 re-seal risk seen); THIS HAND EXECUTED
+    # it under his 2026-08-29 exemption, on his live command — his word, not his
+    # keystrokes, and the record says so rather than dressing one as the other.
+    # The 2026-08-19 amendment-1 text said the debt was "OWED, and visibly owed
+    # on every run": D-121 landed `test_policy_floors.py` — the four floors
+    # failing closed AS A SET, the command this row always claimed — and D-124
+    # made floor 3's second half real in schema (0112). The row above is WIRED
+    # and now EXECUTES.
+    # THE FORM MATTERS, AND THE SHEET'S FIRST OPTION WOULD HAVE BROKEN IT: a
+    # struck "retire-form" left as a VALUE here keeps the label in this dict, and
+    # the runner below filters every waived label OUT of execution. The row would
+    # have printed a retirement sentence while never running — the fail-open
+    # wearing a new hat, which the comment above this dict refuses by name.
     "exit-drill":
         "WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. "
         "There is no deployment, no infrastructure to rebuild and no restore "
@@ -1371,6 +1395,33 @@ jobs:
           SPINE_SHARD_INDEX: ${{ matrix.shard }}
         run: python evals/run_evals.py
 
+  # THE CONSOLE'S OWN WITNESSES — wired 2026-08-29 by the Ninth Council's
+  # ruling 2 (the maximal ceremony); his ruling, this hand's execution under
+  # his 2026-08-29 exemption. They had NEVER run in CI before this job
+  # (the crucible manifest's V-O02). MEASURED AT WIRING, not quoted from the
+  # sheet: 226 tests across 9 files, 24.3s, all green (`npx vitest run` in
+  # `web/`, 2026-08-29). The sheet said 191/7; measured at wiring it is 226/9,
+  # and the measured number is what a sealed byte may carry. One job, not sharded: the
+  # whole suite runs in well under a minute. vitest is a devDependency and is
+  # named directly rather than through `npm test`, so this workflow states
+  # exactly what executes.
+  web-tests:
+    name: console witnesses (vitest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the console's dependencies
+        run: npm ci
+        working-directory: web
+      - name: The console's witnesses must be green
+        run: npx vitest run
+        working-directory: web
+
   # THE ONE STABLE CONTEXT. Branch protection names THIS, not six matrix legs
   # that renumber the moment the shard count changes. `needs.gates.result` is
   # the aggregate of every leg — `success` only when all six were green — and
@@ -1382,7 +1433,7 @@ jobs:
   success-condition:
     name: success-condition (the oracle)
     runs-on: ubuntu-latest
-    needs: gates
+    needs: [gates, web-tests]
     if: always()
     steps:
       - name: Every shard must be green
@@ -1396,8 +1447,19 @@ jobs:
             echo "  carries no verdict of its own."
             exit 1
           fi
-          echo "✓ all six shards green — the suite's verdict, which no single"
-          echo "  shard is entitled to print."
+          web='${{ needs['web-tests'].result }}'
+          echo "the console's own witnesses: $web"
+          if [ "$web" != "success" ]; then
+            echo "✗ the console's witnesses did not come back green ($web)."
+            echo "  Open the 'console witnesses (vitest)' job above. A"
+            echo "  skipped or cancelled result is NAMED here and refused,"
+            echo "  never allowed to read as a pass — adding a job to"
+            echo "  needs: without judging its result here would have made"
+            echo "  this gate decorative."
+            exit 1
+          fi
+          echo "✓ all six shards green AND the console's witnesses green —"
+          echo "  the suite's verdict, which no single job is entitled to print."
 
   ai-review:
     name: AI code review (advisory)
@@ -1432,6 +1494,8 @@ __pycache__/
 
 # Session-orientation markers (E8.1 hook; per-machine)
 .claude/.oriented/
+.env
+*.env
 ```
 <!-- EXECUTABLE: .gitignore END -->
 
@@ -2108,7 +2172,7 @@ Extend by precedent; ambiguous cases resolve as judgment (E2.4 — when unsure, 
 - Impact law: E16.5; the P-severity ladder values: P1 response ≤7 days · P2 ×3 consecutive → P1.
 - **Covenant file pin (2026-07-08 P0 resolution):** `1_Truth/1_Vision.md` — pinned sha256 `19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0` (whole file, post-Amendment-3 text; re-pinned 2026-07-30 at Vision Amendment 3 — prior pins `8bf3546d…` A2 2026-07-29 · `8dff0fc1…` A1 2026-07-08). Re-pinned here, dated, at each ratified amendment; any drift without a ratified re-pin is a witness P0.
 - **Machinery pin (v1.12; re-pinned v1.23 — prior pins `2f9462e3…` v1.13 · `9632e51b…` v1.14 · `9e7e64b7…` v1.15 · `712775bb…` v1.16 · `ed44c91b…` v1.17 · `d59c532e…` v1.18–v1.21 · `677d83ce…` v1.22):** E9.2 · E9.3 · E16.2 · E16.5 · E17.1 (E9.2 joins the perimeter at v1.15 — it defines 'beyond caps', the irreversible classes' own predicate) — section-concatenation sha256 (concatenated in DOCUMENT order: E9.2 → E9.3 → E16.2 → E16.5 → E17.1) **`5d65833a1b798c8d3dd2ab7d5a72e23a3c33147984bed1f8ada8183adb323a5c`**, mirrored in `verify-pins.sh` (MACHINERY_SHA) and run at the vault's pre-commit hook; drift between this row, the guard, or the sections without a ratified re-pin = witness P0. The sections that judge the machine are guarded like the covenant that binds it.
-- **§22 executable manifest — SEALED BY THE FOUNDER'S HAND, repo-keyed (v1.21, 2026-08-19; `1_Truth/decisions/2026-08-19-resolution-FO-1-the-oracle-anchor.md` orders 1–3, as amended and completed by `…-amendment-1-the-four-rulings-the-seal-act-needed.md`, and RE-SEALED the same day under `…-amendment-2-the-gate-runs-its-shards-in-parallel.md`):** repo **`librationhq/platform`** — canonical-manifest sha256 **`a9a1127ff7ffd8ff1919db49a369ccbbc9e33af531cca32796a00a24e0d09ef1`**, mirrored in that repo's enforcement root `evals/check_pins.py` as `CANON_SECTION22_SHA256` and verified on every run against §22's *content* (fixed path, drift-guard extraction, per-block diff printed on mismatch, non-zero exit). **The seal's own history, whole, because a number that moved and shows one value is the record this act exists to refuse:** SEALED 2026-08-19 at `fc30223b…` (the set as it stood at tip `f4a7001`) → re-sealed in that act at `e89d9400…`, **which never became law — an independent door REFUSED the act on four findings** → RE-SEALED at `e95023b3…` after the founder's four rulings → **RE-SEALED at the value above** under amendment 2 (vault `780d9bf`), his ruling *matrix the shards as parallel CI jobs*, recorded before the workflow was touched: CI had collapsed the suite to ONE shard and returned `spine-statespec: ✗ TIMEOUT` against the ruled 1800s cap, and raising the cap was weighed and refused because it preserves the very serial/parallel divergence that hid a partition-dependent defect for the length of the campaign. **Two blocks move together and neither is meaningful alone** — the workflow gains a six-way matrix plus one aggregating context, and `statespec_shards.py` gains the `SPINE_SHARD_INDEX` knob that matrix drives, so CI runs a slice of *this runner's own partition* rather than a second scheme. The blocks it seals, printed so any reader can recompute the number without asking us: `0e85cf39…  .github/workflows/ai-code-gates.yml` · `37934f7c…  .gitignore` · `7b8fb475…  evals/run_evals.py` · `581bd90c…  evals/statespec_shards.py` · `b80673ab…  loop.sh`. **What it buys, at its true size: the motion becomes VISIBLE and REVIEWABLE, not impossible** — a second file and a diffable hash change, semantic by definition under E17.1 v1.18, therefore a reviewed act with an arc. The door drove the stronger claim and returned green; the honest smaller one stands. **NOT mirrored in `verify-pins.sh`:** the vault master holds only templates, so there is nothing here for that guard to hash; what it guards instead is that a template is never proposed over a traveler's live gate (`test-refresh-proposal.sh`). **Three repos are UNSEALED** — Demo, Website, Design System each carry their own §22 and no row here; each is a repo where §22 is unpinned until its own seal lands. **Mirrored to the master 2026-08-20 (v1.23) — the traveler is the authority for its own seal; the master's row had lagged one re-seal (e95023b3 → a9a1127f), found by the v1.22 traveler-refresh (PR #5's door).**
+- **§22 executable manifest — SEALED BY THE FOUNDER'S HAND** (kept, because it is true of every seal in the chain below up to and including `a9a1127f…`; **for the 2026-08-29 re-seal at the end of that chain the precise words are HIS RULING, THIS HAND'S KEYSTROKES** — the machine typed these sealed bytes under his written 2026-08-29 exemption for the mechanics, an instrument seated in a session separate from the one that used it at `evals/records/door-the-road-walk-2026-08-29.md`)**, repo-keyed (v1.21, 2026-08-19; `1_Truth/decisions/2026-08-19-resolution-FO-1-the-oracle-anchor.md` orders 1–3, as amended and completed by `…-amendment-1-the-four-rulings-the-seal-act-needed.md`, and RE-SEALED the same day under `…-amendment-2-the-gate-runs-its-shards-in-parallel.md`):** repo **`librationhq/platform`** — canonical-manifest sha256 **`631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983`**, mirrored in that repo's enforcement root `evals/check_pins.py` as `CANON_SECTION22_SHA256` and verified on every run against §22's *content* (fixed path, drift-guard extraction, per-block diff printed on mismatch, non-zero exit). **The seal's own history, whole, because a number that moved and shows one value is the record this act exists to refuse:** SEALED 2026-08-19 at `fc30223b…` (the set as it stood at tip `f4a7001`) → re-sealed in that act at `e89d9400…`, **which never became law — an independent door REFUSED the act on four findings** → RE-SEALED at `e95023b3…` after the founder's four rulings → RE-SEALED at `a9a1127f…` under amendment 2 (vault `780d9bf`), his ruling *matrix the shards as parallel CI jobs*, recorded before the workflow was touched: CI had collapsed the suite to ONE shard and returned `spine-statespec: ✗ TIMEOUT` against the ruled 1800s cap, and raising the cap was weighed and refused because it preserves the very serial/parallel divergence that hid a partition-dependent defect for the length of the campaign. **Two blocks move together and neither is meaningful alone** — the workflow gains a six-way matrix plus one aggregating context, and `statespec_shards.py` gains the `SPINE_SHARD_INDEX` knob that matrix drives, so CI runs a slice of *this runner's own partition* rather than a second scheme. → **RE-SEALED 2026-08-29 at the value above** — THE BATCHED §22 CEREMONY (`sheets/CEREMONY_DIFFS.md`). **HIS RULING, THIS HAND'S KEYSTROKES**, said plainly because the difference between an exemption and a forgery is whether the record admits it: he ruled the ceremony (**D-123 ruling 6**, re-affirmed with the §22 re-seal risk seen) and the web job (**the Ninth Council's ruling 2**); the keystrokes on these sealed bytes were the machine's, under his written 2026-08-29 exemption for the mechanics — an instrument that lived only inside the change it authorized until he confirmed it in a separate session and ruled *“Yes — seat it, then cure”*, **seated at `evals/records/door-the-road-walk-2026-08-29.md`**; that seating repairs the authority and does not repair the ordering, which stands as the record. **THREE blocks move.** `evals/run_evals.py` — the `policy-floors` GATE_CHECK **wired in place and its waiver entry RETIRED**, because the waiver had gone FALSIFIED: it claimed the floors had only “partial, scattered coverage” while a real test ran against real Postgres, and a retire-form left as a dict *value* would have kept the label waived, since the runner filters waived labels out of execution — the row would have printed its own retirement while never running. `.github/workflows/ai-code-gates.yml` — the console's 226 witnesses across 9 files wired into CI as a `web-tests` job for the first time, and `success-condition` taught to REFUSE their red, skipped, and cancelled alike, because a job added to `needs:` whose result no step reads is a decorative gate. `.gitignore` — `.env`/`*.env`, the funded key's protection promoted out of one machine-local exclude. **AND THIS ROW WAS FOUND LAGGING BY THE AUDIT OF THAT SAME WALK** (`evals/records/door-the-road-walk-2026-08-29.md`, DOOR 1 — THE SEAL, finding F-S1, FATAL): the ceremony moved the enforcement root to the value above and left this row printing `a9a1127f…` beside three superseded block hashes, so for the length of that walk the registry showed one value while the seal it registers showed another — **precisely the thing this row's own opening sentence exists to refuse, committed by the act that wrote it**, and witnessed by nothing: `test_section22_seal.py` never compares this row to the constants, so the drift would have survived a green CI run indefinitely. Cured here by EXTENSION, never by erasure — every word above stands, for the reason it was right. **PRECISELY, BECAUSE THIS ROW OF ALL ROWS OWES PRECISION (disclosed 2026-08-29 by the cure's own door):** ~~three words were substituted IN PLACE rather than appended, and no fact was lost by any of them — `**RE-SEALED at the value above**` became `RE-SEALED at `a9a1127f…``, and `The blocks **it** seals` became `The blocks **the value above** seals`. Both were forced: "the value above" had pointed at `a9a1127f…` and now points at `631793ab…`, so leaving those five words untouched would have minted a NEW falsehood inside the very chain this cure exists to make true. A phrase whose referent moves is not a fact that can be preserved by leaving it alone. The substitutions are named here rather than left for a reader to find, because "every word above stands" said without this clause would itself be the kind of unqualified self-claim this row exists to refuse.~~ — **DATED CORRECTION 2026-08-29 (the micro-door on that cure pass, findings F1 · F6 · F7 · F8): the struck disclosure was INCOMPLETE, and its central claim was FALSE.** Struck rather than rewritten, on this row's own law. A word-level diff of this row against `git show HEAD:3_Engineering.md`, re-run by this hand before a word of the replacement was written, returns **SIX** in-place substitution sites; the struck clause named TWO, mis-quoted one of those two, and counted wrong twice. **THE COMPLETE OLD-SIDE ENUMERATION.** **(1) THE HEADLINE DIGEST — unnamed by the struck clause, and the reason "no fact was lost" was false.** The prior seal **`a9a1127ff7ffd8ff1919db49a369ccbbc9e33af531cca32796a00a24e0d09ef1`** was replaced in place by the value in force above. The substitution was FORCED — a Registry row printing a superseded seal as current IS the F-S1 defect, and `test_section22_seal.py`'s T9 now holds this row to exactly one full-length digest in the canonical-manifest sha256 position (the restored prior seal, printed whole in this disclosure, is a second full-length token the row lawfully carries outside that position, and T9 stays green) — but a fact WAS lost by it: afterwards `grep -rI` for that 64-character string over the whole working tree returned ZERO files, where at HEAD it stood in TWO (this file and `evals/check_pins.py`). The value survived only as the truncated `a9a1127f…`, and in full only in git history — recoverable, but no longer *in the tree*, which is not what "whole" means in this row's own opening sentence. **It is printed here in full for exactly that reason, and the loss is thereby closed rather than merely admitted.** **(2) `**RE-SEALED at the value above**` → `RE-SEALED at` `a9a1127f…` — three words, and the bold pair around them.** FORCED, argued on its own merits: "the value above" is a pointer, the value above moved, and left untouched those three words would have made the 2026-08-19 amendment-2 entry claim to have sealed the 2026-08-29 number. A phrase whose referent moves is not a fact that can be preserved by leaving it alone. **(3) `The blocks it seals` → `The blocks the value above seals` — one word.** **NOT forced. A CHOICE, and conceded here as one.** `it` had become AMBIGUOUS once the chain grew, never FALSE — a reader could resolve `it` to this row's subject and be right. Disambiguation was worth the word; it was not compelled, and the struck clause's *"Both were forced"* argued site (2) alone and then extended its verdict here without argument. **The quotation of this site was wrong as well:** NEITHER side was ever bold. HEAD reads `The blocks it seals`; this row reads `The blocks the value above seals`; the struck clause minted `**it**` and `**the value above**` inside its own quotation marks — a disclosure block altering the eight bytes it quotes, which is the very species it was written to disclose. **(4) (5) (6) THE THREE BLOCK PREFIXES — substituted in place, and not named as substitutions.** `0e85cf39…` → `8212386c…` for `.github/workflows/ai-code-gates.yml`; `37934f7c…` → `9abdd5c7…` for `.gitignore`; `7b8fb475…` → `adb83571…` for `evals/run_evals.py`. FORCED — the list's stated purpose is that any reader can recompute the number, and a stale prefix makes that invitation a lie. Mitigated at the time, since the parenthetical that closes the five-block list BELOW re-prints the old trio; but the HASH↔PATH PAIRING was lost, and it is restored on this line. Deliberately NOT in the machine `prefix…  path` form: T9 reads that form as the list IN FORCE, and a second one in the same row would let a superseded list stand behind the live one — the bypass the same door drove and this hand closed. **THE ARITHMETIC, which did not close.** The struck clause said *"three words"* and then *"those five words"* of the same two sites. English words substituted out: `the value above` (three) + `it` (one) = **FOUR**. Hash tokens substituted out: **FOUR** — one 64-character digest and three 8-character prefixes. Substitution sites: **SIX**. **TWO further in-place changes, no word lost, named for completeness rather than left for a reader to find:** the bold run that at HEAD ran unbroken through `repo-keyed (…):**` now closes at `HAND**`, with the kept-clause parenthetical outside it; and the sentence-final period after the five-block list moved to the far side of the appended parenthetical. Every other difference between this row and its HEAD form is an APPEND. **That is the whole diff — counting one further change of the period-move's species, admitted 2026-08-29 by the cure rounds' final door: the colon after `without asking us` moved to the far side of the inserted `re-derived for this cure…banner` clause — and it is now the whole disclosure** — because "every word above stands" and "no fact was lost", said without this enumeration behind them, are exactly the unqualified self-claims this row exists to refuse. The blocks the value above seals, printed so any reader can recompute the number without asking us — re-derived for this cure by importing the repo's own `section22_manifest()` from `evals/check_pins.py` and hashing its output, not copied from any banner: `8212386c…  .github/workflows/ai-code-gates.yml` · `9abdd5c7…  .gitignore` · `adb83571…  evals/run_evals.py` · `581bd90c…  evals/statespec_shards.py` · `b80673ab…  loop.sh` (the last two unmoved by this ceremony; the first three were `0e85cf39…` · `37934f7c…` · `7b8fb475…` under `a9a1127f…`). **What it buys, at its true size: the motion becomes VISIBLE and REVIEWABLE, not impossible** — a second file and a diffable hash change, semantic by definition under E17.1 v1.18, therefore a reviewed act with an arc. The door drove the stronger claim and returned green; the honest smaller one stands. **NOT mirrored in `verify-pins.sh`:** the vault master holds only templates, so there is nothing here for that guard to hash; what it guards instead is that a template is never proposed over a traveler's live gate (`test-refresh-proposal.sh`). **Three repos are UNSEALED** — Demo, Website, Design System each carry their own §22 and no row here; each is a repo where §22 is unpinned until its own seal lands. **Mirrored to the master 2026-08-20 (v1.23) — the traveler is the authority for its own seal; the master's row had lagged one re-seal (e95023b3 → a9a1127f), found by the v1.22 traveler-refresh (PR #5's door).** **OWED — THE MASTER LAGS AGAIN, 2026-08-29.** Read read-only this day: the master's own §18 Registry row — the single line of `~/Work/Libration Docs/1_Truth/3_Engineering.md` that opens `- **§22 executable manifest — SEALED BY THE FOUNDER'S HAND` (~~`…/3_Engineering.md:1347`~~ — **CITE CONVERTED TO AN ANCHOR 2026-08-29, F10**: a line number minted into a file that this same sentence declares must MOVE resolves today and rots the instant the re-mirror it calls OWED is discharged; the row is named instead, and the name survives the move) — is still BYTE-IDENTICAL to this row as it stood *before* this cure — it prints `a9a1127f…` with the three superseded block hashes, and carries none of the 2026-08-29 chain link, the exemption clause, or this note. **Measured lag: ONE re-seal** (`a9a1127f…` → `631793ab…`), plus the whole history and attribution added here. Said exactly, because the number is the point: the road-walk audit record called this lag TWO; measured against the chain it is ONE — `a9a1127f…` → `631793ab…` is a single step, and at HEAD `evals/check_pins.py` and this row agreed at `a9a1127f…`, so the walk opened exactly one step of drift. Recorded as MEASURED, not as received, on the same principle that made this row's lag a finding. Re-mirror is OWED and undischarged; the traveler remains the authority for its own seal, so the master is the copy that is wrong. **This is the third §18-row lag the record carries** (e95023b3→a9a1127f at PR #5's door, d59c532e→677d83ce on the machinery pin, and now this one) — the pattern, not the incident, is what the next act should close.
 - **Execution mode (founder ruling 2026-07-08; tripwired v1.18; TRIPWIRE FIRED — STANDING RUNS SEATED 2026-07-31):** E16.2's execution tripwire fired at the first §19 campaign (THE BUILD — the founder's written charter in session 2026-07-31; transcribed whole to platform D-077 in this same act, which this row deliberately precedes so the seat lands at-or-before the campaign's opening; contract `CAMPAIGN_CONTRACT.md`, sha256 `bb8b514901b12a4bd33cb5002df6d4a863f2bac134f42d28ec63f7c7f095c0b9` at the D-077 seating — Amendment 1 (v1.20) re-seated it to `f508e55a…`, platform D-078; provenance annotated at the v1.20 arc close per its review's F-1): **standing scheduled runs for BOTH offices, effective 2026-07-31** — first office (Witness-Agent): the E16.5 cadence values above run STANDING (weekly consolidation · monthly deep, first Mon — next 2026-08-03, carrying C5's memorialization + witness P0-1's mechanical-rule half · triggers · campaign-milestone consolidations per E19.8); second office (Witness-Codex): inaugural = the governance foreign exam (≤2026-08-07), then monthly foreign audit (third Mon — first standing 2026-08-17), cross-attesting the first office's chain head every run per its charter. Runs are launched by the campaign's accountable hand, each office fresh on its own charter; the founder may still trigger any run at will; a missed cadence is reported by the witness and owned by the founder. The trigger did not pass unvested.
 
 ### The Initiation (every fresh context)

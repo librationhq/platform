@@ -2257,15 +2257,15 @@ law's side.*
 | **The `ZERO_TOLERANCE` cross-map** | the build's own judgment, **flagged for his eye and never ruled** | `packages/spine/tests/corpus_harness.py:245-251` · Book V §2, V-F03 |
 | **A structural-skip CAUSE WORD** | unruled | Book V §2, V-F04 |
 | **The OVERFLOW branch's un-sealed re-admission** | unruled | Book V §2, V-F08 |
-| **The quarantine's human sentences** | unruled | Book V §2, V-F09 |
+| **The quarantine's human sentences** | ~~unruled~~ **RULED — `A43-RAT 2026-08-15`, round 3** *(corrected 2026-08-29, ratified, BOOK DELTAS 3; see V-F09's dated correction)* | Book V §2, V-F09 |
 | **A44's carried-open four** | unruled | Book V §2, V-F11 |
 | **Restore-reach's seven flags** | unruled | Book V §2, V-F15 |
 | **The F1 / F2 / A31 mechanical batch** | **FREEZES OPEN by D-087a's own ruling** | Book V §2, V-F18 |
 | **The two covenant GATE_CHECKS** (`judgment-invariants`, `policy-floors`) | **ruled to be BUILT BEFORE THE PILOT, AFTER the mind first thinks** — a standing gate on the pilot, and unbuilt today | `fix_plan.md` D-091 · "BUILT BEFORE THE PILOT, AFTER the mind first" · Book V §6, V-O03 |
 | **Gate A execution** | **RULED** (council 5) and **NOT BUILT** — no `infra/`, no deploy workflow | §7.3 · Book V §6, V-O14 |
 | **Gate B (the real-data crossing)** | **HELD** — a named class THE HANDOFF reserves to him | vault `…/2026-08-20-THE-HANDOFF.md` |
-| **The ratified 824** | ratified as **the PILOT's acceptance corpus**; **48 authored** | §3.4 · Book V §1, V-D04 |
-| **The E16.7(3) standing outside human witness** | **UNVESTED** — vests at first production deployment | `3_Engineering.md` E9.3 · Book V §1, V-D06 |
+| **The ratified 824** | ratified as **the PILOT's acceptance corpus**; **48 authored** — *(corrected 2026-08-29, ratified: the test pin's 48 is the COUNTING number, not the authored one, and it is not the headline; D-084's own accounting is **62 authored / 40 counting** — see V-D04's dated correction)* | §3.4 · Book V §1, V-D04 |
+| **The E16.7(3) standing outside human witness** | **UNVESTED** — vests at first production deployment — *(corrected 2026-08-29, ratified: the READING is ruled — council 5, 2026-08-20, ruling 3, vault `937dbb7`: Gate A, the fictional-data staging deploy, does NOT vest it; Gate B, the real-data cutover, does. Still unvested; the moment is now named)* | `3_Engineering.md` E9.3 · Book V §1, V-D06 |
 | **The three remaining travelers at the master's version** | not done — **and the Platform's own now lags too** | §6.4 · vault `…/THE-HANDOFF.md` stop condition (1) |
 | **`web/src/console/reason.ts`'s one-plain-line mirror** | **DOCKETED**, not built | `fix_plan.md` D-105 · "read as stated while showing a person nothing." (D-105) |
 

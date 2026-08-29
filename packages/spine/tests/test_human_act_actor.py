@@ -199,7 +199,15 @@ HUMAN_ACTOR_SITES = {
     # COUNCIL specified it (ruling ②) and `triage/ratify.py` is the producer.
     # TWO mentions: `ratify` and `dispose_not_campus` each seal their own
     # named human, and neither may be a system job.
-    "triage/ratify.py": (2, ("claim.ratified", "report.dispositioned")),
+    # THREE literals since 2026-08-29 (his supersession ruling; 0123) and
+    # STILL two mentions — deliberately, and it is the reason the COUNT and
+    # the LITERALS are pinned separately. `ratify()` seals one of two words
+    # from ONE `{"type": "human", …}` dict: `claim.ratified` the first time
+    # a card is ratified, `claim.reratified` every time after. A pin that
+    # derived literals from the mention count would have missed the second
+    # word entirely, which is the F5 shape one literal over.
+    "triage/ratify.py": (2, ("claim.ratified", "claim.reratified",
+                             "report.dispositioned")),
     # M5a (ruling ④): the operator's acknowledgment that releases §5.8's
     # hold — ONE mention, sealing the releasing human's own name. The
     # first cut staged "operator" (outside 0002's vocabulary) and the row
@@ -256,6 +264,17 @@ _HUMAN_ACT_PAYLOADS = {
                        "entities": ["space-halvorsen-1"],
                        "urgency": "urgent", "safety_adjacent": True,
                        "ratification_reason": "the only step-free route"},
+    # the supersession (his ruling 2026-08-29; 0123), shaped as `ratify()`
+    # seals it on a card that already carries a ratification: the claims it
+    # now carries, its own typed reason, and `supersedes_seq` — the CHAIN
+    # POSITION of the ratification it replaces, never an `event_id` (the
+    # export format binds `seq` inside the canonical bytes and calls
+    # `event_id` a transport identifier the proof does not cover).
+    "claim.reratified": {"issue_class": "access.egress_blocked",
+                         "entities": ["space-halvorsen-1"],
+                         "urgency": "routine", "safety_adjacent": False,
+                         "ratification_reason": "the stair reopened at 06:00",
+                         "supersedes_seq": 1},
     "report.dispositioned": {"disposition": "not_campus",
                              "disposition_reason": "the city's road, not ours"},
     # R-2: §5.4's two acts.

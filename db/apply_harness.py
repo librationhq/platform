@@ -2426,6 +2426,38 @@ def main() -> int:
               "time, both ratified words seated, one OPEN assignment per "
               "card with 'reassigned' history lawfully beside it.")
 
+        # ── 0123: the supersession word — seated, and card-scoped ──
+        # (a) the word is minted in the namespace its sibling already
+        # holds, at this act's own version.
+        assert psql("SELECT namespace || '/' || added_version FROM"
+                    " spine.event_literals WHERE literal ="
+                    " 'claim.reratified';", user="postgres") == \
+            "claim/v1-supersession", \
+            "0123: the supersession word is not seated in `claim` at its " \
+            "own version — a literal nobody minted cannot be sealed"
+        # (b) it carries the ruling that authorized it AND the pointer law
+        # the whole act turns on (`seq`, never `event_id`).
+        note = psql("SELECT note FROM spine.event_literals WHERE literal ="
+                    " 'claim.reratified';", user="postgres")
+        for anchor in ("2026-08-29", "supersedes_seq", "never event_id"):
+            assert anchor in note, (
+                f"0123: the supersession word's note is missing {anchor!r} "
+                "— the word must carry its ruling and its pointer law")
+        # (c) `claim.*` is NOT one of 0002's four card-free namespaces, so
+        # a card-free seal of this word is refused by the store's own
+        # CHECK — the same probe 0094/0095 run for `restore_reach.*`. A
+        # supersession with no card is a record of nobody's verdict.
+        psql("INSERT INTO spine.events (tenant_id, seq, literal, actor_type,"
+             " actor_ref, payload, canonical_bytes, row_hash) VALUES"
+             f" ('{TENANT}', 943, 'claim.reratified', 'human',"
+             " 'harness', '{}', '\\x00', '\\x00');",
+             tenant=TENANT, user="spine_app", expect_fail=True,
+             named="card_scope")
+        print("• 0123: the supersession word (founder 2026-08-29, his "
+              "ruling on the road walk's F-T1) is seated in `claim` with "
+              "its ruling and its `seq`-not-`event_id` pointer law, and "
+              "REFUSED a card-free seal by card_scope.")
+
         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
         return 0
     finally:

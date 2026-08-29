@@ -353,6 +353,10 @@ Each is the founder's, none is guessed here, and none moves without him:
 
 1. **The witness-gate reading itself (§0)** — confirm or correct the
    two-gate reading; if stricter, the witness seat precedes Gate A.
+   **(Corrected 2026-08-29, ratified, BOOK DELTAS 3: RULED 2026-08-20 —
+   two-gate confirmed in the fifth council, ruling 3, vault `937dbb7`; §0's
+   own append carries it. Gate A needs no outside witness; Gate B vests
+   E16.7(3). No longer owed.)**
 2. **Slate-I** — the $200/mo Anthropic spend-breaker ceiling + the two
    per-MTok rates: still awaiting ratification. Until then the key may sit
    seated and the mind stays honest-idle. **(Corrected 2026-08-29, ratified:

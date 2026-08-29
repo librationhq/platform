@@ -980,7 +980,21 @@ contact_attempted · handoff_confirmed · **`protect.`
 obligation_discharged** *(new namespace, same D-059 act — the seal of the
 protect-discharge law's DISCHARGED leg, FX-1's cure; card-scoped, actor =
 the ratifying named human)* · `correction.` issued ·
-reach_expired · `claim.` ratified · `appeal.` opened · routed · answered ·
+reach_expired · `claim.` ratified · reratified
+*(founder-ratified 2026-08-29 — his supersession ruling on the road-walk
+door's F-T1, minted in 0123: the SECOND and later ratification of one
+card, made lawful by the same morning's widen, which turned
+triage_review|triaged → triaged into a SELF-LOOP that no compare-and-swap
+can refuse. Driven before it was cured: a second ratification silently
+overwrote the first's urgency=critical and safety_adjacent=true with
+routine/false — the Q-38 flag that reaches a person in danger. The word
+points back the way notice_withdraw_approved points at its superseded
+approval: payload supersedes_seq, the CHAIN POSITION of the ratification
+it replaces — a seq and never an event_id, because verifier/EXPORT_FORMAT
+puts seq inside the canonical bytes and calls event_id a transport
+identifier the proof does not bind. Card-scoped like its sibling; a named
+human's act, seated in the fold's human-act census)* ·
+`appeal.` opened · routed · answered ·
 `card.` merged · reopened · reterminalized · proof_finalized *(0002;
 admitted by the 2026-08-09 mirror-sync act, D-059's precedent — a sealed
 literal the table had fallen behind)* · `verification.`
@@ -1404,7 +1418,7 @@ state except through the named transitions below.)*
 | `received` | `understanding` | U-pipeline starts (or breaker open → skip) |
 | `understanding` | `triaged` | pipeline completes above gates |
 | `understanding` | `triage_review` | abstention · low confidence · timeout · breaker |
-| `triage_review` | `triaged` | operator completes/ratifies the claims |
+| ~~`triage_review`~~ `triage_review`/`triaged` | `triaged` | operator completes/ratifies the claims — **WIDENED 2026-08-29 (his ⌁ on BOOK DELTAS 3 row 5; old From-cell struck, never rewritten):** `triaged` joined the lawful bases because his own R-1 ruling gave the unratified-`triaged` limbo a CLOCK and no LEVER — from that base the only human acts were `early_not_campus` and `merge`, both gated behind the very escalation that clock opens (0115's `stale_blocks_terminals`, driven: both still refuse). The move is a SELF-LOOP in the tuple, so a compare-and-swap cannot refuse a second act; **his supersession ruling of the same day (the road-walk door's F-T1, minted in 0123) makes the second and later ratifications of one card seal `claim.reratified`** carrying `supersedes_seq` — the chain position of the ratification they replace — beside the superseding human and their typed reason. ONE action, one guard, one effect; only the sealed WORD moves. The authoritative enumeration is `packages/spine/statespec/TRANSITIONS.generated.md`, which this prose defers to (H-5) |
 | `received`/`understanding`/`triage_review` | `closed_not_campus` | operator-ratified disposition (§5.1 U1; reporter told; sealed) — reachable from triage too (cures B-10) |
 | `active` | `closed_not_campus` | **late not-campus discovery (cures W4-P2b — the machine had no honest exit for a routed card that turns out to be the city's):** operator-ratified late disposition, allowed only with obligations discharged **(Guard note G-1)** |
 | any pre-`resolved`, **obligations discharged** | `merged` | operator-ratified duplicate merge (points at survivor) **(Guard note G-2)** |

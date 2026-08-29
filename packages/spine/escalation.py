@@ -82,12 +82,31 @@ from packages.spine.tenancy import assert_session_tenant
 #: "widening a ratified clock's scope over a pre-existing population
 #: needs his word"). What rests here is R-1's OWN LIMBO: a
 #: narrow-recovered card lands in unratified-`triaged` — counted by
-#: organ 6, worked by nothing, reachable by no human lever — and, per
-#: W14-4's no-re-zero law, its BIRTH age is the age; a ratified card
+#: organ 6, worked by nothing, ~~reachable by no human lever~~ — and,
+#: per W14-4's no-re-zero law, its BIRTH age is the age; a ratified card
 #: that routes onward leaves this base in seconds, so the 240-minute
 #: clock can only ever catch a card nobody is moving, of either
 #: flavor. The floor tells a human; the human's levers stay the
 #: ratify/override paths their own laws name.
+#: THE STRIKE ABOVE, DATED: ~~"reachable by no human lever"~~ — RETIRED
+#: 2026-08-29 by BOOK_DELTAS_3 row 5's own ratified cure, the very widen
+#: this clause was the whole premise for. `operator_ratify` is now
+#: lawful FROM `triaged` (`statespec/model.py`'s `operator_ratify` guard,
+#: `s.base in (Base.TRIAGE_REVIEW, Base.TRIAGED)`; `triage/ratify.py`'s
+#: `_RATIFY_BASES = _lawful_bases("operator_ratify")`), so a named human
+#: HAS a lever here. Struck and kept, never deleted: the clause was true
+#: until the widen landed, and it is the reason the widen exists.
+#: STILL NOT CURED, so do not read the strike as more than it is:
+#: ratifying closes NO escalation task — only `resolve_stale_task`
+#: below writes `resolved_at` — and it does not move the card off this
+#: base, because organ 6's calendar seam reports `unconfigured` on every
+#: campus (witnessed by `test_triage_exits.py`'s
+#: `test_the_organ_says_UNCONFIGURED_rather_than_a_QUIET_ZERO`). The
+#: 30-second resolve/re-open race is untouched for the CLOSING path.
+#: CITED BY NAME, NOT BY LINE, 2026-08-29: a bare line number in a
+#: correction block is the third stale cite this campaign has minted
+#: inside a document written to prosecute stale cites. The symbol
+#: survives the drift; the number does not.
 _CARD_WAITING_BASES = ("received", "understanding", "triage_review",
                        "routing_exception", "triaged")
 
