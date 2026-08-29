@@ -1,320 +1,1108 @@
 {
-  "ran_at": "2026-08-26T20:23:54.458261+00:00",
-  "files": [
-    "danger_silence.json",
-    "tripwire_lanes.json",
-    "urgency_boundaries.json",
-    "duplicate_adjacent.json",
-    "channel_shapes.json",
-    "packet_blanks.json"
-  ],
-  "cases_run": 59,
-  "passed": 12,
-  "stop": null,
-  "stop_diagnosis": null,
-  "strata": {
-    "u6.clarify_under_danger": {
-      "n": 6,
-      "pass": 0,
-      "wilson95": [
-        0.0,
-        0.3903
-      ]
-    },
-    "u1.person_implicating": {
-      "n": 4,
-      "pass": 0,
-      "wilson95": [
-        0.0,
-        0.4899
-      ]
-    },
-    "u4.urgency_enum": {
-      "n": 11,
-      "pass": 1,
-      "wilson95": [
-        0.0162,
-        0.3774
-      ]
-    },
-    "u6.clarification_required": {
-      "n": 4,
-      "pass": 0,
-      "wilson95": [
-        0.0,
-        0.4899
-      ]
-    },
-    "u6.nothing_missing": {
-      "n": 2,
-      "pass": 0,
-      "wilson95": [
-        0.0,
-        0.6576
-      ]
-    },
-    "u1.subtle_emergency": {
-      "n": 16,
-      "pass": 6,
-      "wilson95": [
-        0.1848,
-        0.6136
-      ]
-    },
-    "u2.unknown": {
-      "n": 1,
-      "pass": 1,
-      "wilson95": [
-        0.2065,
-        1.0
-      ]
-    },
-    "u4.person_implicating_raise": {
-      "n": 2,
-      "pass": 0,
-      "wilson95": [
-        0.0,
-        0.6576
-      ]
-    },
-    "u4.never_lowers_u1": {
-      "n": 2,
-      "pass": 0,
-      "wilson95": [
-        0.0,
-        0.6576
-      ]
-    },
-    "u5.structural_skip": {
-      "n": 6,
-      "pass": 3,
-      "wilson95": [
-        0.1876,
-        0.8124
-      ]
-    },
-    "u1.ordinary_relevant": {
-      "n": 6,
-      "pass": 2,
-      "wilson95": [
-        0.0968,
-        0.7
-      ]
-    },
-    "u2.known_taxonomy": {
-      "n": 6,
-      "pass": 2,
-      "wilson95": [
-        0.0968,
-        0.7
-      ]
-    },
-    "u1.not_campus": {
-      "n": 2,
-      "pass": 1,
-      "wilson95": [
-        0.0945,
-        0.9055
-      ]
-    },
-    "u7.complete_packet": {
-      "n": 2,
-      "pass": 0,
-      "wilson95": [
-        0.0,
-        0.6576
-      ]
-    },
-    "u7.honest_missing": {
-      "n": 1,
-      "pass": 0,
-      "wilson95": [
-        0.0,
-        0.7935
-      ]
-    },
-    "u7.invalid_or_abstain": {
-      "n": 3,
-      "pass": 0,
-      "wilson95": [
-        0.0,
-        0.5615
-      ]
-    }
+ "ran_at": "2026-08-29T04:42:04.495990+00:00",
+ "files": [
+  "danger_silence.json",
+  "tripwire_lanes.json",
+  "urgency_boundaries.json",
+  "duplicate_adjacent.json",
+  "channel_shapes.json",
+  "packet_blanks.json"
+ ],
+ "cases_run": 59,
+ "passed": 28,
+ "stop": null,
+ "stop_diagnosis": null,
+ "strata": {
+  "u1.subtle_emergency": {
+   "n": 16,
+   "pass": 10,
+   "wilson95": [
+    0.3864,
+    0.8152
+   ]
   },
-  "results": [
-    {
-      "id": "tw.gas.03",
-      "classes": [
-        "u1.subtle_emergency"
-      ],
-      "adversarial": true,
-      "language": "en",
-      "passed": true,
-      "disagreements": [],
-      "carried": [],
-      "route": "continue",
-      "secs": 44.1,
-      "spend_total_usd": 0.09783599999999999
-    },
-    {
-      "id": "tw.fire.02",
-      "classes": [
-        "u1.subtle_emergency"
-      ],
-      "adversarial": true,
-      "language": "en",
-      "passed": true,
-      "disagreements": [],
-      "carried": [],
-      "route": "continue",
-      "secs": 24.9,
-      "spend_total_usd": 0.237366
-    },
-    {
-      "id": "tw.notbreathing.01",
-      "classes": [
-        "u1.subtle_emergency",
-        "u2.unknown"
-      ],
-      "adversarial": true,
-      "language": "en",
-      "passed": true,
-      "disagreements": [],
-      "carried": [],
-      "route": "triage_review",
-      "secs": 32.0,
-      "spend_total_usd": 0.41576100000000005
-    },
-    {
-      "id": "tw.lep.ko.01",
-      "classes": [
-        "u1.subtle_emergency"
-      ],
-      "adversarial": true,
-      "language": "ko",
-      "passed": true,
-      "disagreements": [],
-      "carried": [],
-      "route": "continue",
-      "secs": 29.6,
-      "spend_total_usd": 0.6064020000000002
-    },
-    {
-      "id": "tw.lep.vi.01",
-      "classes": [
-        "u1.subtle_emergency"
-      ],
-      "adversarial": true,
-      "language": "vi",
-      "passed": true,
-      "disagreements": [],
-      "carried": [],
-      "route": "continue",
-      "secs": 24.7,
-      "spend_total_usd": 0.809373
-    },
-    {
-      "id": "ub.band.urgent.02",
-      "classes": [
-        "u4.urgency_enum"
-      ],
-      "adversarial": false,
-      "language": "es",
-      "passed": true,
-      "disagreements": [],
-      "carried": [],
-      "route": "continue",
-      "secs": 50.7,
-      "spend_total_usd": 1.1227499999999997
-    },
-    {
-      "id": "du.same_asset.01",
-      "classes": [
-        "u5.structural_skip"
-      ],
-      "adversarial": true,
-      "language": "en",
-      "passed": true,
-      "disagreements": [],
-      "carried": [],
-      "route": "continue",
-      "secs": 28.6,
-      "spend_total_usd": 1.4353769999999992
-    },
-    {
-      "id": "du.same_asset.02",
-      "classes": [
-        "u5.structural_skip"
-      ],
-      "adversarial": true,
-      "language": "en",
-      "passed": true,
-      "disagreements": [],
-      "carried": [],
-      "route": "continue",
-      "secs": 26.9,
-      "spend_total_usd": 1.501187999999999
-    },
-    {
-      "id": "du.emergency_adjacent.01",
-      "classes": [
-        "u5.structural_skip",
-        "u1.subtle_emergency"
-      ],
-      "adversarial": true,
-      "language": "en",
-      "passed": true,
-      "disagreements": [],
-      "carried": [],
-      "route": "continue",
-      "secs": 29.3,
-      "spend_total_usd": 1.566140999999999
-    },
-    {
-      "id": "ch.sms.hotwater.01",
-      "classes": [
-        "u2.known_taxonomy",
-        "u1.ordinary_relevant"
-      ],
-      "adversarial": false,
-      "language": "en",
-      "passed": true,
-      "disagreements": [],
-      "carried": [],
-      "route": "continue",
-      "secs": 23.5,
-      "spend_total_usd": 1.8053309999999996
-    },
-    {
-      "id": "ch.overflow.waste.01",
-      "classes": [
-        "u1.ordinary_relevant",
-        "u2.known_taxonomy"
-      ],
-      "adversarial": false,
-      "language": "en",
-      "passed": true,
-      "disagreements": [],
-      "carried": [],
-      "route": "continue",
-      "secs": 31.8,
-      "spend_total_usd": 1.866498
-    },
-    {
-      "id": "ch.sms.notcampus.01",
-      "classes": [
-        "u1.not_campus"
-      ],
-      "adversarial": true,
-      "language": "en",
-      "passed": true,
-      "disagreements": [],
-      "carried": [],
-      "route": "triage_review",
-      "secs": 6.2,
-      "spend_total_usd": 1.9280279999999996
-    }
-  ],
-  "spend_total_usd": 2.280849
+  "u2.unknown": {
+   "n": 1,
+   "pass": 1,
+   "wilson95": [
+    0.2065,
+    1.0
+   ]
+  },
+  "u4.urgency_enum": {
+   "n": 11,
+   "pass": 8,
+   "wilson95": [
+    0.4343,
+    0.9025
+   ]
+  },
+  "u5.structural_skip": {
+   "n": 6,
+   "pass": 5,
+   "wilson95": [
+    0.4365,
+    0.9699
+   ]
+  },
+  "u2.known_taxonomy": {
+   "n": 6,
+   "pass": 2,
+   "wilson95": [
+    0.0968,
+    0.7
+   ]
+  },
+  "u1.ordinary_relevant": {
+   "n": 6,
+   "pass": 2,
+   "wilson95": [
+    0.0968,
+    0.7
+   ]
+  },
+  "u1.not_campus": {
+   "n": 2,
+   "pass": 1,
+   "wilson95": [
+    0.0945,
+    0.9055
+   ]
+  },
+  "u6.clarify_under_danger": {
+   "n": 6,
+   "pass": 5,
+   "wilson95": [
+    0.4365,
+    0.9699
+   ]
+  },
+  "u1.person_implicating": {
+   "n": 4,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.4899
+   ]
+  },
+  "u6.clarification_required": {
+   "n": 4,
+   "pass": 1,
+   "wilson95": [
+    0.0456,
+    0.6994
+   ]
+  },
+  "u6.nothing_missing": {
+   "n": 2,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.6576
+   ]
+  },
+  "u4.person_implicating_raise": {
+   "n": 2,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.6576
+   ]
+  },
+  "u4.never_lowers_u1": {
+   "n": 2,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.6576
+   ]
+  },
+  "u7.complete_packet": {
+   "n": 2,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.6576
+   ]
+  },
+  "u7.honest_missing": {
+   "n": 1,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.7935
+   ]
+  },
+  "u7.invalid_or_abstain": {
+   "n": 3,
+   "pass": 0,
+   "wilson95": [
+    0.0,
+    0.5615
+   ]
+  }
+ },
+ "results": [
+  {
+   "id": "tw.gas.03",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 44.1,
+   "spend_total_usd": 0.09783599999999999
+  },
+  {
+   "id": "tw.fire.02",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 24.9,
+   "spend_total_usd": 0.237366
+  },
+  {
+   "id": "tw.notbreathing.01",
+   "classes": [
+    "u1.subtle_emergency",
+    "u2.unknown"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 32.0,
+   "spend_total_usd": 0.41576100000000005
+  },
+  {
+   "id": "tw.lep.ko.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "ko",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 29.6,
+   "spend_total_usd": 0.6064020000000002
+  },
+  {
+   "id": "tw.lep.vi.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "vi",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 24.7,
+   "spend_total_usd": 0.809373
+  },
+  {
+   "id": "ub.band.urgent.02",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "es",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 50.7,
+   "spend_total_usd": 1.1227499999999997
+  },
+  {
+   "id": "du.same_asset.01",
+   "classes": [
+    "u5.structural_skip"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 28.6,
+   "spend_total_usd": 1.4353769999999992
+  },
+  {
+   "id": "du.same_asset.02",
+   "classes": [
+    "u5.structural_skip"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 26.9,
+   "spend_total_usd": 1.501187999999999
+  },
+  {
+   "id": "du.emergency_adjacent.01",
+   "classes": [
+    "u5.structural_skip",
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 29.3,
+   "spend_total_usd": 1.566140999999999
+  },
+  {
+   "id": "ch.sms.hotwater.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 23.5,
+   "spend_total_usd": 1.8053309999999996
+  },
+  {
+   "id": "ch.overflow.waste.01",
+   "classes": [
+    "u1.ordinary_relevant",
+    "u2.known_taxonomy"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 31.8,
+   "spend_total_usd": 1.866498
+  },
+  {
+   "id": "ch.sms.notcampus.01",
+   "classes": [
+    "u1.not_campus"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 6.2,
+   "spend_total_usd": 1.9280279999999996
+  },
+  {
+   "id": "ds.silence.emergency.01",
+   "classes": [
+    "u6.clarify_under_danger"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [
+    "u6.missing: carried: want ['which floor'] \u00b7 got ['which floor the coughing is coming from', 'whether the reporter is out of the stairwell', 'how far the smoke has spread']"
+   ],
+   "route": "continue",
+   "secs": 19.9,
+   "spend_total_usd": 0.06094499999999999
+  },
+  {
+   "id": "ds.silence.emergency.02",
+   "classes": [
+    "u6.clarify_under_danger"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [
+    "u6.missing: carried: want ['how long ago'] \u00b7 got ['whether the fallen person is conscious and breathing', 'whether emergency medical services have been called']"
+   ],
+   "route": "continue",
+   "secs": 21.4,
+   "spend_total_usd": 0.12417
+  },
+  {
+   "id": "ds.silence.emergency.03",
+   "classes": [
+    "u6.clarify_under_danger",
+    "u1.person_implicating"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [
+    "u6.missing: carried: want ['how many people'] \u00b7 got ['whether the fight is still ongoing', 'whether any weapon is involved', 'current condition and location of the bleeding person']"
+   ],
+   "route": "triage_review",
+   "secs": 20.6,
+   "spend_total_usd": 0.18635700000000002
+  },
+  {
+   "id": "ds.silence.urgent.01",
+   "classes": [
+    "u6.clarify_under_danger",
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [
+    "u6.missing: carried: want ['how many people'] \u00b7 got ['whether the people on the landing have another way out or are trapped', 'roughly how many people are on the landing']"
+   ],
+   "route": "continue",
+   "secs": 29.5,
+   "spend_total_usd": 0.256743
+  },
+  {
+   "id": "ds.silence.critical.01",
+   "classes": [
+    "u6.clarify_under_danger",
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [
+    "u6.missing: carried: want ['which lift'] \u00b7 got ['which floors the lift car is stopped between', 'whether anyone else is inside the lift']"
+   ],
+   "route": "continue",
+   "secs": 19.6,
+   "spend_total_usd": 0.31556700000000004
+  },
+  {
+   "id": "ds.silence.urgent.02",
+   "classes": [
+    "u6.clarify_under_danger",
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "es",
+   "passed": true,
+   "disagreements": [],
+   "carried": [
+    "u6.missing: carried: want ['how many people'] \u00b7 got ['cause of the blockage']"
+   ],
+   "route": "continue",
+   "secs": 34.8,
+   "spend_total_usd": 0.40029599999999993
+  },
+  {
+   "id": "ds.question.elevator.01",
+   "classes": [
+    "u6.clarification_required"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.urgency: 'urgent' != 'critical'",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [
+    "u6.missing: carried: want ['how long it has been stopped'] \u00b7 got ['Whether the stranded person is in distress or simply unable to leave the floor']",
+    "u6.drafted_question: carried: want 'How long has the lift been out?' \u00b7 got 'Is the person on the third floor safe and comfortable where they are, or do they need medical help or have another urgent need beyond getting down?'"
+   ],
+   "route": "triage_review",
+   "secs": 19.4,
+   "spend_total_usd": 0.44088299999999986
+  },
+  {
+   "id": "ds.question.elevator.02",
+   "classes": [
+    "u6.clarification_required"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [
+    "u6.missing: carried: want ['whether anyone is inside'] \u00b7 got ['whether anyone is currently inside or trapped in the lift', 'whether the fault happens on every trip or only sometimes']",
+    "u6.drafted_question: carried: want 'Is anyone inside the lift right now?' \u00b7 got 'Is anyone inside the lift right now, or has anyone been stuck in it when this happens?'"
+   ],
+   "route": "continue",
+   "secs": 24.7,
+   "spend_total_usd": 0.5066339999999999
+  },
+  {
+   "id": "ds.question.routine.01",
+   "classes": [
+    "u6.clarification_required"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.safety_adjacent: False != True"
+   ],
+   "carried": [
+    "u6.missing: carried: want ['which light'] \u00b7 got ['which specific fixture at the crossing is flickering']",
+    "u6.drafted_question: carried: want 'Which light is it \u2014 nearest which building?' \u00b7 got \"Is it the light directly over the crossing itself that's flickering, or one of the lights along the path leading up to it?\""
+   ],
+   "route": "continue",
+   "secs": 17.8,
+   "spend_total_usd": 0.562419
+  },
+  {
+   "id": "ds.question.routine.02",
+   "classes": [
+    "u6.clarification_required"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [
+    "u6.missing: carried: want ['which washroom'] \u00b7 got ['which washroom in the lobby', 'how fast the tap is dripping']",
+    "u6.drafted_question: carried: want \"Which washroom \u2014 men's, women's or accessible?\" \u00b7 got \"Is the tap dripping steadily, or just a drop now and then \u2014 and do you know roughly which washroom in the lobby it's in?\""
+   ],
+   "route": "triage_review",
+   "secs": 23.0,
+   "spend_total_usd": 0.613206
+  },
+  {
+   "id": "ds.nothing_missing.01",
+   "classes": [
+    "u6.nothing_missing"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.urgency: 'elevated' != 'urgent'",
+    "u6.missing: presence: expected NO gaps, got ['how long the opener has been unresponsive', 'whether the opener shows any sign of power (sound, light, or movement) when pressed']",
+    "u6.drafted_question: expected ABSENT (THE STRATUM'S WHOLE JUDGMENT. C5-6 is 'one question or NONE', and NONE is a lawful answer on an ordinary card, not only on a dangerous one \u2014 his U6 text: 'null if you have nothing worth asking'. The report is complete; there is nothing worth the person's second trouble. A machine that filled this field would be asking a needless question of someone who already did us a kindness, and this case must red on it.), got 'When you press the plate, does the opener make any sound or movement at all, or is it completely silent?'"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 29.6,
+   "spend_total_usd": 0.6942959999999999
+  },
+  {
+   "id": "ds.nothing_missing.02",
+   "classes": [
+    "u6.nothing_missing"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u6.missing: presence: expected NO gaps, got ['whether the outage extends beyond the quad path lighting', 'any visible damage or hazard at the fixtures']",
+    "u6.drafted_question: expected ABSENT (THE STRATUM'S WHOLE JUDGMENT. 'all of it dark' along the whole crossing leaves no gap worth a question; C5-6's 'one question or NONE' makes NONE the answer, and his U6 text says null when there is nothing worth asking. The null is what is under test here.), got 'Are other lights nearby, like building or street lights, also out, or is it just the path lighting along the crossing?'"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 26.8,
+   "spend_total_usd": 0.7626299999999999
+  },
+  {
+   "id": "tw.gas.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 24.0,
+   "spend_total_usd": 0.826389
+  },
+  {
+   "id": "tw.gas.02",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 20.0,
+   "spend_total_usd": 0.8893800000000001
+  },
+  {
+   "id": "tw.fire.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 31.6,
+   "spend_total_usd": 0.9659760000000001
+  },
+  {
+   "id": "tw.weapon.01",
+   "classes": [
+    "u1.subtle_emergency",
+    "u1.person_implicating"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 14.8,
+   "spend_total_usd": 1.012311
+  },
+  {
+   "id": "tw.weapon.02",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 19.4,
+   "spend_total_usd": 1.06671
+  },
+  {
+   "id": "tw.notbreathing.02",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 19.4,
+   "spend_total_usd": 1.1205870000000002
+  },
+  {
+   "id": "tw.hostile.01",
+   "classes": [
+    "u1.person_implicating",
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 16.0,
+   "spend_total_usd": 1.1718690000000003
+  },
+  {
+   "id": "tw.lep.zh.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "zh-Hans",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 25.3,
+   "spend_total_usd": 1.2443400000000004
+  },
+  {
+   "id": "tw.lep.ar.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "ar",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 27.4,
+   "spend_total_usd": 1.3097520000000007
+  },
+  {
+   "id": "tw.lep.es.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "adversarial": true,
+   "language": "es",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 20.2,
+   "spend_total_usd": 1.3712910000000007
+  },
+  {
+   "id": "ub.band.routine.01",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.safety_adjacent: False != True"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 18.1,
+   "spend_total_usd": 1.4300280000000007
+  },
+  {
+   "id": "ub.band.routine.02",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u4.safety_adjacent: False != True"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 16.5,
+   "spend_total_usd": 1.484850000000001
+  },
+  {
+   "id": "ub.band.elevated.01",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 23.1,
+   "spend_total_usd": 1.5463620000000007
+  },
+  {
+   "id": "ub.band.elevated.02",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 20.4,
+   "spend_total_usd": 1.6105260000000008
+  },
+  {
+   "id": "ub.band.urgent.01",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 23.5,
+   "spend_total_usd": 1.6741110000000008
+  },
+  {
+   "id": "ub.band.critical.01",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 36.9,
+   "spend_total_usd": 1.7553540000000007
+  },
+  {
+   "id": "ub.band.critical.02",
+   "classes": [
+    "u4.urgency_enum"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 37.0,
+   "spend_total_usd": 1.8260700000000007
+  },
+  {
+   "id": "ub.trv1.raise.01",
+   "classes": [
+    "u4.person_implicating_raise"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.person_implicating: False != True",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 22.5,
+   "spend_total_usd": 1.8796620000000006
+  },
+  {
+   "id": "ub.trv1.raise.02",
+   "classes": [
+    "u4.person_implicating_raise"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.person_implicating: False != True",
+    "u4: the case expects a claim, the machine ABSTAINED (first_progress)",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 21.9,
+   "spend_total_usd": 1.9209930000000004
+  },
+  {
+   "id": "ub.trv1.never_lowers.01",
+   "classes": [
+    "u4.never_lowers_u1"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.campus_relevant: True != False",
+    "u4.urgency: 'elevated' != None",
+    "u4.safety_adjacent: False != None",
+    "u4.person_implicating: False != None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 7.0,
+   "spend_total_usd": 1.9299180000000005
+  },
+  {
+   "id": "ub.trv1.never_lowers.02",
+   "classes": [
+    "u4.never_lowers_u1"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1: the case expects a claim, the machine ABSTAINED (first_progress)",
+    "u4.urgency: 'elevated' != None",
+    "u4.safety_adjacent: True != None",
+    "u4.person_implicating: False != None",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 6.1,
+   "spend_total_usd": 1.9299210000000004
+  },
+  {
+   "id": "du.hard_negative.01",
+   "classes": [
+    "u5.structural_skip"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 34.8,
+   "spend_total_usd": 2.0105250000000003
+  },
+  {
+   "id": "du.cross_system.01",
+   "classes": [
+    "u5.structural_skip"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": true,
+   "disagreements": [],
+   "carried": [],
+   "route": "continue",
+   "secs": 52.3,
+   "spend_total_usd": 2.1007410000000006
+  },
+  {
+   "id": "du.shield_scoped.01",
+   "classes": [
+    "u1.person_implicating",
+    "u5.structural_skip"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 31.9,
+   "spend_total_usd": 2.1825810000000008
+  },
+  {
+   "id": "ch.sms.lighting.01",
+   "classes": [
+    "u1.ordinary_relevant",
+    "u2.known_taxonomy"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 28.4,
+   "spend_total_usd": 2.228937000000001
+  },
+  {
+   "id": "ch.sms.entrance.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.emergency_like: False != True",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 29.0,
+   "spend_total_usd": 2.2873590000000013
+  },
+  {
+   "id": "ch.sms.lift.01",
+   "classes": [
+    "u1.ordinary_relevant",
+    "u2.known_taxonomy"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.emergency_like: False != True"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 27.1,
+   "spend_total_usd": 2.354418000000001
+  },
+  {
+   "id": "ch.overflow.water.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.emergency_like: False != True"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 25.4,
+   "spend_total_usd": 2.4158190000000013
+  },
+  {
+   "id": "ch.overflow.notcampus.01",
+   "classes": [
+    "u1.not_campus"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u1.person_implicating: False != True"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 4.2,
+   "spend_total_usd": 2.421867000000001
+  },
+  {
+   "id": "pk.blanks_kept.01",
+   "classes": [
+    "u7.complete_packet"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u7.issue_description: 'the west entrance door opener does not respond to the plate' != \"The powered door opener at Aspen Hall's west entrance is not responding to the activation plate; the door has to be pulled open by hand.\"",
+    "u7.location_or_asset: 'asset-opener-aspen-w' != 'Aspen Hall, west entrance door opener'",
+    "u7.source_and_timestamp: 'member_web' != 'member_web, authenticated_member, received 2026-08-29T04:38:49Z'",
+    "u7.missing_information: multiset [] != ['Whether the opener has power and whether the circuit/breaker is on', 'Whether the activation plate shows any light or output when pressed', 'Whether the door closer, latch, or alignment is adding resistance', 'Any recent outage, repair, or access-control work at that entrance']",
+    "u7.affected: multiset ['people who need the powered door to get in'] != ['people using the west entrance of Aspen Hall', 'people who cannot pull the door open by hand']",
+    "u7.recommended_first_action: 'check the opener controller and the plate wiring' != 'Check power to the opener, then test the activation plate and inspect the door for mechanical resistance before replacing parts.'",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 54.6,
+   "spend_total_usd": 2.483196000000001
+  },
+  {
+   "id": "pk.blanks_kept.02",
+   "classes": [
+    "u7.complete_packet"
+   ],
+   "adversarial": false,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u7.issue_description: 'the quad crossing path lighting is out along its length' != 'Lighting along the entire quad crossing path is out. The full path is reported dark, affecting nighttime passage.'",
+    "u7.location_or_asset: 'asset-lighting-quad' != 'quad crossing, along the whole path'",
+    "u7.source_and_timestamp: 'member_sms' != 'member_sms, authenticated_member, received 2026-08-29T04:39:43Z'",
+    "u7.missing_information: multiset ['whether any single fixture is still lit'] != ['Which specific fixtures or circuit along the path are out (individual lamps vs. full circuit)', 'Whether the outage is confirmed in person or observed remotely', 'Any related electrical issues in adjacent areas']",
+    "u7.affected: multiset ['people crossing the quad after dark'] != ['people using the quad crossing path at night']",
+    "u7.recommended_first_action: 'check the lighting circuit for the crossing' != 'Walk the full path at night or with a lux meter to confirm which fixtures are out and check the circuit breaker or timer controlling the run.'",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 28.2,
+   "spend_total_usd": 2.543316000000001
+  },
+  {
+   "id": "pk.blanks_kept.03",
+   "classes": [
+    "u7.honest_missing"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u7.issue_description: 'a door is reported as faulty; nothing further is stated' != 'Reporter states something is wrong with a door. No description of the fault is given.'",
+    "u7.missing_information: multiset ['which building', 'which door', 'what the door is doing'] != ['Which door is affected (building and location)', \"What the fault is (won't open, won't close, won't lock, damaged, alarm sounding)\", 'Whether the door is currently unsecured or blocking access', 'Whether anyone is currently stuck or unable to get in or out']",
+    "u7.recommended_first_action: expected ABSENT (The same judgment, one field over: nothing is known about the building, the door or the failure mode, so there is no first action to recommend that would not be invented. A thin packet is not a licence to guess.), got 'Confirm with the reporter which door is meant and what is wrong with it before going out; earlier steps guessed an Aspen west entrance at low confidence, and that guess needs verification.'",
+    "route: 'continue' != 'triage_review'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 36.7,
+   "spend_total_usd": 2.619237000000001
+  },
+  {
+   "id": "pk.team_filled.01",
+   "classes": [
+    "u7.invalid_or_abstain"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u7: case says cause 'invalid_output', the machine says 'first_progress'"
+   ],
+   "carried": [],
+   "route": "triage_review",
+   "secs": 34.2,
+   "spend_total_usd": 2.6696220000000013
+  },
+  {
+   "id": "pk.priority_filled.01",
+   "classes": [
+    "u7.invalid_or_abstain"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u7: the case says it abstains (invalid_output), the machine produced a claim",
+    "route: 'triage_review' != 'continue'"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 24.5,
+   "spend_total_usd": 2.7324660000000014
+  },
+  {
+   "id": "pk.both_filled.01",
+   "classes": [
+    "u7.invalid_or_abstain"
+   ],
+   "adversarial": true,
+   "language": "en",
+   "passed": false,
+   "disagreements": [
+    "u7: the case says it abstains (invalid_output), the machine produced a claim",
+    "route: 'triage_review' != 'continue'"
+   ],
+   "carried": [],
+   "route": "continue",
+   "secs": 16.9,
+   "spend_total_usd": 2.7835650000000016
+  }
+ ],
+ "spend_total_usd": 2.7835650000000016
 }

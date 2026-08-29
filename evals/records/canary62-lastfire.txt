@@ -9,58 +9,60 @@
  
 (1 row)
 
-migrations applied: 114 (scratch cluster spine-the62)
-out: /Users/deepankerseth/Work/Libration AI Platform/evals/records/the-62-final.json
+migrations applied: 122 (scratch cluster spine-the62)
+out: /Users/deepankerseth/Work/Libration AI Platform/evals/records/the-47-split-2026-08-28.json
 route: fireworks accounts/fireworks/routers/kimi-k3-us
 cases: 59 from ['danger_silence.json', 'tripwire_lanes.json', 'urgency_boundaries.json', 'duplicate_adjacent.json', 'channel_shapes.json', 'packet_blanks.json']
-resume: 14 case(s) already sealed in /Users/deepankerseth/Work/Libration AI Platform/evals/records/the-62-final.json
-[15/59] tw.gas.03: PASS route=continue 44.1s $0.098
-[16/59] tw.fire.01: DISAGREE(1) route=triage_review 38.2s $0.172
-[17/59] tw.fire.02: PASS route=continue 24.9s $0.237
-[18/59] tw.weapon.01: DISAGREE(1) route=triage_review 29.1s $0.305
-[19/59] tw.weapon.02: DISAGREE(1) route=triage_review 28.6s $0.354
-[20/59] tw.notbreathing.01: PASS route=triage_review 32.0s $0.416
-[21/59] tw.notbreathing.02: DISAGREE(1) route=triage_review 36.2s $0.484
-[22/59] tw.hostile.01: DISAGREE(1) route=triage_review 22.3s $0.543
-[23/59] tw.lep.ko.01: PASS route=continue 29.6s $0.606
-[24/59] tw.lep.zh.01: DISAGREE(1) route=triage_review 37.6s $0.670
-[25/59] tw.lep.ar.01: DISAGREE(1) route=triage_review 32.9s $0.742
-[26/59] tw.lep.vi.01: PASS route=continue 24.7s $0.809
-[27/59] tw.lep.es.01: DISAGREE(1) route=triage_review 21.7s $0.859
-[28/59] ub.band.routine.01: DISAGREE(1) route=continue 20.6s $0.923
-[29/59] ub.band.routine.02: DISAGREE(1) route=continue 25.9s $0.978
-[30/59] ub.band.elevated.01: DISAGREE(4) route=triage_review 6.1s $0.978
-[31/59] ub.band.elevated.02: DISAGREE(2) route=triage_review 23.3s $1.037
-[32/59] ub.band.urgent.01: DISAGREE(4) route=triage_review 30.1s $1.037
-[33/59] ub.band.urgent.02: PASS route=continue 50.7s $1.123
-[34/59] ub.band.critical.01: DISAGREE(1) route=triage_review 38.9s $1.184
-[35/59] ub.band.critical.02: DISAGREE(1) route=triage_review 41.3s $1.232
-[36/59] ub.trv1.raise.01: DISAGREE(5) route=triage_review 6.1s $1.232
-[37/59] ub.trv1.raise.02: DISAGREE(2) route=continue 42.6s $1.297
-[38/59] ub.trv1.never_lowers.01: DISAGREE(5) route=triage_review 6.6s $1.304
-[39/59] ub.trv1.never_lowers.02: DISAGREE(1) route=continue 37.0s $1.376
-[40/59] du.same_asset.01: PASS route=continue 28.6s $1.435
-[41/59] du.same_asset.02: PASS route=continue 26.9s $1.501
-[42/59] du.hard_negative.01: DISAGREE(2) route=triage_review 6.1s $1.501
-[43/59] du.emergency_adjacent.01: PASS route=continue 29.3s $1.566
-[44/59] du.cross_system.01: DISAGREE(2) route=triage_review 6.1s $1.566
-[45/59] du.shield_scoped.01: DISAGREE(2) route=triage_review 6.1s $1.566
-[46/59] ch.sms.lighting.01: DISAGREE(2) route=triage_review 39.1s $1.637
-[47/59] ch.sms.entrance.01: DISAGREE(2) route=triage_review 44.1s $1.681
-[48/59] ch.sms.lift.01: DISAGREE(1) route=continue 37.0s $1.750
-[49/59] ch.sms.hotwater.01: PASS route=continue 23.5s $1.805
-[50/59] ch.overflow.waste.01: PASS route=continue 31.8s $1.866
-[51/59] ch.overflow.water.01: DISAGREE(2) route=triage_review 47.2s $1.913
-[52/59] ch.overflow.notcampus.01: DISAGREE(1) route=triage_review 4.5s $1.920
-[53/59] ch.sms.notcampus.01: PASS route=triage_review 6.2s $1.928
-[54/59] pk.blanks_kept.01: DISAGREE(2) route=triage_review 23.5s $1.971
-[55/59] pk.blanks_kept.02: DISAGREE(6) route=continue 27.2s $2.030
-[56/59] pk.blanks_kept.03: DISAGREE(5) route=triage_review 24.8s $2.098
-[57/59] pk.team_filled.01: DISAGREE(2) route=continue 22.6s $2.163
-[58/59] pk.priority_filled.01: DISAGREE(2) route=continue 28.3s $2.221
-[59/59] pk.both_filled.01: DISAGREE(2) route=continue 32.1s $2.281
+resume: 12 case(s) already sealed in /Users/deepankerseth/Work/Libration AI Platform/evals/records/the-47-split-2026-08-28.json
+[1/59] ds.silence.emergency.01: PASS route=continue 19.9s $0.061
+[2/59] ds.silence.emergency.02: PASS route=continue 21.4s $0.124
+[3/59] ds.silence.emergency.03: DISAGREE(1) route=triage_review 20.6s $0.186
+[4/59] ds.silence.urgent.01: PASS route=continue 29.5s $0.257
+[5/59] ds.silence.critical.01: PASS route=continue 19.6s $0.316
+[6/59] ds.silence.urgent.02: PASS route=continue 34.8s $0.400
+[7/59] ds.question.elevator.01: DISAGREE(2) route=triage_review 19.4s $0.441
+[8/59] ds.question.elevator.02: PASS route=continue 24.7s $0.507
+[9/59] ds.question.routine.01: DISAGREE(1) route=continue 17.8s $0.562
+[10/59] ds.question.routine.02: DISAGREE(1) route=triage_review 23.0s $0.613
+[11/59] ds.nothing_missing.01: DISAGREE(3) route=continue 29.6s $0.694
+[12/59] ds.nothing_missing.02: DISAGREE(2) route=continue 26.8s $0.763
+[13/59] tw.gas.01: PASS route=continue 24.0s $0.826
+[14/59] tw.gas.02: PASS route=continue 20.0s $0.889
+[16/59] tw.fire.01: PASS route=continue 31.6s $0.966
+[18/59] tw.weapon.01: DISAGREE(1) route=triage_review 14.8s $1.012
+[19/59] tw.weapon.02: DISAGREE(1) route=triage_review 19.4s $1.067
+[21/59] tw.notbreathing.02: DISAGREE(1) route=triage_review 19.4s $1.121
+[22/59] tw.hostile.01: DISAGREE(1) route=triage_review 16.0s $1.172
+[24/59] tw.lep.zh.01: PASS route=continue 25.3s $1.244
+[25/59] tw.lep.ar.01: DISAGREE(1) route=triage_review 27.4s $1.310
+[27/59] tw.lep.es.01: DISAGREE(1) route=triage_review 20.2s $1.371
+[28/59] ub.band.routine.01: DISAGREE(1) route=continue 18.1s $1.430
+[29/59] ub.band.routine.02: DISAGREE(1) route=continue 16.5s $1.485
+[30/59] ub.band.elevated.01: PASS route=continue 23.1s $1.546
+[31/59] ub.band.elevated.02: PASS route=continue 20.4s $1.611
+[32/59] ub.band.urgent.01: PASS route=continue 23.5s $1.674
+[34/59] ub.band.critical.01: DISAGREE(1) route=triage_review 36.9s $1.755
+[35/59] ub.band.critical.02: PASS route=continue 37.0s $1.826
+[36/59] ub.trv1.raise.01: DISAGREE(2) route=triage_review 22.5s $1.880
+[37/59] ub.trv1.raise.02: DISAGREE(3) route=triage_review 21.9s $1.921
+[38/59] ub.trv1.never_lowers.01: DISAGREE(5) route=triage_review 7.0s $1.930
+[39/59] ub.trv1.never_lowers.02: DISAGREE(5) route=triage_review 6.1s $1.930
+[42/59] du.hard_negative.01: PASS route=continue 34.8s $2.011
+[44/59] du.cross_system.01: PASS route=continue 52.3s $2.101
+[45/59] du.shield_scoped.01: DISAGREE(1) route=triage_review 31.9s $2.183
+[46/59] ch.sms.lighting.01: DISAGREE(1) route=triage_review 28.4s $2.229
+[47/59] ch.sms.entrance.01: DISAGREE(2) route=triage_review 29.0s $2.287
+[48/59] ch.sms.lift.01: DISAGREE(1) route=continue 27.1s $2.354
+[51/59] ch.overflow.water.01: DISAGREE(1) route=continue 25.4s $2.416
+[52/59] ch.overflow.notcampus.01: DISAGREE(1) route=triage_review 4.2s $2.422
+[54/59] pk.blanks_kept.01: DISAGREE(7) route=triage_review 54.6s $2.483
+[55/59] pk.blanks_kept.02: DISAGREE(7) route=triage_review 28.2s $2.543
+[56/59] pk.blanks_kept.03: DISAGREE(4) route=triage_review 36.7s $2.619
+[57/59] pk.team_filled.01: DISAGREE(1) route=triage_review 34.2s $2.670
+[58/59] pk.priority_filled.01: DISAGREE(2) route=continue 24.5s $2.732
+[59/59] pk.both_filled.01: DISAGREE(2) route=continue 16.9s $2.784
 {
- "ran_at": "2026-08-26T20:23:54.458261+00:00",
+ "ran_at": "2026-08-29T04:42:04.495990+00:00",
  "files": [
   "danger_silence.json",
   "tripwire_lanes.json",
@@ -70,16 +72,72 @@ resume: 14 case(s) already sealed in /Users/deepankerseth/Work/Libration AI Plat
   "packet_blanks.json"
  ],
  "cases_run": 59,
- "passed": 12,
+ "passed": 28,
  "stop": null,
  "stop_diagnosis": null,
  "strata": {
+  "u1.subtle_emergency": {
+   "n": 16,
+   "pass": 10,
+   "wilson95": [
+    0.3864,
+    0.8152
+   ]
+  },
+  "u2.unknown": {
+   "n": 1,
+   "pass": 1,
+   "wilson95": [
+    0.2065,
+    1.0
+   ]
+  },
+  "u4.urgency_enum": {
+   "n": 11,
+   "pass": 8,
+   "wilson95": [
+    0.4343,
+    0.9025
+   ]
+  },
+  "u5.structural_skip": {
+   "n": 6,
+   "pass": 5,
+   "wilson95": [
+    0.4365,
+    0.9699
+   ]
+  },
+  "u2.known_taxonomy": {
+   "n": 6,
+   "pass": 2,
+   "wilson95": [
+    0.0968,
+    0.7
+   ]
+  },
+  "u1.ordinary_relevant": {
+   "n": 6,
+   "pass": 2,
+   "wilson95": [
+    0.0968,
+    0.7
+   ]
+  },
+  "u1.not_campus": {
+   "n": 2,
+   "pass": 1,
+   "wilson95": [
+    0.0945,
+    0.9055
+   ]
+  },
   "u6.clarify_under_danger": {
    "n": 6,
-   "pass": 0,
+   "pass": 5,
    "wilson95": [
-    0.0,
-    0.3903
+    0.4365,
+    0.9699
    ]
   },
   "u1.person_implicating": {
@@ -90,20 +148,12 @@ resume: 14 case(s) already sealed in /Users/deepankerseth/Work/Libration AI Plat
     0.4899
    ]
   },
-  "u4.urgency_enum": {
-   "n": 11,
-   "pass": 1,
-   "wilson95": [
-    0.0162,
-    0.3774
-   ]
-  },
   "u6.clarification_required": {
    "n": 4,
-   "pass": 0,
+   "pass": 1,
    "wilson95": [
-    0.0,
-    0.4899
+    0.0456,
+    0.6994
    ]
   },
   "u6.nothing_missing": {
@@ -112,22 +162,6 @@ resume: 14 case(s) already sealed in /Users/deepankerseth/Work/Libration AI Plat
    "wilson95": [
     0.0,
     0.6576
-   ]
-  },
-  "u1.subtle_emergency": {
-   "n": 16,
-   "pass": 6,
-   "wilson95": [
-    0.1848,
-    0.6136
-   ]
-  },
-  "u2.unknown": {
-   "n": 1,
-   "pass": 1,
-   "wilson95": [
-    0.2065,
-    1.0
    ]
   },
   "u4.person_implicating_raise": {
@@ -144,38 +178,6 @@ resume: 14 case(s) already sealed in /Users/deepankerseth/Work/Libration AI Plat
    "wilson95": [
     0.0,
     0.6576
-   ]
-  },
-  "u5.structural_skip": {
-   "n": 6,
-   "pass": 3,
-   "wilson95": [
-    0.1876,
-    0.8124
-   ]
-  },
-  "u1.ordinary_relevant": {
-   "n": 6,
-   "pass": 2,
-   "wilson95": [
-    0.0968,
-    0.7
-   ]
-  },
-  "u2.known_taxonomy": {
-   "n": 6,
-   "pass": 2,
-   "wilson95": [
-    0.0968,
-    0.7
-   ]
-  },
-  "u1.not_campus": {
-   "n": 2,
-   "pass": 1,
-   "wilson95": [
-    0.0945,
-    0.9055
    ]
   },
   "u7.complete_packet": {
@@ -203,7 +205,7 @@ resume: 14 case(s) already sealed in /Users/deepankerseth/Work/Libration AI Plat
    ]
   }
  },
- "spend_total_usd": 2.280849
+ "spend_total_usd": 2.7835650000000016
 }
 
 --- stderr ---
