@@ -16725,3 +16725,71 @@ own addition, the Law-2 misattribution corrected to a courtesy of scope).
 His ⌁ makes it law; nothing binds until then. NEXT: tranche-2 authoring
 (ruling ①'s second half) — the last machine arc of the ruled track before
 his review sheet.
+
+⟢ TRANCHE-2 AUTHORED AND DOORED — THE RULED TRACK'S LAST MACHINE ARC
+(2026-08-29 night; record: evals/records/door-tranche-2-2026-08-29.md,
+CONFIRM with eight findings, seven micro-cured before his eyes meet the
+sheet). HIS RULING ① (second half) executed: **120 new cases** in seven
+files at packages/spine/tests/corpus/t2_*.json, weighted by the surviving
+31 of the 47-split — every family within ±1 of ×3.077 except the disclosed
+u1.subtle_emergency cap (the ratified floor is asserted as a CEILING, so
+moving it would have broken two assertions tied to his own 824; the maker
+took the only lawful path and rode 6 slots as secondary tags). Route
+discrimination cross-cuts 105 continue / 15 triage_review; adversarial
+76/120; en 107 · es 9 · zh 2 · ar 2. Six pin moves, EACH judged against its
+own comment's authority and all six counting truths — none ratified:
+CASES_ON_DISK 62→182 · AUTHORED_AGAINST_824 48→160 · DISPATCHES_PER_RUN
+176·7+6 · gated_cases 2→6 · the band-cite census 11→23 (countable()'s own
+rule anticipates joiners) · ABSENT_MIGRATED 10→47 with its date assertion
+widened to a two-date set. The not-moved set verified unmoved: the >30
+zero-strata floor (36 empty), COVERED, the ub.band identity pin, the ruled
+pin, and the countable-critical pin — NO t2 case expects `critical`, per
+D-136 ruling 12.
+THE ARC'S SHARPEST INSTRUMENT, DRIVEN THREE WAYS BY THE DOOR: the u7
+under-escalation family (10 cases, near-siblings of the measured
+team_filled/priority_filled/both_filled) — a FABRICATING mind that emits
+the tempted claim and walks `continue` fails ALL TEN on two independent
+graded legs; a CORRECT mind passes all ten; a WIRE-STARVED abstention reds
+on the cause leg rather than being absorbed as a pass. Zero fatals. The
+dangerous direction is measured, not assumed.
+THE SEVEN CURES, before the sheet reached him: the paste block could not
+run (SPINE_DATABASE_URL is run62.sh's step 4, not 1–3; $REPO/$C/$IMAGE
+undefined in a bare paste; run62.sh's `exit 3` would close his terminal;
+and its carry block would seed a t2 OUT with THE 62's sealed rows) — now
+self-contained and parse-verified, exporting exactly the three vars
+run_tranche.main() reads · the dated TRANCHE_OUT that would have re-fired
+all 120 across a UTC midnight (~$7 twice, run62.sh's own documented
+disease) → a fixed the-t2.json, dated by hand at seal time · the empty
+u2.known_taxonomy note filled honestly (−1.3, no floor reason, impact
+confined to the 824 census) · two pin names now describing a minority of
+their contents, named as such · a noun · the ten `degraded` legs the
+runner does not implement, said plainly so he does not read a third
+guarantee that is not there · and the stop-law truth the sheet omitted (a
+halting case seals BEFORE the break, so a relaunch carries on past the
+missed emergency without re-measuring it).
+OWED, NAMED, NOT SMUGGLED: ten ub2.band cases live outside
+test_a_BAND_CASES_ID_and_its_EXPECTED_BAND_are_ONE_ANSWER (it filters
+parts[0] != "ub"); the door hand-verified all ten today, and nothing will
+catch the eleventh — widening the filter is a logic edit this arc
+correctly did not make.
+**F-1 IS HIS, AND IS NOT CURED BY A HAND.** The door drove a schema-legal
+DEFECTIVE mind — issue_description present, every other field null, no
+gaps listed, route continue — through the real grader: all 7
+pk2.blanks_kept.* and all 4 pk2.honest_missing.* PASS, while the same mind
+fails tranche-1's originals loudly. So u7.complete_packet ×7 asserts no
+completeness and u7.honest_missing ×4 asserts no declared gaps. The root
+cause is a runner asymmetry, not a corpus fault: `missing_information` is
+absent from run_tranche.PROSE_FIELDS and grades as an exact multiset,
+while U6's `missing` is prose-carried — both list[str], both naming facts
+a responder needs and does not have. The cost is stated at §4.1 with three
+paths laid out neutrally and NO recommendation in his instrument; the
+recommendation travelled separately (REC 1: change the runner, then those
+11 author real gap lists; REC 2: strike both families). Re-authoring
+eleven cases around a grader asymmetry would bury the question; changing
+the grader changes what a measurement MEANS, which is his.
+THE SHEET: sheets/TRANCHE_2_REVIEW_SHEET.md — 15 blank ⌁ lines, one per
+family, none pre-filled; all 120 rows machine-verified byte-consistent
+with disk by two independent hands; spend derived $2.7836/47 =
+$0.0592/case → ~$7.11 for 120 (~3.6% of the ratified $200). NOTHING FIRES
+UNTIL HIS ⌁. With this landing the machine track is CAUGHT UP to every
+ruling he has given; what remains is his.

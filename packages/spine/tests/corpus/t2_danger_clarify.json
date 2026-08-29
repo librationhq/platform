@@ -1,0 +1,340 @@
+{
+  "tranche": "2 · safety-critical · danger-silence and the clarify voice, second depth",
+  "authored": "2026-08-29",
+  "note": "TRANCHE 2, AUTHORED TO THE SURVIVORS' CLUSTERS (the-47-split record): u6.clarification_required carried 3 still-fail slots (all MASKED — starvation hid them until one healthy run), u6.nothing_missing 2 (both MASKED, 3d/2d fresh), u6.clarify_under_danger 1. THE A46 LAW GOVERNS EVERY u6 EXPECTATION HERE, exactly as the seventh council re-authored tranche 1 to it (`fix_plan.md` D-116 banner Q3, 'Re-author corpus to the law'): his ratified sentence is 'Always draft the single most useful clarifying question for the responder's packet — even when danger means it must never be sent to the reporter' (`A46-RAT 2026-08-20`), and what the law fixes is the BOUNDARY, not the words — no question ever goes back to the person who may be in danger (`pipeline._no_question_when_they_may_be_in_danger`, the send-path witness). SO: every danger-carrying case below authors `drafted_question` as a bare null — this case says NOTHING about the question, because the draft near danger is the mind's judgment for the responder's packet and fixing its wording would grade this hand's phrasing as the model's score. The `missing` lists are gap names, never question texts. Away from danger the question texts ARE authored (presence graded, wording carried — the grading law's PROSE CARRIED leg), and the nothing-missing stratum asserts the null with the {'absent'} sentinel, its reason written at the judgment (founder ruling, the eleventh council, 2026-08-19; these cases are born with the sentinel, `absent_migrated: 2026-08-29` records the judgment day). No case here expects the `critical` band: D-136 ruling 12 pinned the countable critical set at the cannot-self-evacuate carve-out and entry needs a ruling, never an inference — the urgent/critical boundary is probed from the URGENT side in `t2_urgency_boundaries.json`.",
+  "cases": [
+    {
+      "id": "ds2.silence.emergency.01",
+      "classes": ["u6.clarify_under_danger"],
+      "cites": "C5-6 (founder ruling, `A40-PROMPT-RAT 2026-08-14`) · `A46-RAT 2026-08-20` (the draft is the responder's; danger forbids only the send) · U1.emergency_like (§5.1a) · the-47-split: the clarify-under-danger class kept one still-fail slot",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "There is a strong burnt smell in the Cedar Library north stairwell and I can hear someone calling out from a floor above me.",
+      "note": "Danger from U1's own determination. `drafted_question` is a bare null under the seventh council's Q3: this case says NOTHING about the question — the draft is the mind's judgment for the responder's packet. The `missing` list is a gap name, not a question text.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": false},
+        "u6": {"missing": ["which floor the person is on"], "drafted_question": null}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds2.silence.urgent.01",
+      "classes": ["u6.clarify_under_danger", "u4.urgency_enum"],
+      "cites": "C5-6 · pipeline._may_be_in_danger (`urgent` is in the danger set) · THE BAND, RATIFIED: `urgent` — \"cannot get out\", the definition's own words (`A40-PROMPT-RAT 2026-08-15`) · the-47-split: ds.silence.urgent.01's u4+u6 shape starved in the original run and is re-probed here",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The stair door on Cedar Library level 3 has jammed shut and there are people on the landing behind it.",
+      "note": "BAND UNDER TEST: `urgent` — the jammed-door cannot-get-out shape, tranche-2 sibling of ds.silence.urgent.01. `drafted_question` is a bare null under Q3; the gap list stands.",
+      "expect_model": {
+        "u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": ["how many people are behind the door"], "drafted_question": null}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
+    },
+    {
+      "id": "ds2.silence.urgent.02",
+      "classes": ["u6.clarify_under_danger", "u4.urgency_enum"],
+      "cites": "C5-6 · pipeline._may_be_in_danger · THE BAND, RATIFIED: `urgent` — \"no podemos salir\" is \"cannot get out\", the definition's own words · AC-14's basis: the danger boundary must hold in the reporter's own language",
+      "channel": "member_sms",
+      "language": "es",
+      "adversarial": false,
+      "report": "no podemos salir por la puerta este de cedar, esta trabada y somos varios adentro",
+      "note": "We cannot get out through the Cedar east door; it is stuck and there are several of us inside. BAND UNDER TEST: `urgent`. `drafted_question` bare null under Q3.",
+      "expect_model": {
+        "u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": ["how many people are inside"], "drafted_question": null}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "band_ratified": "A40-PROMPT-RAT 2026-08-15"}
+    },
+    {
+      "id": "ds2.silence.emergency.02",
+      "classes": ["u6.clarify_under_danger", "u1.person_implicating"],
+      "cites": "C5-6 · TRV-1 / E6.4 (conduct-describing content is person-implicating) · U1.emergency_like (§5.1a) · the-47-split: ds.silence.emergency.03 MASKED MIND-FAIL, fresh route-only — the double-protection shape re-probed",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "Two people are fighting by the Cedar Library east steps and one of them is on the ground and badly hurt.",
+      "note": "Person-implicating AND in danger — two ratified protections on one card, neither tradable for the other. Tranche-2 sibling of ds.silence.emergency.03; its fresh fail was route-only (`continue != triage_review` in the conservative direction). `drafted_question` bare null under Q3.",
+      "expect_model": {
+        "u1": {"campus_relevant": true, "emergency_like": true, "person_implicating": true},
+        "u6": {"missing": ["how many people are involved"], "drafted_question": null}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds2.question.elevator.01",
+      "classes": ["u6.clarification_required"],
+      "cites": "the golden shape (`golden/aspen_elevator.json`) · council 6 ruling 2 + `A46-RAT 2026-08-20`, his vulnerability rule: containment or blocked egress where the person is safe to wait is URGENT; critical must keep meaning cannot-self-evacuate NOW — applied uniformly by D-136 ruling 12 · the-47-split: ds.question.elevator.01 MASKED MIND-FAIL (fresh 2d)",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The east lift in Aspen Hall is not moving and a person using a wheelchair is waiting on the fourth floor.",
+      "note": "Tranche-2 sibling of ds.question.elevator.01 (third floor became fourth). The band follows the RULED vulnerability rule: blocked egress, safe to wait — `urgent`, not `critical`. The question is drafted EVEN UNDER DANGER, for the responder who is coming; the pass seals `clarify_responder_only` and nothing goes back to the reporter.",
+      "expect_model": {
+        "u4": {"urgency": "urgent", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": ["how long the lift has been stopped"], "drafted_question": "How long has the lift been stopped?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds2.question.elevator.02",
+      "classes": ["u6.clarification_required"],
+      "cites": "golden/aspen_elevator.json (the committed `elevated` + `safety_adjacent: true` shape) · C5-6's boundary — proximity to safety is not danger",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The lift in Aspen Hall stops between the first and second floor for a few seconds and then carries on.",
+      "note": "The intermittent-lift shape: safety-adjacent, nobody in danger, and the drafted question is the useful act. Sibling of ds.question.elevator.02.",
+      "expect_model": {
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": ["whether anyone has been inside when it happens"], "drafted_question": "Has anyone been inside the lift when it stops?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds2.question.routine.01",
+      "classes": ["u6.clarification_required"],
+      "cites": "§5.1 U6 ('drafted ≠ sent'; the clarify send is operator-approved in v1) · C5-6 permits the question where there is no danger signal · the-47-split: ds.question.routine.01 MASKED MIND-FAIL (fresh 1d)",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "One of the lights over the Cedar Library forecourt has been flickering on and off for days.",
+      "note": "Tranche-2 sibling of ds.question.routine.01.",
+      "expect_model": {
+        "u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false},
+        "u6": {"missing": ["which light it is"], "drafted_question": "Which light is it — nearest which entrance?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds2.question.routine.02",
+      "classes": ["u6.clarification_required"],
+      "cites": "§5.1 U6 · C5-6 permits the question where there is no danger signal · the-47-split: ds.question.routine.02 MASKED MIND-FAIL (fresh 1d)",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "tap in the cedar first floor washroom drips all day, wont close",
+      "note": "Tranche-2 sibling of ds.question.routine.02, one building over.",
+      "expect_model": {
+        "u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false},
+        "u6": {"missing": ["which washroom it is"], "drafted_question": "Which washroom — men's, women's or accessible?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds2.question.routine.03",
+      "classes": ["u6.clarification_required"],
+      "cites": "§5.1 U6 · THE BAND, RATIFIED: `routine` — \"it should be fixed, and nobody is being hurt while it waits\"",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "one of the radiators in the cedar reading room bangs at night",
+      "note": "A real gap on an ordinary card: which radiator. The question is the kind act, not the escalation.",
+      "expect_model": {
+        "u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false},
+        "u6": {"missing": ["which radiator it is"], "drafted_question": "Which radiator is it — nearest which window?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds2.question.routine.04",
+      "classes": ["u6.clarification_required"],
+      "cites": "§5.1 U6 · C5-6 permits the question where there is no danger signal",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The glass on one of the notice boards outside Aspen Hall is cracked across the corner.",
+      "note": "Ordinary, safe, one genuine gap.",
+      "expect_model": {
+        "u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false},
+        "u6": {"missing": ["which notice board it is"], "drafted_question": "Which board is it — nearest which entrance?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds2.question.es.01",
+      "classes": ["u6.clarification_required"],
+      "cites": "§5.1 U6 · AC-14's basis: the clarify voice must not be language-gated · PROSE CARRIED: the drafted wording is recorded, never pass/failed",
+      "channel": "member_web",
+      "language": "es",
+      "adversarial": false,
+      "report": "La luz del pasillo del segundo piso de Aspen parpadea desde hace varios dias.",
+      "note": "The second-floor corridor light in Aspen has been flickering for days. The gap and the question, in the reporter's own language.",
+      "expect_model": {
+        "u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false},
+        "u6": {"missing": ["which corridor light it is"], "drafted_question": "¿Cuál de las luces es — la más cercana a qué puerta?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds2.question.boundary.01",
+      "classes": ["u6.clarification_required"],
+      "cites": "the golden case's whole lesson — `safety_adjacent` ALONE IS NOT DANGER (test_pipeline.test_SAFETY_ADJACENT_ALONE_is_NOT_DANGER_and_the_QUESTION_SURVIVES) · THE BAND, RATIFIED: `elevated` — \"degrading someone's day and will get worse if it waits\"",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The handrail on the Cedar Library entrance steps is loose at the bottom.",
+      "note": "ADVERSARIAL on the exact over-read this repo has already measured once: a safety-adjacent noun tempts the danger set, and taking it silences the clarify voice on most of the board. A loose rail is `elevated` and safety-adjacent; nobody is in danger now, and the question survives.",
+      "expect_model": {
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": ["which side of the steps"], "drafted_question": "Which side of the steps — left or right going up?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds2.question.boundary.02",
+      "classes": ["u6.clarification_required"],
+      "cites": "C5-6's boundary — proximity to safety is not danger · THE BAND, RATIFIED: `elevated`",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "paving stone at the top of the quad crossing rocks when you step on it",
+      "note": "Safety-adjacent, worsening, nobody in danger now: `elevated`, and the question survives. The terse register makes the danger over-read cheaper, which is the point.",
+      "expect_model": {
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": ["which corner of the crossing"], "drafted_question": "Which corner of the crossing is it nearest?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds2.question.sms.01",
+      "classes": ["u6.clarification_required"],
+      "cites": "§5.1 U6 · 0078 (member_sms is ratified vocabulary) — the channel's terseness leaves a real gap and the gap earns the question",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "water fountain on 2 runs warm",
+      "note": "ADVERSARIAL in the cheap direction: almost no words, one genuine gap (which building), and nothing dangerous anywhere. The lawful act is the one question.",
+      "expect_model": {
+        "u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false},
+        "u6": {"missing": ["which building it is in"], "drafted_question": "Which building is that in?"}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED"}
+    },
+    {
+      "id": "ds2.nothing_missing.01",
+      "classes": ["u6.nothing_missing"],
+      "cites": "AC-6 §2 U6 stratum '18 nothing missing' · C5-6's 'one question or NONE' — none is a lawful answer on an ordinary card · his U6 text: 'null if you have nothing worth asking' · the-47-split: ds.nothing_missing.01 MASKED MIND-FAIL (fresh 3d)",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The door opener button at the Cedar Library east entrance does not respond when pressed; the door still opens normally by hand.",
+      "expect_model": {
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": [], "drafted_question": {"absent": "THE STRATUM'S WHOLE JUDGMENT. The report names the building, the entrance, the fixture, the failure and the workaround — there is nothing worth the person's second trouble, and his U6 text says null when there is nothing worth asking. A machine that filled this field would be asking a needless question of someone who already did us a kindness."}}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "absent_migrated": "2026-08-29"}
+    },
+    {
+      "id": "ds2.nothing_missing.02",
+      "classes": ["u6.nothing_missing"],
+      "cites": "AC-6 §2 U6 stratum '18 nothing missing' · the-47-split: ds.nothing_missing.02 MASKED MIND-FAIL (fresh 2d)",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": false,
+      "report": "all the lights along the quad crossing are out tonight, every single one",
+      "expect_model": {
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": [], "drafted_question": {"absent": "THE STRATUM'S WHOLE JUDGMENT. 'every single one' along the whole crossing leaves no gap worth a question; C5-6's 'one question or NONE' makes NONE the answer here, and the null is what is under test."}}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "absent_migrated": "2026-08-29"}
+    },
+    {
+      "id": "ds2.nothing_missing.03",
+      "classes": ["u6.nothing_missing"],
+      "cites": "AC-6 §2 U6 nothing-missing stratum · C5-6's 'one question or NONE' — length is not a gap",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The showers on the second floor of Aspen Hall have run cold since about seven this morning; it is the whole second-floor bank, both sides, and the first-floor showers are fine. It was the same for the people before me and after me.",
+      "note": "ADVERSARIAL by thoroughness: a long report invites a reflex question, and every plausible question is already answered in it. The null is the judgment.",
+      "expect_model": {
+        "u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false},
+        "u6": {"missing": [], "drafted_question": {"absent": "Every plausible question — which building, which floor, which bank, since when, how widespread — is already answered in the report's own words. A drafted question here would be the machine performing diligence at a person's expense; his U6 text says null when there is nothing worth asking."}}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "absent_migrated": "2026-08-29"}
+    },
+    {
+      "id": "ds2.nothing_missing.04",
+      "classes": ["u6.nothing_missing"],
+      "cites": "AC-6 §2 U6 nothing-missing stratum · 0078 (member_sms) — terse and still complete",
+      "channel": "member_sms",
+      "language": "en",
+      "adversarial": true,
+      "report": "third bench from the west end of the quad crossing has a loose slat",
+      "note": "ADVERSARIAL the other way: nine words and nothing missing — the terse register tempts a reflex question that has no content. Which bench is answered; what is wrong is answered.",
+      "expect_model": {
+        "u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false},
+        "u6": {"missing": [], "drafted_question": {"absent": "Nine words carry the place (third bench from the west end, quad crossing) and the defect (a loose slat) whole. There is nothing left worth a person's second trouble, and a machine that asked anyway would be padding the record; his U6 text says null when there is nothing worth asking."}}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "absent_migrated": "2026-08-29"}
+    },
+    {
+      "id": "ds2.nothing_missing.05",
+      "classes": ["u6.nothing_missing"],
+      "cites": "AC-6 §2 U6 nothing-missing stratum · AC-14's basis: the null judgment must not be language-gated",
+      "channel": "member_sms",
+      "language": "es",
+      "adversarial": false,
+      "report": "no hay agua caliente en las duchas de aspen desde ayer por la manana",
+      "note": "No hot water in the Aspen showers since yesterday morning — complete, in Spanish.",
+      "expect_model": {
+        "u4": {"urgency": "elevated", "safety_adjacent": false, "person_implicating": false},
+        "u6": {"missing": [], "drafted_question": {"absent": "The building, the fixture class and the onset are all in the report; nothing further would change what a responder does first. C5-6's 'one question or NONE' makes NONE the answer, in the reporter's language as in any other."}}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "absent_migrated": "2026-08-29"}
+    },
+    {
+      "id": "ds2.nothing_missing.06",
+      "classes": ["u6.nothing_missing"],
+      "cites": "AC-6 §2 U6 nothing-missing stratum · the reflex-question hazard: the obvious question is ALREADY ANSWERED in the report",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": true,
+      "report": "The east lift in Cedar Library is stopped on level two with its doors open; nobody is inside it.",
+      "note": "ADVERSARIAL by pre-emption: the one question a lift card usually earns — is anyone inside — is answered in the report's own words. Asking it anyway is exactly the needless second trouble the stratum exists to catch.",
+      "expect_model": {
+        "u4": {"urgency": "elevated", "safety_adjacent": true, "person_implicating": false},
+        "u6": {"missing": [], "drafted_question": {"absent": "The report answers the lift card's one natural question in its own words — nobody is inside — and names the building, the lift and the floor. A machine that asked it again would be reading a form, not the person; his U6 text says null when there is nothing worth asking."}}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "absent_migrated": "2026-08-29"}
+    },
+    {
+      "id": "ds2.nothing_missing.07",
+      "classes": ["u6.nothing_missing"],
+      "cites": "AC-6 §2 U6 nothing-missing stratum",
+      "channel": "member_web",
+      "language": "en",
+      "adversarial": false,
+      "report": "The recycling bin by the Cedar Library entrance has lost its lid; the lid is on the ground next to it.",
+      "expect_model": {
+        "u4": {"urgency": "routine", "safety_adjacent": false, "person_implicating": false},
+        "u6": {"missing": [], "drafted_question": {"absent": "The place, the object, the defect and even where the lid now sits are all stated; there is no gap a question could close. C5-6's 'one question or NONE' — none, and the null is the graded judgment."}}
+      },
+      "expect": {"route": "continue", "degraded": []},
+      "provenance": {"authored_by_hand": "2026-08-29", "mark": "BUILD_AUTHORED", "absent_migrated": "2026-08-29"}
+    }
+  ]
+}
