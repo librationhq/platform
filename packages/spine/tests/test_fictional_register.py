@@ -38,6 +38,8 @@
 # otherwise would be exactly the guard-that-guards-nothing this slice
 # keeps finding — and claiming coverage in a header is the same lie as
 # claiming it in a test name.
+import ast
+import hashlib
 import pathlib
 import sys
 import unittest
@@ -59,10 +61,40 @@ from packages.spine.pii import (  # noqa: E402
     EMAIL as _EMAIL, PHONE as _PHONE, ALLOWED_PHONE as _ALLOWED_PHONE,
     registered_email as _registered_email)
 
-#: The first version scanned three trees and missed four — `web/`,
-#: `exchange/`, `specs/`, `briefs/` and the root records, where the
-#: architecture, the decisions and the foreign examiners' reports live.
-_SCANNED = ("packages", "db", "evals", "web", "exchange", "specs", "briefs")
+#: **DERIVE, NEVER ENUMERATE** — the law `test_tenancy_guard.py::EXEMPT`
+#: wrote on 2026-08-05, about a three-element literal list of modules, and
+#: broken HERE by the same shape for the eleven days since. ~~"The first
+#: version scanned three trees and missed four"~~ — RETIRED 2026-08-30,
+#: and retired rather than deleted because the CURE it records IS the
+#: defect: the answer to a missed tree was to TYPE FOUR MORE NAMES, and
+#: the guard whose whole subject is *no person-data literal anywhere in
+#: this tree* then read 7 of the repo's 14. `crucible`, `design`, `infra`,
+#: `research`, `scripts`, `sheets` and `verifier` — the trees holding
+#: transcribed human deliberation — were invisible BY CONSTRUCTION.
+#: Driven with a control, one string, one run: `specs/_PLANT.md` → RED on
+#: both legs; `scripts/_PLANT.md` → `Ran 6 tests · OK`.
+#:
+#: **THE SUBJECT IS NOW THE REPO'S OWN TOP-LEVEL DIRECTORIES.** Nothing
+#: below names a tree; a tree created tomorrow is scanned the day it
+#: exists, and `_VENDOR` is the exemption list rather than the subject.
+#:
+#: **THE WIDENING, MEASURED AT ONE TIP — and the first version of this
+#: line was a MIS-DATED PAIR.** It read *"7 trees / ~100 files → 16 trees
+#: / 593 files"*, which puts the seven trees' file count as it stood WHEN
+#: THE FLOOR WAS WRITTEN beside the sixteen trees' count TODAY, and so
+#: overstates the widening about 5.7×. Re-measured 2026-08-30 at one tip:
+#: the same seven trees plus the root now hold **511** files and the
+#: sixteen hold **597** — a 1.17× widening, and the widening cost ZERO new
+#: email findings and exactly one phone finding, pinned below.
+#:
+#: **AND THE TRUE STORY OF THE OLD `> 90` FLOOR IS BETTER THAN THE ONE
+#: THAT PAIR TOLD.** It was not written vacuous. At ~100 files it was 11%
+#: of slack — a real backstop — and DRIFT loosened it: the same seven
+#: trees are 511 files today, so `> 90` is 82% of slack and seven whole
+#: trees could vanish under it. A count floor does not decay because
+#: somebody wrote a bad number; it decays because the tree grows and the
+#: number does not. That is why the witness below now carries no number at
+#: all.
 _SKIP_SUFFIX = (".pyc", ".sha256")
 #: VENDORED CODE IS NOT OURS AND IS NOT SCANNED. `web/node_modules`
 #: carries ~40 real maintainer addresses in upstream LICENSE and
@@ -84,40 +116,544 @@ _VENDOR = frozenset({"node_modules", ".next", "dist", "build", ".venv",
 _SEALED_FOREIGN = {("exchange/sealed-lane/EXAM2_HORIZON.md",
                     b"route-agent-7@example.app")}
 
+#: ONE NUMBER IN ONE FILE — `_SEALED_FOREIGN`'s FORM, and deliberately NOT
+#: its reason. Saying which half is borrowed is the point.
+#:
+#: **IT IS NOT ANOTHER OFFICE'S SEALED RECORD.** `research/FORK_SWEEP_RAW.md`
+#: is this house's own agent transcript, under no `MANIFEST.sha256`, and
+#: this hand could physically edit it. What forbids the edit is narrower and
+#: sufficient: the file opens *"RAW FORK SWEEP (agent output, verbatim;
+#: 2026-08-08)"* and states its own discipline in its first eight lines —
+#: *"The agent's record stays verbatim"* — with the 2026-08-09 correction
+#: APPENDED ABOVE rather than edited in, so the discipline is a precedent
+#: the file has already exercised, not a claim about it. The hand that wants
+#: the green would be the hand rewriting the record, which is the conflict
+#: of interest every other guard here exists to refuse.
+#:
+#: **WHAT THE HIT IS:** a FORMAT-COMPARISON EXAMPLE inside a backtick code
+#: span, in a line contrasting two spellings of one number in a discussion
+#: of opt-out normalization (D25). It is nobody's contact and reaches
+#: nobody. **A code span is NOT a general exemption** — a real number
+#: pasted into a fence is still a leak — so the carve-out is this value in
+#: this file and nothing wider, and `research/` keeps being scanned.
+#:
+#: **PINNED BY DIGEST, NOT BY LITERAL.** Curing this guard must not COPY a
+#: non-fiction-range number into a second file; a `bytes` pin like the one
+#: above would do exactly that. A DIFFERENT number in the same file still
+#: fires, and this one appearing anywhere else still fires.
+_VERBATIM_RECORD = {
+    ("research/FORK_SWEEP_RAW.md",
+     "a28583fa6bb7d64371561ad4c4d8beef22b78b808ea89665d4cc01aee6a4105d"),
+}
+
+
+def _trees():
+    """The subject, DERIVED: every top-level directory the repo has, minus
+    `_VENDOR`. This is the whole cure — there is no name to forget."""
+    return sorted((p for p in ROOT.iterdir()
+                   if p.is_dir() and p.name not in _VENDOR),
+                  key=lambda p: p.name)
+
+
+def _scannable(path) -> bool:
+    """THIS MODULE ITSELF IS NOT SCANNED — BY A DERIVATION, NOT BY A NAME.
+
+    It carries the planted violation `test_a_PLANTED_violation_is_caught`
+    needs, so it cannot scan itself. ~~`path.name !=
+    pathlib.Path(__file__).name`~~ excused ANY file anywhere in the tree that
+    happened to take this name; one path is one exemption.
+
+    **~~`SELF = pathlib.Path(__file__).resolve()` AT MODULE SCOPE~~ —
+    RETIRED 2026-08-30, driven by a door and re-driven here.** `SELF` was a
+    NAME, and a name can be AIMED. The witness read THE SAME NAME, so
+    retargeting it moved both sides in one edit. Driven at this tip, one
+    runtime mutation each, the witness leg (`_everything()` vs the scan)
+    alone:
+
+        SELF = .env                              subject and witness the
+        SELF = evals/check_pins.py               SAME size, missing=0,
+        SELF = packages/spine/api/console_api.py extra=0 -> GREEN, each time
+
+    The totals are deliberately not quoted: they are a repo-wide count that
+    moves whenever any lane lands a file, and the finding is that the two
+    sides AGREE while a file the operator chose sits outside the scan.
+    `.env` is the exact file a door once planted a violation in and was not
+    caught. *"One path, not a list" is true about BLAST RADIUS and silent
+    about WHICH PATH.*
+
+    So there is no path-valued name left to aim. This side derives its own
+    self-path from `__file__`; `_everything()` derives its own with
+    `samefile()`, which asks the filesystem for identity rather than
+    comparing a string. A one-sided edit reds, which is the only property a
+    witness can have.
+    """
+    return (path.is_file() and not path.name.endswith(_SKIP_SUFFIX)
+            and not _VENDOR & set(path.parts)
+            and path.resolve() != pathlib.Path(__file__).resolve())
+
 
 def _files():
-    for top in _SCANNED:
-        for path in (ROOT / top).rglob("*"):
-            if (path.is_file() and not path.name.endswith(_SKIP_SUFFIX)
-                    and not _VENDOR & set(path.parts)
-                    and path.name != pathlib.Path(__file__).name):
+    for top in _trees():
+        for path in top.rglob("*"):
+            if _scannable(path):
                 yield path
-    yield from sorted(ROOT.glob("*.md"))
+    # **THE ROOT HALF WAS `ROOT.glob("*.md")` AND THAT WAS A SUFFIX
+    # CENSUS.** `.env`, `Dockerfile`, `.dockerignore`, `.gitignore` and
+    # `loop.sh` were invisible — a door planted a violation in a root `.md`
+    # and it was caught, planted the identical one in `.env` and it was
+    # not. The root is a directory like any other and is read like one.
+    for path in sorted(ROOT.iterdir()):
+        if _scannable(path):
+            yield path
+
+
+#: **THE WITNESS'S OWN EXCLUSIONS, SPELLED SEPARATELY ON PURPOSE — and the
+#: duplication IS the instrument, not a lapse from the one-definition law.**
+#:
+#: ~~`_everything()` called `_scannable()`~~ — RETIRED 2026-08-30, driven by
+#: a door. `_everything()` genuinely walked `ROOT.iterdir()` on its own
+#: account, so a narrowed `_trees()` was caught; but both halves then called
+#: `_scannable()`, so `_VENDOR` and `_SKIP_SUFFIX` applied to SUBJECT AND
+#: WITNESS IDENTICALLY and the set difference below was **empty by
+#: construction** for two of the three vectors its own RED text named.
+#: Driven at this tip, 605 files, one runtime mutation each, one run:
+#:
+#:     _VENDOR |= {'research'}     files=600 witness=600  -> GREEN
+#:     _VENDOR |= {'sheets'}       files=572 witness=572  -> GREEN
+#:     _SKIP_SUFFIX += ('.py',)    files=394 witness=394  -> GREEN  <- 211
+#:     _SKIP_SUFFIX += ('.tsx',)   files=581 witness=581  -> GREEN
+#:
+#: **211 of 605 files could leave the person-data scan and the witness
+#: whose entire job is to notice that would report a clean difference.**
+#: The `.md` vector RED, and only through the hand-typed
+#: `assertIn("ARCHITECTURE.md", …)` one leg up — a single named file
+#: standing in for a census. *The declared census did not disappear; it
+#: moved into the one list the witness could not see.*
+#:
+#: So the witness keeps its OWN copies. `packages/spine/pii.py`'s
+#: one-definition law is about a RULE THE PRODUCT KEEPS — one regex, shared,
+#: so the static scan and the runtime guard can never disagree. This is the
+#: opposite kind of object: a witness that shares its subject's definition
+#: is not a witness at all. Two spellings that MUST agree, where a one-sided
+#: edit REDS, is the only shape that can testify about the other.
+#:
+#: **WHAT THIS COSTS, said plainly:** widening the subject — deleting a name
+#: from `_VENDOR`, dropping a suffix from `_SKIP_SUFFIX`, moving `ROOT` —
+#: now REDS on the assertions below until the same edit is made here. That is
+#: the price and it is the point: the change is made twice, deliberately, and
+#: it shows in the diff. Silence was the defect.
+#:
+#: **AND `ROOT` IS HERE SINCE 2026-08-30 BECAUSE IT WAS THE THIRD SHARED
+#: NAME AND NOBODY HAD COUNTED.** The round that built this pair enumerated
+#: what the witness disowns — `_trees()`, `_VENDOR`, `_SKIP_SUFFIX` — and
+#: named `SELF` as the one thing left shared. It read `ROOT` too. One
+#: character, driven at this tip (`parents[3]` -> `parents[2]`, so `ROOT`
+#: becomes `<repo>/packages`):
+#:
+#:     ROOT = parents[2]   files=217  witness=217  missing=0  extra=0
+#:                         -> set difference CLEAN IN BOTH DIRECTIONS
+#:                         the scan collapses to `packages/` ALONE and
+#:                         EVERY FILE OUTSIDE IT leaves the person-data scan
+#:
+#: **AND THE TOTAL IS DELIBERATELY NOT WRITTEN HERE.** The drive above first
+#: read 606 files and, an hour later, 608 — two other lanes landed door
+#: records while it ran. A tip-total in a comment decays by the hour, which
+#: is the exact defect the `> 90` floor above is a monument to. What does not
+#: decay is the SHAPE: 217 files remain, everything else leaves, and the
+#: witness sees none of it go.
+#:
+#: The only assertion that reddened was a hand-typed `assertIn` on a path
+#: literal — the declared-census instrument this whole arc exists to retire,
+#: standing in as the real backstop for the largest vector there is. Both
+#: `assertIn`s are gone now and this pair carries the load.
+#:
+#: **THE ENUMERATION IS NO LONGER TYPED, IT IS DERIVED.** See
+#: `test_the_WITNESS_SHARES_NO_NAME_WITH_THE_SUBJECT` below: it walks this
+#: module's own AST, takes the transitive closure of module-level names read
+#: from `_files` and from `_everything`, and asserts the intersection is
+#: EMPTY. A name added to one side and forgotten on the other reds there
+#: before it can go silent here — which is what three rounds of hand-counting
+#: could not do.
+_WITNESS_ROOT = pathlib.Path(__file__).resolve().parents[3]
+_WITNESS_VENDOR = frozenset({"node_modules", ".next", "dist", "build",
+                             ".venv", "__pycache__", ".git"})
+_WITNESS_SKIP = (".pyc", ".sha256")
+
+
+def _everything() -> set[str]:
+    """**THE WITNESS'S OWN WALK — it does NOT go through `_trees()`, and
+    since 2026-08-30 it does NOT go through `_scannable()` either.**
+
+    The first cured witness iterated `_trees()`, which is the expression
+    `_files()` is built from, so a tree that left the subject left its own
+    witness in the SAME edit — in zero edits, in fact: the two were one
+    expression wearing two names. Driven by a door: restoring the exact
+    seven-name tuple the cure was written to kill passed GREEN.
+
+    The second still called `_scannable()`, which reads the two live
+    exclusion lists, so a suffix or a vendor name added there narrowed BOTH
+    SIDES at once — see `_WITNESS_VENDOR` above for the drive.
+
+    **AND THE THIRD SHARED NAME WAS `ROOT`, WHICH THE ROUND THAT WROTE THIS
+    PARAGRAPH DID NOT COUNT.** It disowned `_trees()`, `_VENDOR` and
+    `_SKIP_SUFFIX` by name and read `ROOT` in the very next line. Driven at
+    this tip: `parents[3]` -> `parents[2]` narrowed the subject to
+    `<repo>/packages` and this function narrowed with it — **217 against 217,
+    missing 0, extra 0, clean in both directions, and every file outside
+    `packages/` gone from the person-data scan.** `_WITNESS_ROOT` is this
+    function's own.
+
+    **AND `SELF` WAS THE FOURTH, AND IT WAS THE WORST**, because it was
+    CHOOSEABLE: one line aimed the exemption at any single file in the repo
+    and this witness certified the total anyway — `.env` included, the exact
+    file a door once planted in and was not caught. There is no such name now.
+    `_scannable()` derives its self-path from `__file__`; this side asks
+    `samefile()`, which is the filesystem's answer rather than a string's.
+
+    So every name this function reads is its own. It shares NOTHING with the
+    subject — derived, not asserted: see
+    `test_the_WITNESS_SHARES_NO_NAME_WITH_THE_SUBJECT`.
+    """
+    out = set()
+    for top in _WITNESS_ROOT.iterdir():
+        if top.name in _WITNESS_VENDOR:
+            continue
+        for path in ([top] if top.is_file() else top.rglob("*")):
+            if (path.is_file() and not path.name.endswith(_WITNESS_SKIP)
+                    and not _WITNESS_VENDOR & set(path.parts)
+                    and not path.samefile(__file__)):
+                out.add(path.relative_to(_WITNESS_ROOT).as_posix())
+    return out
+
+
+#: **THE GUARD'S SILENCE, MADE TO LOOK DIFFERENT FROM ITS SUCCESS.**
+#: `shared == []` reads exactly the same whether the closure found nothing
+#: or LOOKED IN THE WRONG PLACE — which is how the assignment-graph blindness
+#: below survived four rounds with every leg green. So before the verdict is
+#: believed, the closure is handed sources it is KNOWN to have been blind to
+#: and must name the object the two walks share in each.
+#:
+#: ~~Two shapes: the bare alias and the same alias wearing a type
+#: annotation.~~ **RETIRED 2026-08-30 — IT WAS THIS ARC'S OWN DECLARED-CENSUS
+#: DEFECT ONE LAYER UP: two typed shapes standing in for a coverage
+#: property.** A door found that dropping the very `AugAssign` the round
+#: before had added left the two-shape probe at `['_BASE']` while
+#: `_WITNESS_VENDOR |= _VENDOR` went silent. Re-driven at this tip, one
+#: runtime strip of `_name_closure` at a time against that probe: **SIX OF
+#: SEVEN STRIPS PASSED IT** — `AugAssign`, `ClassDef` tracking, transitivity,
+#: tuple targets, chained targets, and the RHS walk — and the only one that
+#: reddened was `AnnAssign`, which is one of the two shapes the probe typed.
+#: *It distinguished TOTAL blindness from success. It could not distinguish
+#: "looked in the wrong place", which is what its header claimed.*
+#:
+#: **SO THE SHAPES ARE NO LONGER TYPED TWICE.** Every shape `_name_closure`
+#: follows is written HERE, once, and its docstring names none of its own —
+#: it names this table. A shape cannot be claimed in prose without being
+#: driven, because the prose holds no shapes. Each row is a source, not a
+#: file: the proof costs no live defect here.
+_PROBE = """
+import pathlib
+_BASE = pathlib.Path(__file__).resolve().parents[3]
+%s
+def _files():
+    return ROOT
+def _everything():
+    return _WITNESS_ROOT
+"""
+
+#: `(shape, the binding lines, the names the two walks MUST be found to
+#: share)`. Driven row by row, and driven THE OTHER WAY TOO, which is the
+#: half the two-shape probe never had: **13 rows x 12 one-line strips of
+#: `_name_closure`, driven at this tip — every row GREEN unstripped, EVERY
+#: ROW RED for at least one strip, and every strip red for at least one
+#: row.** The strips are `Assign`, `AnnAssign`, `AugAssign`, tuple targets,
+#: chained targets, the RHS walk, `ClassDef` tracking, transitivity, and
+#: each of the four arms of `_module_scope` (`body`, `orelse`, `finalbody`,
+#: `handlers`). **Of the seven strips that existed before this round, SIX
+#: walked past the two-shape probe; none walks past this table.** A row that
+#: nothing can red is a claim nothing can check, and that is the shape this
+#: whole arc exists to refuse.
+_CLOSES = (
+    ("a plain module-level `X = Y`",
+     "ROOT = _BASE\n_WITNESS_ROOT = _BASE", ["_BASE"]),
+    ("an alias wearing a TYPE ANNOTATION (`AnnAssign`)",
+     "ROOT: pathlib.Path = _BASE\n_WITNESS_ROOT: pathlib.Path = _BASE",
+     ["_BASE"]),
+    ("the witness WIDENED FROM the subject (`AugAssign`)",
+     "_ALT = frozenset({'x'})\nROOT = frozenset()\nROOT |= _ALT\n"
+     "_WITNESS_ROOT = frozenset()\n_WITNESS_ROOT |= _ALT", ["_ALT"]),
+    ("a tuple target",
+     "ROOT, _WITNESS_ROOT = _BASE, _BASE", ["_BASE"]),
+    ("a chained `a = b = c`",
+     "ROOT = _WITNESS_ROOT = _BASE", ["_BASE"]),
+    ("a direct `_WITNESS_ROOT = ROOT`",
+     "ROOT = _BASE\n_WITNESS_ROOT = ROOT", ["ROOT", "_BASE"]),
+    ("a function-call indirection",
+     "def _pick(p):\n    return p\nROOT = _pick(_BASE)\n"
+     "_WITNESS_ROOT = _pick(_BASE)", ["_BASE", "_pick"]),
+    ("a hop through a dict literal (transitivity does this one)",
+     "_T = {'r': _BASE}\nROOT = _T['r']\n_WITNESS_ROOT = _T['r']",
+     ["_BASE", "_T"]),
+    ("a module-level `class` NAME",
+     "class _K:\n    pass\nROOT = _K\n_WITNESS_ROOT = _K", ["_K"]),
+    ("a binding inside a module-level `if` BODY",
+     "if True:\n    ROOT = _BASE\n    _WITNESS_ROOT = _BASE", ["_BASE"]),
+    ("a binding inside an `except` HANDLER",
+     "ROOT = _BASE\ntry:\n    _WITNESS_ROOT = pathlib.Path(_CONFIGURED)\n"
+     "except NameError:\n    _WITNESS_ROOT = ROOT", ["ROOT", "_BASE"]),
+    ("a binding inside a `finally`",
+     "ROOT = _BASE\ntry:\n    pass\nfinally:\n    _WITNESS_ROOT = ROOT",
+     ["ROOT", "_BASE"]),
+    ("a binding inside an `else` — the env-guarded witness root",
+     "import os\nROOT = _BASE\nif os.environ.get('W'):\n"
+     "    _WITNESS_ROOT = pathlib.Path(os.environ['W'])\nelse:\n"
+     "    _WITNESS_ROOT = ROOT", ["ROOT", "_BASE"]),
+)
+
+
+def _reads(fn, defined: set[str]) -> set[str]:
+    """The module-level names `fn` LOADS, its own locals subtracted."""
+    local = {a.arg for a in fn.args.args}
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            local.add(n.id)
+        elif isinstance(n, ast.Lambda):
+            local |= {a.arg for a in n.args.args}
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            local.add(n.name)
+            local |= {a.arg for a in n.args.args}
+    return {n.id for n in ast.walk(fn)
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)
+            and n.id in defined and n.id not in local}
+
+
+def _module_scope(body):
+    """Every statement at MODULE SCOPE — including the ones written inside a
+    module-level `if`, `try`, `for`, `while`, `with` or `match`, whose bodies
+    bind at module scope exactly like any other line. A function or class body
+    is a DIFFERENT scope and is not descended.
+
+    **THIS EXISTS BECAUSE `for n in tree.body` IS *TOP-LEVEL NODES* AND THE
+    DOCSTRING BELOW SAID *MODULE-LEVEL*.** The whole defeat lived in the gap
+    between those two words — see `_name_closure`."""
+    for n in body:
+        yield n
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        for part in ("body", "orelse", "finalbody"):
+            yield from _module_scope(getattr(n, part, ()))
+        for group in (*getattr(n, "handlers", ()), *getattr(n, "cases", ())):
+            yield from _module_scope(group.body)
+
+
+def _name_closure(root: str, src: str | None = None) -> set[str]:
+    """Every module-level name reachable from `root`, TRANSITIVELY — this
+    module reading its own AST. Nothing here is typed: the one input is an
+    entry point, and which names it reaches is the file's answer, not mine.
+    `src` exists so this can be pointed at a source it is HANDED, which is
+    how the probe in `test_the_WITNESS_SHARES_NO_NAME_WITH_THE_SUBJECT`
+    proves the walk still works without needing a live defect in this file.
+
+    **IT FOLLOWS BINDINGS AT MODULE SCOPE, ADDED 2026-08-30 BECAUSE A DOOR
+    DEFEATED THE VERSION THAT DID NOT.** Following function bodies alone
+    made two names bound to ONE OBJECT invisible, so the ordinary DRY
+    refactor of the duplication this file deliberately keeps —
+    `_BASE = …parents[3]; ROOT = _BASE; _WITNESS_ROOT = _BASE` — collapsed
+    the witness onto the subject, cut the scan to **217 files** — the
+    `packages/` subtree alone, which is the half of that figure that does
+    NOT decay — and every leg
+    stayed GREEN. Two more, one line each: `_WITNESS_VENDOR = _VENDOR` and
+    `_WITNESS_SKIP = _SKIP_SUFFIX`. The stated price — *"the change is made
+    twice, deliberately, and it shows in the diff"* — was FALSE after any of
+    them, and all three are ONE-SIDED, which is the whole class this guard
+    exists to close.
+
+    **AND THAT SENTENCE SAID *MODULE-LEVEL* WHILE THE CODE READ `tree.body`,
+    WHICH IS *TOP-LEVEL NODES*.** They are not the same thing, and the whole
+    of the next defeat lived in the gap between the two words: a
+    module-level binding written inside a module-level `if`, `try` or
+    `if/else` never entered `defined` at all, so `_reads` filtered the name
+    out of BOTH walks and the intersection came back empty. **Not a missed
+    alias — a silently vanished name.** Re-driven at this tip, each spelling
+    PLANTED ON DISK and the real suite run against it, against ONE NAMED
+    narrowing — `ROOT`'s `parents[3]` -> `parents[2]`, the collapse to
+    `<repo>/packages` — so that the only variable across the eight is the
+    SPELLING of the witness alias:
+
+        before `_module_scope`, ALL EIGHT   -> 217 files, missing 0,
+        if · try · if/else · walrus ·        extra 0, shared [], both
+        global · for · with…as · match      closures non-empty, suite OK
+        after it, the first three          shared ['ROOT'], suite FAILED
+
+    **AND THE TOTAL IS NOT WRITTEN HERE, FOR THE REASON THIS FILE ALREADY
+    GIVES ONE SCREEN UP.** The first draft of this paragraph read
+    `611 -> 217`, and the tree moved to 612 inside the same sitting while
+    the drive was running — a tip-total in a comment decays by the hour,
+    which is the exact defect the `> 90` floor is a monument to. What does
+    not decay is the SHAPE: the scan collapses to the `packages/` subtree
+    and EVERY FILE OUTSIDE IT leaves the person-data scan, in every one of
+    the eight spellings, with the witness reporting a clean difference in
+    both directions.
+
+    It never needed a parser: the parser was already here and did not
+    recurse. `_module_scope` is eight lines.
+
+    **THE FIVE THAT STILL WALK THROUGH, NAMED RATHER THAN GLOSSED — because
+    the one thing this file may not do again is claim a coverage it does not
+    have.** Descending compound bodies closes the three above only because
+    what sits inside them is an `Assign`. The other five do not bind with an
+    assignment at all, and this walk learns nothing from any of them:
+
+        (_WITNESS_ROOT := ROOT)     ast.NamedExpr — a binding inside an
+                                    EXPRESSION, legal anywhere a value goes
+        global _WITNESS_ROOT        the `global` sits at module scope; the
+                                    assignment it governs sits in a function
+        for _W in (ROOT,):          ast.For.target
+        with … as _W:               ast.withitem.optional_vars
+        match ROOT: case _W:        ast.MatchAs.name
+
+    All five still reach 217 files with every leg green — driven on disk
+    AFTER the cure, not predicted. Closing them is a BINDING-FORM WALKER:
+    every node that can bind a name, rather than every node that looks like
+    `X = Y`. That is a wider job than this round bought, and it is written
+    down so the next hand inherits it as a KNOWN HOLE rather than finding it
+    as a defeat. **AND NONE OF THESE IS EXOTIC — THE HOUSE ALREADY WRITES
+    THEM, DERIVED AT THIS TIP RATHER THAN ASSERTED.**
+    `packages/spine/tests/__init__.py` binds at module scope inside a `for`
+    (one `For`, binding `_name`). And a repo-wide AST scan for module-scope
+    constants driven from the environment returns **three**, of which
+    `evals/statespec_shards.py` holds two — including
+
+        ROOT = pathlib.Path(os.environ.get("SPINE_TESTS_ROOT", REPO)).resolve()
+
+    **an env-guarded module constant named `ROOT`, already shipped.** So the
+    env-guarded witness root is not one `if` away from idiom this house
+    writes; it is that idiom, spelled as a statement instead of a call, and
+    it RESURRECTS the `SELF` defect the earlier round retired — a name that
+    can be AIMED — while hiding from the closure built to catch exactly
+    that. That is why the three that ARE assignments were the three worth
+    closing first, and why the remaining five are a debt with a name rather
+    than a limit on the books.
+
+    (~~`db_util.py` and `test_landing_control.py`~~ — the second was
+    RELAYED AND IS WRONG, struck before it landed. `db_util.py` does bind
+    `WORKER` from `os.environ`; `test_landing_control.py` binds NOTHING
+    from it. Its only `os.environ` is inside a string LITERAL — a shim it
+    writes to disk — so it is a substring match wearing a citation, which
+    is the exact instrument this file exists to refuse.)
+
+    **EVERY SHAPE THIS FOLLOWS IS WRITTEN ONCE, IN `_CLOSES` ABOVE, AND
+    THIS DOCSTRING DELIBERATELY NAMES NONE OF THEM.** It used to name seven
+    in prose while the probe typed two, and a door showed exactly what a
+    two-element probe buys: strip the `AugAssign` the round before had just
+    added and it still returned `['_BASE']` while `_WITNESS_VENDOR |=
+    _VENDOR` went silent. Re-driven at this tip, one runtime strip at a
+    time, **six of seven passed** — `AugAssign`, `ClassDef` tracking,
+    transitivity, tuple targets, chained targets and the RHS walk — and the
+    one that reddened, `AnnAssign`, was one of the two the probe typed. *A
+    prose list beside a two-element probe is this arc's own declared census
+    one layer up.* So the claim and the probe are ONE OBJECT now:
+    `test_the_WITNESS_SHARES_NO_NAME_WITH_THE_SUBJECT` drives every row of
+    `_CLOSES`, and a shape absent from `_CLOSES` is a shape this file does
+    not claim. None of it costs the shipped file anything: it carries zero
+    module-level `AugAssign` and zero module-level `AnnAssign`, and the
+    closures are byte-identical with and without either.
+
+    **THE `is` TRAP, NAMED SO IT IS NOT "FIXED" INTO THE FILE.** The obvious
+    cheaper guard — `assert _SKIP_SUFFIX is not _WITNESS_SKIP` — is already
+    FALSE on the shipped, correct file: CPython interns identical constant
+    tuples, so `_SKIP_SUFFIX is _WITNESS_SKIP` is `True` today (3.14.3,
+    driven). Identity would red a clean file. Names are the question here.
+
+    **STILL OPEN, NAMED RATHER THAN GLOSSED:** a value reached through a
+    module-level CLASS BODY (`class K: R = _BASE` … `K.R`). Closing it means
+    walking class bodies and attribute access, which is not free, and it is
+    a contrived shape next to the one-line refactor above. The class NAME is
+    tracked; the attribute is not."""
+    tree = ast.parse(pathlib.Path(__file__).read_text()
+                     if src is None else src)
+    body = list(_module_scope(tree.body))
+    fns = {n.name: n for n in body
+           if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    defined, imported, alias = set(fns), set(), {}
+    for n in body:
+        if isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            tgts = {x.id
+                    for t in (n.targets if isinstance(n, ast.Assign)
+                              else [n.target])
+                    for x in ast.walk(t) if isinstance(x, ast.Name)}
+            defined |= tgts
+            rhs = {x.id for x in ast.walk(n.value)
+                   if isinstance(x, ast.Name)} if n.value else set()
+            for t in tgts:
+                alias[t] = alias.get(t, set()) | rhs
+        elif isinstance(n, ast.ClassDef):
+            defined.add(n.name)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            imported |= {(a.asname or a.name).split(".")[0] for a in n.names}
+    defined |= imported
+    # KeyError here is the RED: an entry point this test names has been
+    # renamed away, and the derivation must not quietly walk nothing.
+    fns[root]
+    seen, todo, out = set(), [root], set()
+    while todo:
+        f = todo.pop()
+        if f in seen:
+            continue
+        seen.add(f)
+        # `X = Y` AT MODULE SCOPE IS ONE OBJECT UNDER TWO NAMES, so reaching
+        # X reaches Y. `& defined` is THE SAME PREDICATE `_reads` applies, and
+        # it is load-bearing: without it `__file__` and `frozenset` — read by
+        # both sides, bound by neither — RED THE SHIPPED FILE. `- imported` is
+        # the other half: both walks legitimately read `pathlib`. Both were
+        # false REDs on a clean tree before this line was driven.
+        linked = (alias.get(f, set()) & defined) - imported
+        out |= linked
+        todo += linked
+        for name in (_reads(fns[f], defined) if f in fns else ()):
+            out.add(name)
+            if name in fns or name in alias:
+                todo.append(name)
+    return out
 
 
 class FictionalRegisterTest(unittest.TestCase):
     def test_every_email_address_is_in_the_fictional_register(self):
+        # **THE FAILURE NAMES THE FILE AND THE CLASS, NEVER THE VALUE.**
+        # The first version interpolated the match itself. A guard whose
+        # RED prints the address it found copies the leak into the CI log,
+        # into the terminal scrollback and into whatever record quotes the
+        # run — and this guard exists precisely because a person's details
+        # must not travel. `grep` is one command away for the hand that
+        # needs it, and that hand is looking at the file already.
         bad = []
         for path in _files():
             rel = path.relative_to(ROOT).as_posix()
             for hit in _EMAIL.findall(path.read_bytes()):
                 if _registered_email(hit) or (rel, hit) in _SEALED_FOREIGN:
                     continue
-                bad.append(f"{rel}: {hit.decode()}")
-        self.assertEqual(bad, [],
-                         "an address outside the fictional register — the "
-                         "repo is T0 and NO real person-data may appear in "
-                         "it, in a fixture least of all")
+                bad.append(rel)
+        self.assertEqual(sorted(set(bad)), [],
+                         "these files carry an EMAIL ADDRESS outside the "
+                         "fictional register — the repo is T0 and NO real "
+                         "person-data may appear in it, in a fixture least "
+                         "of all. The value is deliberately not printed")
 
     def test_every_telephone_number_is_in_the_fictional_register(self):
         bad = []
         for path in _files():
+            rel = path.relative_to(ROOT).as_posix()
             for hit in _PHONE.findall(path.read_bytes()):
-                if not _ALLOWED_PHONE.search(hit):
-                    bad.append(f"{path.relative_to(ROOT)}: {hit.decode()}")
-        self.assertEqual(bad, [],
-                         "a telephone number outside 555-01xx, which is the "
-                         "range reserved for fiction")
+                if _ALLOWED_PHONE.search(hit):
+                    continue
+                if (rel, hashlib.sha256(hit).hexdigest()) in _VERBATIM_RECORD:
+                    continue
+                bad.append(rel)
+        # FILE AND CLASS, NEVER THE VALUE — see the sibling above.
+        self.assertEqual(sorted(set(bad)), [],
+                         "these files carry a TELEPHONE NUMBER outside "
+                         "555-01xx, which is the range reserved for fiction. "
+                         "The value is deliberately not printed")
 
     def test_the_TELEPHONE_pattern_is_not_vacuous(self):
         """A door measured ZERO phone matches across 60 files while the
@@ -153,27 +689,166 @@ class FictionalRegisterTest(unittest.TestCase):
                                  "a digest, a UUID or a timestamp read as "
                                  "a telephone number")
 
-    def test_the_scan_REACHES_the_golden_fixture(self):
+    def test_the_scan_REACHES_EVERY_FILE_THE_REPO_HAS(self):
         """The witness that this witness is not inert.
 
         Three times in this slice a test passed because it could not
         reach the condition it named. A register check that silently
         scanned nothing would be the fourth — and the golden transcript
         is the exact file the docket says nothing machine-checks.
+
+        **THE WITNESS HAS FAILED FOUR TIMES AND EACH TIME THE SAME WAY: it
+        was made out of the thing it was witnessing.** A `> 20` floor, then
+        a `> 90` floor, then a seven-name tuple that could only ever name
+        the seven names the scan already had, then a loop over `_trees()` —
+        which is the expression `_files()` is BUILT from, so a tree left the
+        subject and its own witness in one edit. A door drove exactly that:
+        the original seven-name tuple restored, `research/` deleted from the
+        walk, a three-tree subject — all three GREEN.
+
+        **AND THEN THE FOURTH, WHICH IS THE SAME DEFECT ONE LAYER DOWN.**
+        The walk stopped sharing `_trees()` and kept sharing `_scannable()`,
+        so the two EXCLUSION lists still applied to both sides at once.
+        Driven at this tip: `_SKIP_SUFFIX += ('.py',)` took **211 of 605**
+        files out of the person-data scan and this test passed GREEN,
+        because the witness lost the same 211. The RED text below named that
+        vector by name while being unable to see it.
+
+        So the witness now shares NO expression with the subject: it walks
+        `ROOT.iterdir()` on its own account and applies its OWN
+        `_WITNESS_VENDOR` and `_WITNESS_SKIP`. Re-driven at this tip, one
+        runtime mutation each, one run: `_trees()` cut to three trees RED
+        (198 files) · `_VENDOR |= {'research'}` RED (5) · `_VENDOR |=
+        {'sheets'}` RED (33) · `.py` RED (211) · `.tsx` RED (24) · `.md`
+        RED (153). The clean tree is GREEN, and it is the only thing that
+        is: there is no number left in this test to loosen.
         """
         scanned = {p.relative_to(ROOT).as_posix() for p in _files()}
-        self.assertIn("packages/spine/tests/golden/aspen_elevator.json",
-                      scanned)
-        # A `> 20` floor let half the tree vanish while this witness
-        # stayed green. 100 files today across seven trees plus the root
-        # records; the floor now sits where a dropped tree is felt.
-        self.assertGreater(len(scanned), 90)
-        for tree in ("packages/", "db/", "evals/", "web/", "exchange/",
-                     "specs/", "briefs/"):
-            with self.subTest(tree=tree):
-                self.assertTrue(any(f.startswith(tree) for f in scanned),
-                                f"{tree} is not being scanned")
-        self.assertIn("ARCHITECTURE.md", scanned)
+        # ~~`assertIn("packages/spine/tests/golden/aspen_elevator.json", …)`
+        # and `assertIn("ARCHITECTURE.md", …)`~~ — DELETED 2026-08-30, and
+        # they are the reason this paragraph exists. A door narrowed `ROOT`
+        # by one character; the set difference below stayed clean in both
+        # directions because the witness read `ROOT` too, and THESE TWO
+        # LINES were the only thing that reddened. A witness whose real
+        # backstop for its largest vector is two typed path literals is a
+        # declared census wearing an `assertIn`, which is the instrument
+        # this arc was convened to retire. `_WITNESS_ROOT` carries that
+        # vector now, and carries it as a set difference naming every
+        # file outside `packages/` rather than as two names somebody
+        # remembered to type.
+        # THE ROOT HALF, WITHOUT NAMING A ROOT FILE. Asserting `Dockerfile`
+        # by name would red the day it is renamed; asserting that SOMETHING
+        # at the root with a suffix other than `.md` is scanned is the
+        # property `ROOT.glob("*.md")` failed to have.
+        self.assertTrue(
+            [f for f in scanned if "/" not in f and not f.endswith(".md")],
+            "the root half of the walk reaches only `.md` files again — "
+            "`.env`, `Dockerfile` and `loop.sh` are back outside the scan")
+        # **NO NUMBER. THE WITNESS IS A SET DIFFERENCE, AND ITS OTHER SIDE
+        # IS NOT `_trees()`.** Every count floor this witness has worn has
+        # failed the same way: `> 20` let half the tree vanish, `> 90` let
+        # SEVEN WHOLE TREES vanish, and `> 400` — 33% of slack against 597
+        # — was the same species one size up. A hand-typed number with
+        # slack in it is a declared census wearing a comparison operator,
+        # and it decays every day the tree grows. `_everything()` walks
+        # `ROOT.iterdir()` on its own account, so there is nothing for a
+        # narrowed `_trees()` to take with it.
+        self.assertEqual(
+            sorted(_everything() - scanned), [],
+            "files this repo HAS are not being scanned for person-data. "
+            "The subject has been narrowed — a tree dropped from `_trees()`, "
+            "a suffix added to `_SKIP_SUFFIX`, a name added to `_VENDOR` — "
+            "and every register assertion above is now silent about the "
+            "files listed here")
+        self.assertEqual(
+            sorted(scanned - _everything()), [],
+            "the scan reaches files the witness cannot see. EITHER "
+            "`_everything()` has gone deaf and can no longer prove the scan "
+            "is total, OR the subject was WIDENED on one side only — a name "
+            "deleted from `_VENDOR`, a suffix dropped from `_SKIP_SUFFIX` — "
+            "and `_WITNESS_VENDOR`/`_WITNESS_SKIP` were not widened with "
+            "it. If the widening is what you meant, make it twice, in this "
+            "commit: the second spelling is what lets this test say anything "
+            "at all about the first")
+
+    def test_the_WITNESS_SHARES_NO_NAME_WITH_THE_SUBJECT(self):
+        """**THE ENUMERATION, DERIVED — and it exists because three
+        consecutive rounds enumerated it BY HAND and three got it wrong.**
+
+        The witness above can only testify about the subject if it reads none
+        of the subject's names. That claim has been made in this file's prose
+        four times, and each time somebody counted the names by eye:
+
+          · round one disowned `_trees()` and still shared `_scannable()`
+          · round two disowned `_scannable()` and still shared `_VENDOR`
+            and `_SKIP_SUFFIX` through it
+          · round three disowned all three by name — and read **`ROOT`** in
+            the next line without noticing, and called **`SELF`** safe on a
+            property (*"one path, not a list"*) that is true about blast
+            radius and silent about which path
+
+        Every one of those was a door's find, never the author's. So the
+        count stops being a sentence and becomes a computation: parse this
+        module, take the transitive closure of module-level names read from
+        `_files` (the subject's walk) and from `_everything` (the witness's),
+        and require the intersection to be EMPTY.
+
+        Derived at this tip, before the cure — `{'ROOT', 'SELF',
+        '_SKIP_SUFFIX', '_VENDOR'}` against `{'ROOT', 'SELF',
+        '_WITNESS_SKIP', '_WITNESS_VENDOR'}`, **shared = `['ROOT',
+        'SELF']`** — and after it, `[]`.
+
+        **THE CEILING, NAMED RATHER THAN GLOSSED.** This asks about NAMES,
+        which is the right question for *"do the two walks share a knob"* and
+        the wrong one for everything else: it cannot tell what a name is
+        BOUND to, so two independent names holding the same wrong value are
+        invisible here. And `__file__` is read by both sides and is not in
+        this set — no line of this module binds it, the interpreter does, so
+        reaching it is a two-sided edit by construction, the same class as
+        editing `_VENDOR` and `_WITNESS_VENDOR` together. That price is
+        named above as the price and the point. What this closes is the
+        ONE-SIDED edit, which is the only thing a witness can close.
+        """
+        # DOES THE GUARD'S SILENCE DIFFER FROM ITS SUCCESS? Not until this
+        # leg: `[]` below is only worth reading if the walk can still SEE.
+        # **AND NOT UNTIL 2026-08-30 DID IT ASK THAT ABOUT MORE THAN TWO
+        # SHAPES.** Six of seven capability strips walked through the
+        # two-shape version. So the shapes are not typed here: every shape
+        # `_name_closure` claims to follow is a row of `_CLOSES`, and every
+        # row is driven. A claim that is not probed cannot be written down,
+        # because the claim IS the probe.
+        for shape, binding, expect in _CLOSES:
+            with self.subTest(shape=shape):
+                src = _PROBE % binding
+                self.assertEqual(
+                    sorted(_name_closure("_files", src)
+                           & _name_closure("_everything", src)), expect,
+                    "THE CLOSURE NO LONGER FOLLOWS " + shape + ", so the "
+                    "empty intersection below is SILENCE, NOT SUCCESS: a "
+                    "witness aliased onto the subject in THAT spelling reads "
+                    "as a clean witness while both walks share one object. "
+                    "Probe source: " + src)
+        subject = _name_closure("_files")
+        witness = _name_closure("_everything")
+        # NOT VACUOUS, AND NOT BY A NUMBER — this file's own law forbids a
+        # hand-typed floor with slack in it. A derivation that has gone blind
+        # returns the empty set for both walks, and an empty intersection
+        # would then mean nothing at all. Each walk must read SOMETHING.
+        self.assertTrue(subject, "the subject's name closure is empty — this "
+                        "derivation has gone blind and its verdict below is "
+                        "worth nothing")
+        self.assertTrue(witness, "the witness's name closure is empty — see "
+                        "above; an empty intersection proves nothing here")
+        self.assertEqual(
+            sorted(subject & witness), [],
+            "THE WITNESS READS A NAME THE SUBJECT READS, so a one-sided edit "
+            "to that name moves BOTH walks and the set difference in "
+            "`test_the_scan_REACHES_EVERY_FILE_THE_REPO_HAS` is empty by "
+            "construction. That is how `ROOT` hid: `parents[3]` -> "
+            "`parents[2]` collapsed the scan to `packages/` alone — 217 "
+            "files — and the witness certified the total. Give it its own "
+            "spelling — `_WITNESS_ROOT`, `_WITNESS_VENDOR`, `_WITNESS_SKIP` "
+            "are the precedent — or the witness is not a witness. Shared: ")
 
     def test_a_PLANTED_violation_is_caught(self):
         """And that it would actually fire. Asserting a clean tree is
