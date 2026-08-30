@@ -595,7 +595,8 @@ main.console {
 .console .escalations,
 .console .quarantine,
 .console .storm,
-.console .dispatch { max-width: 760px; margin-bottom: 16px; }
+.console .dispatch,
+.console .holds { max-width: 760px; margin-bottom: 16px; }
 
 /* §7.1 — THE BEST STATE. No one unreached is a calm sentence, near-dark,
    never a zero-state card. --ink-soft on --field is a proven pair. */
@@ -638,6 +639,13 @@ main.console {
    assign form, each its own standing card in this same grammar). */
 .console .storm .esccard { margin-bottom: 10px; }
 .console .dispatch .esccard { margin-bottom: 10px; }
+/* THE HOLDS lane stacks up to four group cards for the same reason (THE
+   LAST MILE, 2026-08-30: the four clauses of `terminals_unblocked`, each
+   its own standing card in this same grammar). Like the quarantine before
+   it, this lane declares no STYLED class of its own — these two lines are
+   the whole of its CSS, and every atom it renders is the shared ceremony
+   above, so a second dialect of the hold is impossible by construction. */
+.console .holds .esccard { margin-bottom: 10px; }
 .console .escrefused b { font-weight: 600; }
 
 /* the standing card + its machine-voice heading (§5.5 rail-card idiom). */

@@ -228,6 +228,15 @@ HUMAN_ACTOR_SITES = {
     # sealing the acknowledging human's name. The sweep's two literals
     # (page.sent / page.stale_escalated) are system acts, not counted.
     "paging.py": (1, ("page.acknowledged",)),
+    # THE LAST MILE (2026-08-30): the pin's second tooth fired a SECOND
+    # time, and this is its answer. `fold.py` held
+    # `protect.obligation_discharged` out of HUMAN_ACT_LITERALS because it
+    # "has NO PRODUCER anywhere"; `protect.py::discharge_audience` is that
+    # producer — the first writer of `spine.audiences.status` ever — and
+    # the payload shape it seals is ARCHITECTURE §5.9's own
+    # (`{audience_ref, reason, ratified_by}`), not the build's. ONE
+    # mention, sealing the discharging human's own name.
+    "protect.py": (1, ("protect.obligation_discharged",)),
     "workorder/store.py": (1, ("workorder.linked",)),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # `store/fold.py` is the refusal itself — the one site that ASKS the
@@ -277,6 +286,16 @@ _HUMAN_ACT_PAYLOADS = {
                          "supersedes_seq": 1},
     "report.dispositioned": {"disposition": "not_campus",
                              "disposition_reason": "the city's road, not ours"},
+    # THE DISCHARGE LAW's seal (THE LAST MILE, 2026-08-30), shaped as
+    # `protect.py::discharge_audience` seals it — which is ARCHITECTURE
+    # §5.9's own three fields, not the build's. `audience_ref` carries the
+    # SLOT INDEX as a string, because `spine.audiences` holds no other name
+    # for an audience; that reading is disclosed in the producer's header
+    # and is ⚑ on the ratification sheet.
+    "protect.obligation_discharged": {
+        "audience_ref": "0",
+        "reason": "the wing was empty for the whole window; nobody to tell",
+        "ratified_by": "dean-rivera"},
     # R-2: §5.4's two acts.
     "assign.assigned": {
         "assignment_id": "a-1", "assignee": "seat-locksmith-day",

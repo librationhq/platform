@@ -72,11 +72,22 @@ routes — `/webhooks/sms/inbound`, `/api/reports`,
 `/api/console/session/login`, `…/notices/{id}/approve`,
 `…/cards/{id}/notices`, `…/escalations`, `…/escalations/{id}/resolve`,
 `…/send-posture/freeze`, `…/send-posture/freeze/lift`,
-`…/cards/{id}/export` — of the THIRTY-ONE the two routers define
-(`api/app.py` 10 · `api/console_api.py` 16 · `api/session.py` 5, counted
-from the decorator nodes themselves: a `grep` over the same files answers
-34 because two of `session.py`'s sketch decorators and one of
-`console_api.py`'s cites live inside DOCSTRINGS). **This sentence said
+`…/cards/{id}/export` — of the ~~THIRTY-ONE~~ **FORTY-SEVEN** the two
+routers define (~~`api/app.py` 10 · `api/console_api.py` 16 ·
+`api/session.py` 5~~ **`api/app.py` 10 · `api/console_api.py` 32 ·
+`api/session.py` 5**, counted from the decorator nodes themselves: a
+`grep` over the same files answers more because two of `session.py`'s
+sketch decorators and one of `console_api.py`'s cites live inside
+DOCSTRINGS).
+**RE-MEASURED 2026-08-30 (THE LAST MILE · arc 1), and the correction is
+larger than the arc that found it.** `console_api.py` carried 29 decorator
+nodes at `79f5665` and this sentence said 16 — THIRTEEN behind, under a
+claim to have "counted from the decorator nodes themselves", which is the
+exact defect the paragraph below spends nine lines naming. THE LAST MILE
+added three (`/cards/{id}/holds`, `/cards/{id}/audiences/{idx}/discharge`,
+`/notices/{id}/resolve`) and re-counted rather than inheriting the drift:
+32 now, 47 in total. The walk still crosses TEN routes; only the
+denominator moved, and it had moved long before this arc touched it. **This sentence said
 THIRTY and 33 and `app.py` 9 when it landed, and its own stated method
 disproved it — the sweep's door counted the nodes and found ten in
 `app.py`. The tenth is the SPA catch-all `@target.get("/{spa_path:path}",
