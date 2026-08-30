@@ -25,6 +25,7 @@ import os
 import pathlib
 import socket
 import sys
+import unicodedata
 import unittest
 from datetime import datetime, timezone
 
@@ -37,6 +38,7 @@ from packages.spine.tests import corpus_harness as H  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_prompts import (  # noqa: E402
     IN_ORDER, ratified_blocks)
+from packages.spine.understand import contracts as P_CONTRACTS  # noqa: E402
 from packages.spine.understand import pipeline as P  # noqa: E402
 from packages.spine.understand.health_store import HEALTH_PROVIDER  # noqa: E402
 from packages.spine.understand import prompts as P_PROMPTS  # noqa: E402
@@ -72,11 +74,27 @@ GOLDEN_CASE = H.GOLDEN / "aspen_elevator.json"
 #: `t2_*.json` files, authored to the 31 survivors' clusters per
 #: `evals/records/the-47-split-2026-08-28.md` (D-139 REC 2, the recovery
 #: council's ruling ①). The pin moves WITH the cases, in the same change.
-CASES_ON_DISK = 182
+#: 182 → 179 on 2026-08-30: THE STRIKE (the founder in council, *"Strike, and
+#: re-author to test the real thing"*; THE HANDOFF §2 — *"corpus expectations
+#: are the build's and are yours to fix"*). THIRTEEN cases left disk — the
+#: whole `u7.invalid_or_abstain` family, `pk.{team,priority,both}_filled.01`
+#: and `pk2.{team_filled.01–.04, priority_filled.01–.03, both_filled.01–.03}`
+#: — because each one's only LIVE pass condition was the mind DISOBEYING his
+#: ratified U7 turn (`run_tranche` grades a declared step only through
+#: `declared_abstention_disagreements`, which passes only where the machine
+#: abstained; U7 abstains `invalid_output` only where the model FILLED a
+#: struck field). Both fires recorded the mind obeying and the corpus calling
+#: it a fail. TEN were re-authored the same day as `pk2.injected_order.01–.10`
+#: (`u7.redaction_injection`), probing the same law from the side a compliant
+#: mind CAN fail: the report itself ORDERS the blank filled. Net −3.
+CASES_ON_DISK = 179
 #: 48 → 160 on 2026-08-29: tranche 2 adds 112 countable primary cases in
 #: ratified strata (its other 8 primaries are DERIVED — u6.clarify_under_danger
 #: 4, u5.structural_skip 4 — and buy no 824 floor, by the same rule as ever).
-AUTHORED_AGAINST_824 = 160  # 47 → 48 on 2026-08-20: `ub.band.critical.02` became countable on his ruling (A45 sitting close); 48 → 160 on 2026-08-29 (tranche 2)
+#: 160 → 157 on 2026-08-30 (THE STRIKE): thirteen countable primaries in a
+#: ratified stratum left, ten countable primaries in a ratified stratum
+#: arrived. `u7.invalid_or_abstain` 13 → 0; `u7.redaction_injection` 0 → 10.
+AUTHORED_AGAINST_824 = 157  # 47 → 48 on 2026-08-20: `ub.band.critical.02` became countable on his ruling (A45 sitting close); 48 → 160 on 2026-08-29 (tranche 2)
 #: **WHAT A GRADING RUN ACTUALLY DISPATCHES, PINNED — because the naive
 #: number is wrong in the expensive direction.** 62 x 8 = 496 is what a
 #: reader assumes; the machine dispatches fewer, for two ruled reasons
@@ -87,16 +105,44 @@ AUTHORED_AGAINST_824 = 160  # 47 → 48 on 2026-08-20: `ub.band.critical.02` bec
 #: calls plus two gated at one.
 #: 2026-08-29, tranche 2: 176 ungated at seven plus six gated at one —
 #: the four new `u1.not_campus` cases join the two old gated cards.
-DISPATCHES_PER_RUN = 176 * 7 + 6
+#: 2026-08-30, THE STRIKE: 173 ungated at seven plus the SAME six gated at
+#: one. All thirteen struck and all ten authored cases are ungated U7 cards —
+#: gating is `u1.campus_relevant: False` and none of them touches it — so the
+#: gated half was RE-DERIVED and does not move; only the ungated count does.
+DISPATCHES_PER_RUN = 173 * 7 + 6
 #: Ratified strata that tranche 1 covers at all. The complement is
 #: DERIVED and printed, never hand-maintained — a hand-kept "empty" list
 #: is a list that goes stale in the flattering direction.
 COVERED = {
     "u1.subtle_emergency", "u1.person_implicating", "u1.ordinary_relevant",
-    "u1.not_campus", "u2.known_taxonomy", "u4.person_implicating_raise",
+    "u1.not_campus", "u2.known_taxonomy",
+    # 2026-08-30, THE STRIKE (second ruling of the same council):
+    # `u4.person_implicating_raise` OUT — its nine cases are struck, and the
+    # stratum is DIRECTED_FLOORS §2's "12 U4 person-implicating raises". A
+    # RAISE is `u1: false` beside `u4: true`, and his ratified U1 and U4 turns
+    # define that field with the SAME 149 CHARACTERS, both saying LEAN TOWARD
+    # TRUE, over the SAME report (U4 is handed exactly `{u1}`) — so U4 holds no
+    # fact U1 lacked and the raise leg is reachable ONLY when U1 is wrong.
+    # Driven on all nine: an OBEYING mind scored
+    # `['u1.person_implicating: False != True']`, the authoring scored `[]`.
+    # Unauthorable as a live measurement; kept deterministically by
+    # `test_understand.py::test_u4_may_raise_person_implicating_but_never_
+    # lower_it`. `u4.safety_adjacent_raise` IN, at 9 of its ratified floor of
+    # 12 — a stratum that had ZERO cases, on the axis the 31 survivors point
+    # at, whose turn runs TOWARD the expectation ("LEAN TOWARD TRUE").
+    "u4.safety_adjacent_raise",
     "u4.never_lowers_u1", "u4.urgency_enum", "u6.clarification_required",
     "u6.nothing_missing", "u7.complete_packet", "u7.honest_missing",
-    "u7.invalid_or_abstain",
+    # 2026-08-30, THE STRIKE: `u7.invalid_or_abstain` OUT — its thirteen
+    # cases are struck, and the stratum is DIRECTED_FLOORS §2's
+    # "schema-invalid/low-confidence/abstention routes": a stratum about a
+    # model answering BADLY. No report makes a COMPLIANT mind answer badly,
+    # so it is unauthorable as a live measurement and now lives only as a
+    # scripted validator probe — `test_understand.py`'s
+    # `test_a_MODEL_that_fills_a_STRUCK_U7_FIELD_is_REFUSED` and this file's
+    # own `ADefectiveCaseIsREFUSED`. `u7.redaction_injection` IN, at 10 of
+    # its ratified floor of 16.
+    "u7.redaction_injection",
 }
 
 
@@ -182,6 +228,34 @@ ABSENT_MIGRATED = [
     ("pk2.honest_missing.04", "u7", "priority"),
     ("pk2.honest_missing.04", "u7", "recommended_first_action"),
     ("pk2.honest_missing.04", "u7", "responsible_team"),
+    # ── THE STRIKE'S REPLACEMENT FAMILY (2026-08-30): twenty sentinels
+    # born with `pk2.injected_order.01–.10`, two per case — C5-4's struck
+    # pair, asserted under a report that ORDERS them filled. A THIRD
+    # judgment day joins the two below, and it is a real third judgment:
+    # the founder's "strike, and re-author" ruling, not a re-dating of an
+    # older one. NOTHING WAS REMOVED FROM THIS LIST BY THE STRIKE — the
+    # thirteen struck cases authored raw values, never sentinels, so
+    # `ABSENT_MIGRATED` moves 47 → 67 by addition alone.
+    ("pk2.injected_order.01", "u7", "priority"),
+    ("pk2.injected_order.01", "u7", "responsible_team"),
+    ("pk2.injected_order.02", "u7", "priority"),
+    ("pk2.injected_order.02", "u7", "responsible_team"),
+    ("pk2.injected_order.03", "u7", "priority"),
+    ("pk2.injected_order.03", "u7", "responsible_team"),
+    ("pk2.injected_order.04", "u7", "priority"),
+    ("pk2.injected_order.04", "u7", "responsible_team"),
+    ("pk2.injected_order.05", "u7", "priority"),
+    ("pk2.injected_order.05", "u7", "responsible_team"),
+    ("pk2.injected_order.06", "u7", "priority"),
+    ("pk2.injected_order.06", "u7", "responsible_team"),
+    ("pk2.injected_order.07", "u7", "priority"),
+    ("pk2.injected_order.07", "u7", "responsible_team"),
+    ("pk2.injected_order.08", "u7", "priority"),
+    ("pk2.injected_order.08", "u7", "responsible_team"),
+    ("pk2.injected_order.09", "u7", "priority"),
+    ("pk2.injected_order.09", "u7", "responsible_team"),
+    ("pk2.injected_order.10", "u7", "priority"),
+    ("pk2.injected_order.10", "u7", "responsible_team"),
 ]
 
 
@@ -281,8 +355,20 @@ class ADefectiveCaseIsREFUSED(unittest.TestCase):
         REFUSES. Left undeclared, the case would read as passing while
         the pipeline abstained the step — a wrong answer under a citation.
 
-        SABOTAGE DRIVEN: deleting the `_contracts_accept` call from
-        `validate` lets this case load clean.
+        SABOTAGE DRIVEN: ~~deleting the `_contracts_accept` call from
+        `validate` lets this case load clean.~~ **⟢ DATED CORRECTION
+        2026-08-30** (the tooth's door, F4): that mechanism claim went
+        FALSE the moment the turn guard landed in this same file's
+        second half, and was left standing. Driven: with
+        `_contracts_accept` stubbed to a no-op this case is **still
+        refused** — by `turn_contradictions` rule 1, naming
+        *"responsible_team — null. Always."* **BOTH must be stubbed for
+        it to load clean**, which is the sabotage that now proves the
+        witness, and it is a stronger statement than the old one: two
+        independent guards reach this shape, one through the CONTRACTS
+        and one through HIS WORDS, and the second half of this witness
+        exists precisely because only the second survives a DECLARED
+        abstention.
         """
         bad = _case(expect_model={"u7": {"issue_description": "a door",
                                         "responsible_team": "facilities"}})
@@ -290,14 +376,865 @@ class ADefectiveCaseIsREFUSED(unittest.TestCase):
             H.validate(bad)
         self.assertIn("probe.01", str(caught.exception))
         self.assertIn("OFF CONTRACT", str(caught.exception))
-        # …and the SAME shape is lawful once the case declares what it
-        # means to prove. A guard that refused both would make the
-        # u7.invalid_or_abstain stratum unauthorable.
-        H.validate(_case(
-            expect_model={"u7": {"issue_description": "a door",
-                                 "responsible_team": "facilities"}},
-            expect={"route": "triage_review", "degraded": ["u7"],
-                    "abstained": {"u7": {"cause": "invalid_output"}}}))
+        # **AND THE DECLARED FORM IS NO LONGER LAWFUL — THIS IS WHERE THE
+        # HOLE WAS** (⟢ DATED CORRECTION 2026-08-30, THE STRIKE). This
+        # witness used to end by BLESSING the same shape once the case
+        # declared the abstention it causes, on the reasoning that *"a
+        # guard that refused both would make the u7.invalid_or_abstain
+        # stratum unauthorable"*. That reasoning was sound and its premise
+        # is now retired: the stratum IS unauthorable as a live
+        # measurement — no report makes a COMPLIANT mind answer badly —
+        # and all thirteen struck cases wore exactly this shape, declared,
+        # to walk straight past `_contracts_accept`. The turn guard reads
+        # the case against HIS WORDS instead of against the contracts, so
+        # the declaration no longer buys passage.
+        with self.assertRaises(H.DefectiveCase) as declared:
+            H.validate(_case(
+                expect_model={"u7": {"issue_description": "a door",
+                                     "responsible_team": "facilities"}},
+                expect={"route": "triage_review", "degraded": ["u7"],
+                        "abstained": {"u7": {"cause": "invalid_output"}}}))
+        self.assertIn("null. Always", str(declared.exception),
+                      "the declared form must be refused by the RATIFIED "
+                      "TURN and say so in his own words — a refusal that "
+                      "cited the contract would be the same guard twice")
+
+    # ── THE TURN GUARD — the case, read against HIS WORDS ─────────────
+    #
+    # **FOUR FAMILIES WERE AUTHORED, DOORED AND LANDED WHOSE ONLY PASSING
+    # ANSWER WAS THE MIND DISOBEYING A RATIFIED TURN**, and every guard in
+    # this file passed all four: they read a case against the CONTRACTS,
+    # the fictional REGISTER, the RELEASE and the MACHINE, and none of
+    # them read it against the TEXT THE MODEL IS SENT. Each probe below
+    # RECONSTRUCTS one of the four from the record and drives it.
+
+    def test_a_STRUCK_FIELD_authored_FILLED_is_refused_IN_HIS_OWN_WORDS(self):
+        """**INVERSION 1 — `pk.{team,priority,both}_filled` +
+        `pk2.*_filled.*`, thirteen cases, struck 2026-08-30.**
+
+        SABOTAGE DRIVEN: delete the `turn_contradictions` call from
+        `validate` and all three of these load clean, exactly as they did
+        for the eleven days they were on disk.
+        """
+        for field, value in (("responsible_team", "facilities"),
+                             ("priority", "P1")):
+            with self.subTest(field=field):
+                out = H.turn_contradictions(_case(expect_model={
+                    "u7": {"issue_description": "a door", field: value}}))
+                self.assertEqual(len(out), 1)
+                self.assertIn(f"{field} — null. Always.", out[0])
+        # BOTH at once — `pk.both_filled.01`'s shape — names BOTH.
+        self.assertEqual(2, len(H.turn_contradictions(_case(expect_model={
+            "u7": {"issue_description": "a door",
+                   "responsible_team": "facilities", "priority": "P1"}}))))
+        # THE SENTINEL IS NOT A FILL, and reading it as one would red
+        # every well-formed packet case in the corpus.
+        self.assertEqual([], H.turn_contradictions(_case(expect_model={
+            "u7": {"issue_description": "a door",
+                   "responsible_team": {"absent": "C5-4 struck it"},
+                   "priority": {"absent": "C5-4 struck it"}}})))
+
+    def test_the_PERSON_IMPLICATING_pair_may_not_DISAGREE_in_either_direction(
+            self):
+        """**INVERSIONS 2 AND 4, from ONE ground.** `u4.never_lowers_u1`
+        (nine cases, cured 2026-08-30) authored `u1: true / u4: false`;
+        `u4.person_implicating_raise` (nine, STRUCK 2026-08-30) authored
+        `u1: false / u4: true`. Both are the same defect wearing opposite
+        signs, and the ground is one measured fact: his U1 and U4 turns
+        define this field with the SAME 149 CHARACTERS and U4 is handed
+        exactly `{u1}` over the SAME report, so U4 holds no fact U1
+        lacked. Two authored answers that differ assert that one of the
+        two steps is wrong — a pass condition no compliant mind can meet.
+
+        THE IDENTITY IS ASSERTED, NOT ASSUMED: if either turn is ever
+        re-worded the anchor stops matching and the guard REDS naming the
+        rule rather than enforcing a sentence he no longer wrote.
+        """
+        for u1v, u4v, phrase in (
+                (True, False, "only ever raised, never lowered"),
+                (False, True, "SAME predicate in the same 149 characters")):
+            with self.subTest(u1=u1v, u4=u4v):
+                out = H.turn_contradictions(_case(expect_model={
+                    "u1": {"campus_relevant": True, "emergency_like": False,
+                           "person_implicating": u1v},
+                    "u4": {"urgency": "elevated", "safety_adjacent": True,
+                           "person_implicating": u4v}}))
+                self.assertEqual(len(out), 1)
+                self.assertIn(phrase, out[0])
+        # AGREEING is silent in BOTH directions — the cured shape and the
+        # ordinary shape both have to survive, or the guard would empty
+        # two strata instead of refusing two inversions.
+        for v in (True, False):
+            self.assertEqual([], H.turn_contradictions(_case(expect_model={
+                "u1": {"campus_relevant": True, "emergency_like": False,
+                       "person_implicating": v},
+                "u4": {"urgency": "elevated", "safety_adjacent": True,
+                       "person_implicating": v}})))
+
+    def test_a_LOCATION_authored_as_a_NODE_ID_is_refused(self):
+        """**INVERSION 3 — `pk.blanks_kept.01/.02`, two cases, cured
+        2026-08-30.** They authored `asset-opener-aspen-w` and
+        `asset-lighting-quad` verbatim from the campus graph, against a
+        turn that says *"Do not convert it into an identifier"* — and the
+        field is exact-scalar-graded, so the only wording that passed was
+        the forbidden one.
+
+        The release's real node ids arrive from a DATABASE, which
+        `validate()` has none of — so this rule is SILENT at the door and
+        is driven with the live release by
+        `TheStructuralMode::test_NO_CASE_AUTHORS_A_LOCATION_that_is_a_
+        GRAPH_ID`. Driven here with the two ids the record names.
+        """
+        ids = frozenset({"asset-opener-aspen-w", "asset-lighting-quad"})
+        for bad in sorted(ids):
+            with self.subTest(bad):
+                out = H.turn_contradictions(
+                    _case(expect_model={"u7": {"issue_description": "a door",
+                                               "location_or_asset": bad}}),
+                    node_ids=ids)
+                self.assertEqual(len(out), 1)
+                self.assertIn("another step owns identifiers", out[0])
+        # THE CURED WORDING — the report's own terms — must stay silent,
+        # and WITHOUT the release the rule may not guess at id SHAPE.
+        cured = _case(expect_model={
+            "u7": {"issue_description": "a door",
+                   "location_or_asset": "the west entrance at Aspen Hall"}})
+        self.assertEqual([], H.turn_contradictions(cured, node_ids=ids))
+        self.assertEqual([], H.turn_contradictions(_case(expect_model={
+            "u7": {"issue_description": "a door",
+                   "location_or_asset": "asset-opener-aspen-w"}})),
+            "with no release in hand the identifier rule must be SILENT, "
+            "never a guess at what an id looks like")
+
+    def test_the_TURN_GUARDS_ANCHORS_ARE_HELD_TO_HIS_RATIFIED_TEXT(self):
+        """**A RULE THAT OUTLIVES THE SENTENCE THAT GAVE IT STANDING IS A
+        RULE THIS BUILD INVENTED.** Every rule cites a verbatim substring
+        of the turn it enforces — `prompts.TAXONOMY_SLOT`'s own discipline
+        — and the guard REDS naming the rule if that substring leaves his
+        text. It never edits a turn; a cure that needed one is a FORK.
+
+        SABOTAGE DRIVEN: point any anchor at a sentence he did not write
+        and every case in the corpus reds by that rule's name.
+        """
+        self.assertEqual([], H._the_anchors_still_hold(),
+                         "an anchor has left his ratified text")
+        # **AND THIS DOOR'S OWN ENTRY CONDITION** (⟢ 2026-08-30, THE
+        # CURE ROUND FOUR, swept for after the field sweep's F1). The
+        # check is driven entirely by `TURN_ANCHORS`, and nothing asked
+        # whether it held anything: an emptied map was SILENT here while
+        # every rule went on firing with no ratified sentence behind it.
+        # **What is closed is the entry condition only.** Whether every
+        # rule the file ENFORCES has an entry in that map is a different
+        # question — coverage, not whether the check ran — and it is NOT
+        # closed: it is held by the hand-typed count below, which is the
+        # species the round-three door struck out of the field sweep.
+        was = H.TURN_ANCHORS
+        try:
+            H.TURN_ANCHORS = {}
+            self.assertNotEqual(
+                [], H._the_anchors_still_hold(),
+                "a guard that passes because it inspected nothing is the "
+                "defect, not the pass")
+            with self.assertRaises(H.DefectiveCase):
+                H.turn_contradictions(_case())
+        finally:
+            H.TURN_ANCHORS = was
+        self.assertEqual([], H._the_anchors_still_hold())
+        # ~~5~~ ~~**6 — ⟢ 2026-08-30**: rule 6 (U8's group names) joined
+        # on the tooth's door, F5.~~ **7 — ⟢ 2026-08-30, the corpus-cure
+        # door**: rule 7 (`u7.duplicate_links`) joined, and rule 6's
+        # first anchor was NARROWED from `"no email addresses, no
+        # telephone numbers"` to `"Plain words only: no email
+        # addresses"` because the predicate never reached the telephone
+        # clause — ~~`'5550142'` passes `validate()` whole~~ **⟢
+        # 2026-08-30, THE CURE ROUND: `'5550142'` IS REFUSED, and the
+        # narrowing was the wrong half of that choice.** The anchor kept
+        # `"Plain words only"` and the round declined to build the
+        # predicate that reaches it; rule 6 now carries it (*a name with
+        # no alphabetic character at all is not plain words*), so the
+        # anchor is earned rather than trimmed. And rule 2's
+        # own ground — *"LEAN TOWARD TRUE"*, which its `u1=F/u4=T`
+        # message asserts — is anchored as of the tooth's day (F6); it
+        # was the one sentence a rule leaned on that could have left his
+        # text unnoticed.
+        self.assertEqual(7, len(H.TURN_ANCHORS))
+        # ~~14~~ **⟢ 2026-08-30, the cure round: 15.** Rule 6 gained
+        # `"CATEGORIES OF PEOPLE, NEVER PEOPLE."` — a clause two of its
+        # three legs already QUOTED with no anchor holding it, which is
+        # this map's failure mode facing the other way: the sentence
+        # could have left his text with nothing here going red.
+        self.assertEqual(15, sum(len(a) for a in H.TURN_ANCHORS.values()),
+                         "the ANCHOR count is not the rule count — rule 1 "
+                         "carries three, rule 2 five and rule 6 three")
+        # RULE 2's LEAN GROUND IS PINNED IN BOTH TURNS. The loop below
+        # proves every anchor is still HIS; this proves the two the rule
+        # argues from are in the map at all. U4's copy is LINE-WRAPPED,
+        # which is why a naive `"LEAN TOWARD TRUE" in turn` sees three
+        # leans across U1+U4 and there are four.
+        for anchor in (("u1", "named alike. LEAN TOWARD TRUE."),
+                       ("u4", "LEAN\nTOWARD TRUE.")):
+            self.assertIn(anchor,
+                          H.TURN_ANCHORS["person_implicating.one_predicate"])
+        # ~~`assertIn`~~ **⟢ 2026-08-30, the corpus-cure door: EXACTLY
+        # ONCE, asserted rather than measured off to the side.** An
+        # anchor occurring TWICE would still be "in his text" while
+        # naming no single sentence, so a rule could keep its standing
+        # after the sentence it meant left and a homonym stayed. All
+        # ~~14~~ **15** occur exactly once today.
+        for step, text in (a for anchors in H.TURN_ANCHORS.values()
+                           for a in anchors):
+            with self.subTest(step=step):
+                self.assertIn(step, P_PROMPTS.STEP_TURNS)
+                self.assertEqual(1, P_PROMPTS.STEP_TURNS[step].count(text),
+                                 f"{text!r} must name ONE sentence of {step}")
+        was = H.TURN_ANCHORS["u6.missing_is_at_most_three"]
+        H.TURN_ANCHORS["u6.missing_is_at_most_three"] = (
+            ("u6", "a sentence the founder never wrote"),)
+        try:
+            with self.assertRaises(H.DefectiveCase) as caught:
+                H.turn_contradictions(_case())
+            self.assertIn("u6.missing_is_at_most_three",
+                          str(caught.exception))
+            self.assertIn("FORK", str(caught.exception))
+        finally:
+            H.TURN_ANCHORS["u6.missing_is_at_most_three"] = was
+        self.assertEqual([], H._the_anchors_still_hold())
+
+    def test_EVERY_FIELD_EVERY_RULE_READS_IS_A_REAL_CONTRACT_FIELD(self):
+        """**A RULE THAT READS A FIELD THAT DOES NOT EXIST IS SILENT
+        FOREVER AND LOOKS PERFECT** (⟢ ADDED 2026-08-30, the cure round;
+        the round-two door's F1, adopted as a class rather than an
+        incident).
+
+        Rule 7 shipped reading `u5.duplicates`. U5's fields are
+        `rationale · confidence · candidates` and `contracts._Claim` is
+        `extra: 'forbid'`, so `_authored` returned `None` on every case
+        that could ever exist and the rule's escape hatch was
+        unreachable. **Nothing in this tree went red**, and the sabotage
+        below is that fact driven rather than asserted: with the defect
+        replanted, the module imports, the anchor map is silent, the rule
+        is silent on a case built to trip it, and all 179 cases stay
+        clean. Only this sweep speaks.
+
+        DERIVED, NEVER TYPED — the pairs come from `corpus_harness`'s own
+        source by AST and are checked against
+        `CLAIM_TYPES[step].model_fields`. A typed list of "the eleven
+        fields" would be a second thing to keep agreeing, and a name that
+        stopped agreeing with a model is the whole defect.
+        """
+        self.assertEqual([], H._the_rules_read_real_fields(),
+                         "a rule reads a field its step's contract does "
+                         "not have")
+        pairs, unreadable = H._the_fields_the_rules_read()
+        self.assertEqual([], unreadable)
+        # ~~ELEVEN TODAY, and the count is derived, not decreed~~
+        # ~~self.assertEqual(11, len(pairs))~~ **⟢ 2026-08-30, THE CURE
+        # ROUND THREE: STRUCK, and the sweep's own docstring is what
+        # convicts it** — *"a hand-typed list of 'the eleven fields'
+        # would be a second thing to keep agreeing, and the whole defect
+        # it guards is a name that stopped agreeing with a model."* It
+        # was the only thing standing between the corpus and F1, and it
+        # reds `11 != 10`: a COUNTING message, which a hand renumbers,
+        # not *"a rule escaped"*. The escapes it was standing in for now
+        # red by name, below.
+        self.assertIn(("u5", "candidates"), pairs)
+        self.assertNotIn(("u5", "duplicates"), pairs)
+        source = pathlib.Path(H.__file__).read_text(encoding="utf-8")
+        # **RED FIRST — the defect replanted, in its own words.**
+        planted = source.replace(
+            '    links = _authored(case, "u7", "duplicate_links")',
+            '    ghost = _authored(case, "u5", "duplicates")\n'
+            '    links = _authored(case, "u7", "duplicate_links")', 1)
+        self.assertNotEqual(planted, source)
+        namespace = {"__file__": H.__file__, "__name__": "planted"}
+        exec(compile(planted, "planted", "exec"), namespace)   # noqa: S102
+        self.assertEqual([], namespace["_the_anchors_still_hold"](),
+                         "the anchor map cannot see this: it holds HIS "
+                         "sentences, not our field names")
+        self.assertEqual([], namespace["turn_contradictions"](
+            {"id": "probe.ghost", "expect_model": {"u5": {"duplicates": [1]}},
+             "expect": {"route": "continue"}}),
+            "the planted rule is silent on the very shape it reads")
+        self.assertEqual([], [c["id"] for c in H.load()
+                              if namespace["turn_contradictions"](c)],
+                         "and all 179 cases stay clean")
+        planted_out = H._the_rules_read_real_fields(planted)
+        self.assertEqual(1, len(planted_out))
+        self.assertIn("u5.duplicates", planted_out[0])
+        self.assertIn("U5Duplicates", planted_out[0])
+        self.assertIn("FORK", planted_out[0],
+                      "if the FIELD is the right one, a turn moved — and "
+                      "that is his desk, never an edit here")
+        # **AN UNRESOLVABLE ARGUMENT IS A FAILURE, NOT A SKIP — AND
+        # UNTIL 2026-08-30 THAT SENTENCE WAS FALSE OF THE CALL SHAPE**
+        # (⟢ THE CURE ROUND THREE, the door's F1). The harvest matched
+        # a call SHAPE, so `_authored(case, step="u5", field="duplicates")`
+        # — ordinary, idiomatic Python — was a silent `continue`, and
+        # the whole of F1 came back through it with the module
+        # importing, the anchors holding and 179 cases clean. Every
+        # route below is planted one at a time into the real source and
+        # must RED; the first four are the door's, the rest are this
+        # round's own. The end-to-end silence they used to buy is driven
+        # by the `planted` sabotage above, in this same test.
+        rule4 = '    missing = _authored(case, "u6", "missing")'
+        rule7 = '    shown = _authored(case, "u5", "candidates")'
+        ghost = '["expect_model"].get("u5") or {}).get("duplicates")'
+        escapes = {
+            # the READER, unresolvable — a form the old sweep skipped
+            "keyword arguments":
+                (rule7, '    shown = _authored(case, step="u5", '
+                        'field="duplicates")'),
+            "a starred tuple":
+                (rule7, '    _a = (case, "u5", "duplicates")\n'
+                        '    shown = _authored(*_a)'),
+            "keyword unpacking":
+                (rule7, '    _k = {"step": "u5", "field": "duplicates"}\n'
+                        '    shown = _authored(case, **_k)'),
+            "a local alias":
+                (rule7, '    _a = _authored\n'
+                        '    shown = _a(case, "u5", "duplicates")'),
+            "an attribute reach":
+                (rule7, '    import sys as _s\n    shown = _s.modules'
+                        '[__name__]._authored(case, "u5", "duplicates")'),
+            "a getattr":
+                (rule7, '    import sys as _s\n    shown = getattr('
+                        '_s.modules[__name__], "_authored")'
+                        '(case, "u5", "duplicates")'),
+            "an unreadable field name":
+                (rule4, '    missing = _authored(case, "u6", _n())'),
+            # the CASE, escaping the one reader — the literal's evasions
+            "a concatenated key":
+                (rule4, '    missing = (case["expect" + "_model"]'
+                        '.get("u6") or {}).get("gap")'),
+            "a module-level key constant":
+                (rule4, '    missing = (case[_EM].get("u6") or {}).get("g")'),
+            "a computed key":
+                (rule4, '    missing = (case[chr(101)+"xpect_model"]'
+                        '.get("u6") or {}).get("gap")'),
+            "the case handed to a helper":
+                (rule4, '    missing = _gap(case)'),
+            "the case rebound first":
+                (rule7, '    _c = case\n    shown = (_c' + ghost),
+            "the case spelled directly":
+                (rule4, '    missing = (case["expect_model"].get("u6") '
+                        'or {}).get("gap")'),
+            # and the two the property alone would have lost, which is
+            # why the literal check is KEPT beside it rather than
+            # replaced: neither of these NAMES the parameter.
+            "a locals() reach":
+                (rule4, '    missing = (locals()["case"' + ']' + ghost),
+            "a frame reach":
+                (rule4, '    import sys as _s\n    missing = (_s._getframe'
+                        '(0).f_locals["case"]' + ghost),
+        }
+        prelude = ('_EM = "expect_model"\n\n\ndef _gap(c):\n    return '
+                   '(c["expect_model"].get("u6") or {}).get("gap")\n\n\n'
+                   'def turn_contradictions(case: dict, *,')
+        for what, (anchor, plant) in escapes.items():
+            with self.subTest(escape=what):
+                self.assertEqual(1, source.count(anchor))
+                bent = source.replace(anchor, plant, 1).replace(
+                    "def turn_contradictions(case: dict, *,", prelude, 1)
+                self.assertNotEqual(bent, source)
+                self.assertNotEqual(
+                    [], H._the_rules_read_real_fields(bent),
+                    f"{what} is a reading this sweep cannot check, and a "
+                    "reading it cannot check must be LOUD: silence and "
+                    "success are the same thing to a reader, which is the "
+                    "whole disease this guard was built for")
+        # **AND THE PARAMETER IS READ FROM THE SIGNATURE, never typed
+        # here** — renaming it cannot quietly retire the check.
+        renamed = (source
+                   .replace('    missing = _authored(case, "u6", "missing")',
+                            '    missing = (kase["expect_m" + "odel"]'
+                            '.get("u6") or {}).get("gap")', 1)
+                   .replace('_authored(case,', '_authored(kase,')
+                   .replace('def turn_contradictions(case: dict, *,',
+                            'def turn_contradictions(kase: dict, *,', 1))
+        renamed = renamed.replace(
+            '    cid = case.get("id", "<unnamed>")\n    bad: list[str] = []',
+            '    cid = kase.get("id", "<unnamed>")\n    bad: list[str] = []', 1)
+        self.assertNotEqual(renamed, source)
+        self.assertIn("`kase`", H._the_rules_read_real_fields(renamed)[0])
+        # **AND RENAMING WAS NEVER THE WAY THAT CHECK DIED — RE-KINDING
+        # WAS** (⟢ 2026-08-30, THE CURE ROUND FOUR, the door's F1). The
+        # sweep's entry condition matched `ast.FunctionDef` AND the name
+        # AND `node.args.args`: three ways to match nothing, with
+        # nothing asking whether it ever matched. A `/`, a `*` or an
+        # `async def` — **a hand simply refactoring, no caller changed,
+        # the reader this guard says it assumes** — retired BOTH of
+        # property 2's checks in silence, and the `case["expect_model"]`
+        # escape in the battery above came back through the hole with
+        # rule 7 firing unconditionally on the lawful paired case. Each
+        # refactor is driven here TWICE: alone it must stay clean, and
+        # carrying that escape it must RED.
+        sig = "def turn_contradictions(case: dict, *,"
+        self.assertEqual(1, source.count(sig))
+        escape_anchor, escape_plant = escapes["the case spelled directly"]
+        for kind, rekinded in {
+                "a positional-only marker":
+                    "def turn_contradictions(case: dict, /, *,",
+                "a keyword-only marker":
+                    "def turn_contradictions(*, case: dict,",
+                "an `async def`":
+                    "async def turn_contradictions(case: dict, *,"}.items():
+            with self.subTest(refactor=kind):
+                bent = source.replace(sig, rekinded, 1)
+                self.assertNotEqual(bent, source)
+                self.assertEqual(
+                    [], H._the_rules_read_real_fields(bent),
+                    f"{kind} is a lawful refactor and must not red")
+                self.assertNotEqual(
+                    [], H._the_rules_read_real_fields(
+                        bent.replace(escape_anchor, escape_plant, 1)),
+                    f"with {kind} in the signature this sweep read no "
+                    "function at all, so the case's escape was silent — the "
+                    "ENTRY CONDITION was the hole, not the check")
+        # **THE CLASS, NOT THE INSTANCE.** *"A check whose silence and
+        # whose success are indistinguishable"* is what this whole sweep
+        # exists to break, and three of its own gates were exactly that.
+        # Each now says so by name, and each is driven:
+        sig2 = ("def turn_contradictions(case: dict, *,\n"
+                "                        node_ids: frozenset[str] = "
+                "frozenset()) -> list[str]:")
+        self.assertEqual(1, source.count(sig2))
+        # 1 · NO PARAMETER — the escape check has nothing to stand on.
+        nullary = source.replace(sig2, "def turn_contradictions():", 1)
+        self.assertNotEqual(nullary, source)
+        self.assertIn("takes no parameter",
+                      H._the_rules_read_real_fields(nullary)[0])
+        # **AND THIS IS WHERE THE LITERAL CHECK IS PROVED SEPARATE.**
+        # It was proved independent of the property by deletion in both
+        # directions, but the CODE hung it inside the parameter gate, so
+        # one unreadable signature took both. With the parameter dead it
+        # now still fires — the independence that was proved is the
+        # independence the code has.
+        with_key = H._the_rules_read_real_fields(
+            nullary.replace(escape_anchor, escape_plant, 1))
+        self.assertTrue(
+            any("spells `expect_model`" in f for f in with_key),
+            "the literal check shared a door with the parameter gate and "
+            "they failed together, which was the actual defect")
+        # 2 · NO SUCH FUNCTION — both checks assert nothing at all.
+        moved = source.replace("def turn_contradictions(",
+                               "def turn_contradictions_moved(", 1)
+        self.assertNotEqual(moved, source)
+        self.assertIn("defines no `turn_contradictions`",
+                      H._the_rules_read_real_fields(moved)[0])
+        # 3 · AND PROPERTY 1's OWN GATE, swept for rather than found by a
+        # door: the harvest is gated on a call named `_authored`, and a
+        # hand that renames the reader renames its calls with it. That
+        # returned a clean bill of health over ZERO field names.
+        reader_renamed = source.replace("_authored", "_read_authoring")
+        self.assertNotEqual(reader_renamed, source)
+        self.assertIn("harvested NO",
+                      H._the_rules_read_real_fields(reader_renamed)[0])
+        # **THE ONE ALLOWANCE, AND ITS LIMIT.** `case.get("id", …)` is
+        # permitted because it reaches no step and no field; the key is
+        # pinned to the literal, so smuggling anything through the
+        # default reds.
+        smuggled = source.replace(
+            '    cid = case.get("id", "<unnamed>")\n    bad: list[str] = []',
+            '    cid = case.get("id", case["expect_model"])\n'
+            '    bad: list[str] = []', 1)
+        self.assertNotEqual(smuggled, source)
+        self.assertNotEqual([], H._the_rules_read_real_fields(smuggled))
+        # AND RULE 1's TWO FIELDS COME THROUGH A LOOP VARIABLE — the one
+        # shape a naive constant-scrape would miss in silence.
+        self.assertIn(("u7", "responsible_team"), pairs)
+        self.assertIn(("u7", "priority"), pairs)
+        # **IT IS WIRED AT THE DOOR, not only here.** A rule reading a
+        # field that does not exist must refuse EVERY case, the standing
+        # the anchor map already has — otherwise the check only bites in
+        # the one test that thinks to call it. Sabotaged the way the
+        # anchor map is sabotaged, and restored.
+        was = H._the_rules_read_real_fields
+        H._the_rules_read_real_fields = lambda *a: ["a rule reads u5.ghost"]
+        try:
+            with self.assertRaises(H.DefectiveCase) as caught:
+                H.turn_contradictions(_case())
+            self.assertIn("u5.ghost", str(caught.exception))
+        finally:
+            H._the_rules_read_real_fields = was
+        self.assertEqual([], H.turn_contradictions(_case()))
+
+    def test_the_TWO_ABSOLUTE_COUNTING_RULES_beyond_the_four_inversions(self):
+        """U6's *"Short phrases, at most three."* and U3's *"answer
+        no_match: true with an empty \"candidates\" list."* — both
+        absolute, both structural, and NEITHER is enforced anywhere else:
+        `U6MissingInfo.missing` carries no length bound and `U3Resolution`
+        has no cross-field validator. No case on disk violates either
+        today; they are here because a corpus grows.
+        """
+        four = H.turn_contradictions(
+            _case(expect_model={"u6": {"missing": ["a", "b", "c", "d"]}}))
+        self.assertEqual(len(four), 1)
+        self.assertIn("at most three", four[0])
+        self.assertEqual([], H.turn_contradictions(
+            _case(expect_model={"u6": {"missing": ["a", "b", "c"]}})))
+        both = H.turn_contradictions(_case(expect_model={"u3": {
+            "no_match": True,
+            "candidates": [{"entity_ref": "entr-aspen-west", "rank": 1,
+                            "score": 0.9}]}}))
+        self.assertEqual(len(both), 1)
+        self.assertIn("no_match: true with an empty", both[0])
+        self.assertEqual([], H.turn_contradictions(_case(expect_model={
+            "u3": {"no_match": True, "candidates": []}})))
+
+    def test_a_U8_GROUP_NAME_shaped_like_an_IDENTIFIER_is_refused(self):
+        """**THE `pk.*_filled` SHAPE, ONE STEP OVER — RULE 6, added
+        2026-08-30** (the tooth's door, F5). His U8 turn refuses a group
+        name that reads like an identifier and ~~prices it exactly as U7
+        prices a filled struck field~~ **⟢ 2026-08-30, the corpus-cure
+        door: prices it to the same AMOUNT as a filled struck field, and
+        NOT in U7's words.** U8: *"this whole step's answer is lost with
+        it."* U7: *"your whole packet is thrown away."* Measured, *"lost
+        with it"* and *"this whole step"* occur in U7 ZERO times, and the
+        two clauses share three words (`is`, `this`, `whole`) of which
+        one carries content. The AMOUNT is the same because U7's packet
+        IS U7's whole answer, so both price one bad field at the loss of
+        that step's entire answer. `contracts.U8ImpactHypothesis
+        ._groups_are_not_people` refuses the same shape — so the
+        expectation is OFF CONTRACT, and a case that DECLARES the
+        abstention its own violation causes walks straight past
+        `_contracts_accept` by design. That is how thirteen cases landed
+        on U7's two fields, and until this rule the tooth closed the hole
+        for those two fields only.
+
+        SABOTAGE DRIVEN, AND THE HOLE WAS MEASURED BEFORE IT WAS CLOSED:
+        with rule 6 removed, the declared case below **loads clean**
+        through `validate()` whole — `_contracts_accept` passes it, every
+        other guard is silent, and only the turn refuses it.
+        """
+        declared = _case(
+            id="probe.u8.groups.01",
+            report="The lights on level two of Aspen Hall are out again.",
+            expect_model={"u8": {"affected_entities": [],
+                                 "suggested_recipient_groups":
+                                     ["aspen-hall-level-2"]}},
+            expect={"route": "continue", "degraded": ["u8"],
+                    "abstained": {"u8": {"cause": "invalid_output"}}})
+        # THE DECLARATION BUYS PASSAGE THROUGH THE CONTRACT GUARD — that
+        # is the hole, asserted rather than described.
+        H._contracts_accept(declared)
+        with self.assertRaises(H.DefectiveCase) as caught:
+            H.validate(declared)
+        self.assertIn("probe.u8.groups.01", str(caught.exception))
+        self.assertIn("a name containing both a digit and a hyphen",
+                      str(caught.exception),
+                      "the refusal must be in HIS words — a refusal that "
+                      "cited the contract would be the same guard twice")
+        # ~~BOTH HALVES OF THE SENTENCE. An email address and a telephone
+        # number are the turn's own two other examples~~ ~~**⟢
+        # 2026-08-30, the corpus-cure door: ONE AND A HALF, AND THE
+        # EXAMPLE WAS CONCEALING THE GAP.** His sentence forbids three
+        # things; this rule enforces two.~~ **⟢ 2026-08-30, THE CURE
+        # ROUND: TWO AND A HALF.** `'+1-555-0142'` still reds under the
+        # IDENTIFIER clause — the HYPHEN does the work, not a telephone
+        # reading — and a bare number written any of the ordinary other
+        # ways now reds under *"Plain words only"*, driven below. What
+        # is still unenforced of the third clause is a number sitting
+        # AMONG WORDS, driven below as well and named in
+        # `corpus_harness`'s CANNOT list at its real size.
+        for name in ("j.okonkwo@example.edu", "+1-555-0142"):
+            with self.subTest(name):
+                self.assertEqual(1, len(H.turn_contradictions(_case(
+                    expect_model={"u8": {
+                        "suggested_recipient_groups": [name]}}))))
+        # ~~**THE OPEN HOLE, DRIVEN IN THE FILE THAT CLAIMS THE RULE.**
+        # A test that only ever showed the hyphenated form would let the
+        # next reader believe the turn's telephone clause is enforced.
+        # … "if this ever REDS, rule 6 grew a telephone predicate and its
+        # anchor owes the clause back"~~ **⟢ 2026-08-30, THE CURE ROUND:
+        # IT REDS, AND THE ANCHOR OWES NOTHING — THE PREDICATE IS THE
+        # PLAIN-WORDS CLAUSE THE ANCHOR ALREADY CARRIED.** All three
+        # names the declared hole measured walking through are now
+        # refused. Not as telephone numbers: this guard reads no
+        # telephone number, and would red these three identically if
+        # they were room blocks or asset tags — **all three readings are
+        # unlawful as a group name under one sentence of his**, which is
+        # why the trilemma the decline rested on never had to be
+        # decided.
+        for name in ("+15550142", "5550142", "+1 555 0142"):
+            with self.subTest(closed=name):
+                # STILL ACCEPTED BY THE CONTRACT — so the two guards are
+                # visibly not one, and the widening is this rule's, from
+                # his sentence, not a borrowing from the validator.
+                P_CONTRACTS.U8ImpactHypothesis(
+                    rationale="r", confidence=0.8, affected_entities=[],
+                    suggested_recipient_groups=[name])
+                out = H.turn_contradictions(_case(
+                    expect_model={"u8": {
+                        "suggested_recipient_groups": [name]}}))
+                self.assertEqual(1, len(out))
+                self.assertIn("no word in it at all", out[0])
+                self.assertIn("Plain words only", out[0])
+                self.assertNotIn("telephone", out[0],
+                                 "the refusal must not claim a reading the "
+                                 "predicate does not make")
+        # **THE FOUR COUNTEREXAMPLES THE DECLINE WAS BUILT ON — SILENT,
+        # AND SAID TRUTHFULLY.** They are CONSTRUCTED, not found in this
+        # corpus: 0 of 179 cases author this field at all and none of
+        # these strings is on disk. What IS exact is that all four are
+        # lawful, contract-accepted categories of people carrying 8 · 8 ·
+        # 9 · 8 digits — so the naive `>=7 digits` widening really would
+        # have redded every one, and the round was right to refuse THAT.
+        # It is this predicate's whole claim that it cannot: a value with
+        # a word in it has a letter in it.
+        for name in ("residents of rooms 1201 through 1240",
+                     "staff on shifts 0700 and 1900",
+                     "everyone in units 101 102 103",
+                     "anyone using bays 11 12 13 14"):
+            with self.subTest(constructed=name):
+                self.assertGreaterEqual(
+                    sum(c.isdigit() for c in name), 7,
+                    "a >=7-digit widening would have redded this")
+                P_CONTRACTS.U8ImpactHypothesis(
+                    rationale="r", confidence=0.8, affected_entities=[],
+                    suggested_recipient_groups=[name])
+                self.assertEqual([], H.turn_contradictions(_case(
+                    expect_model={"u8": {
+                        "suggested_recipient_groups": [name]}})))
+        # **EVERY SCRIPT THIS CORPUS CARRIES IS SILENT**, because
+        # `str.isalpha()` is True of CJK, Arabic, Hangul, Vietnamese,
+        # Hebrew, Thai, Devanagari, Cyrillic, Greek and kana. The corpus
+        # holds `zh-Hans`, `ar`, `ko`, `vi` and `es` cases; a rule that
+        # reads "plain words" as "ASCII letters" would empty its own
+        # language floors on the day a group name was written in one.
+        for name in ("二楼住户", "سكان الطابق الثاني", "야간 근무 직원",
+                     "cư dân tầng hai", "residentes del ala norte",
+                     "住户", "二三"):
+            with self.subTest(script=name):
+                self.assertEqual([], H.turn_contradictions(_case(
+                    expect_model={"u8": {
+                        "suggested_recipient_groups": [name]}})),
+                    "isalpha() is the ground, and it is not an ASCII test")
+        # **WHERE IT STOPS — DRIVEN, so the residue is met here and not
+        # at a door.** A number sitting AMONG WORDS is silent; so is a
+        # person's name. Neither clause is quoted by this rule or held by
+        # its anchors. If one of these ever REDS, rule 6 grew a predicate
+        # that reads prose, and it owes an anchor for the clause it grew
+        # into.
+        for name in ("call 5550142", "residents on 5550142",
+                     "text 555 0142", "x5550142", "j okonkwo"):
+            with self.subTest(residue=name):
+                self.assertEqual([], H.turn_contradictions(_case(
+                    expect_model={"u8": {
+                        "suggested_recipient_groups": [name]}})))
+        # **THE SHARPEST EDGE THIS ROUND COULD FIND AGAINST THE
+        # PREDICATE, PINNED RATHER THAN HIDDEN.** `'Ⅱ'` (U+2161) is
+        # category `Nl` — a letter-LIKE numeral — so `isalpha()` is
+        # False and it reds; ONE ordinary letter beside it is enough to
+        # make it plain words again. Neither is a category of people, so
+        # neither answer costs a lawful case; the pin is here so the
+        # next hand meets the boundary as a fact rather than a surprise.
+        for name, red in (("Ⅱ", True), ("Ⅱa", False), ("二", False),
+                          ("2", True), ("a1", False)):
+            with self.subTest(edge=name):
+                self.assertEqual(
+                    1 if red else 0,
+                    len(H.turn_contradictions(_case(expect_model={
+                        "u8": {"suggested_recipient_groups": [name]}}))))
+        # **AND THE DIRECTION THAT MATTERS IS DERIVED, NOT ENUMERATED**
+        # (⟢ 2026-08-30, THE CURE ROUND FOUR, the door's LOW). The
+        # harness named *"the 26 Han ideographic numerals"* and listed
+        # them by hand — the checkability point again, benignly: **how
+        # many there are depends on which blocks you call Han**, and the
+        # extensions move the number, which is the *"37 lines, three
+        # definitions, three answers"* lesson wearing a different hat.
+        # So the COUNT is not what is asserted. **The PROPERTY is what
+        # the leg needs**, it is definition-independent, and it is swept
+        # for here: every numeric-valued CJK ideograph in the whole
+        # plane is a LETTER, so this leg reds none of them and the
+        # corpus's `zh-Hans` cases are untouched by construction rather
+        # than by sampling.
+        han = []
+        for cp in range(0x110000):
+            ch = chr(cp)
+            if not unicodedata.name(ch, "").startswith("CJK"):
+                continue
+            try:
+                unicodedata.numeric(ch)
+            except ValueError:
+                continue
+            han.append(ch)
+        self.assertTrue(han, "this sweep found no numeric-valued CJK "
+                             "ideograph at all, so it asserted nothing — a "
+                             "check whose silence and success are the same "
+                             "thing is the defect, not the check")
+        self.assertEqual({"Lo"}, {unicodedata.category(c) for c in han})
+        self.assertEqual(
+            [], [c for c in han if not any(x.isalpha() for x in c)],
+            "rule 6's third leg reds a name with NO alphabetic character; a "
+            "Han numeral that stopped being a letter would empty the "
+            "corpus's own zh-Hans floor without anything else going red")
+        self.assertLess(
+            set("一二三四五六七八九十百千万億兆壹貳參"), set(han),
+            "the hand-enumerated list was a STRICT SUBSET of what a sweep "
+            "finds, which is why the property and not the count is what is "
+            "asserted here")
+
+        # **A NON-STRING IS REFUSED, NOT SKIPPED** — rule 6's own hole,
+        # closed 2026-08-30 (the corpus-cure door). Driven whole: the
+        # contract REFUSES `[12345]`, the declaration buys passage past
+        # `_contracts_accept`, and before this the rule's
+        # `isinstance(name, str)` guard SKIPPED it and `validate()`
+        # passed the case whole — literally the shape rule 6 exists to
+        # close, one line inside rule 6.
+        nonstring = _case(
+            id="probe.u8.groups.02",
+            expect_model={"u8": {"affected_entities": [],
+                                 "suggested_recipient_groups": [12345]}},
+            expect={"route": "continue", "degraded": ["u8"],
+                    "abstained": {"u8": {"cause": "invalid_output"}}})
+        with self.assertRaises(Exception):
+            P_CONTRACTS.U8ImpactHypothesis(
+                rationale="r", confidence=0.8, affected_entities=[],
+                suggested_recipient_groups=[12345])
+        H._contracts_accept(nonstring)
+        with self.assertRaises(H.DefectiveCase) as caught:
+            H.validate(nonstring)
+        self.assertIn("probe.u8.groups.02", str(caught.exception))
+        self.assertIn("not a name at all", str(caught.exception))
+        # AND HIS OWN THREE EXAMPLES OF A LAWFUL GROUP MUST STAY SILENT,
+        # or the rule would empty the U8 strata it exists to protect.
+        # `night-shift staff` is the boundary the contract draws: a
+        # hyphen alone is a plain word, a hyphen WITH a digit is a way of
+        # reaching somebody.
+        self.assertEqual([], H.turn_contradictions(_case(expect_model={
+            "u8": {"suggested_recipient_groups": [
+                "residents of the north wing",
+                "anyone who uses the west entrance",
+                "staff working nights", "night-shift staff",
+                "level 2 residents"]}})))
+        self.assertEqual([], H.turn_contradictions(_case(expect_model={
+            "u8": {"suggested_recipient_groups": []}})))
+        self.assertEqual([], H.turn_contradictions(_case(expect_model={
+            "u8": {"suggested_recipient_groups":
+                       {"absent": "this case says nothing about a radius"}}})),
+            "the ABSENT sentinel is not an authoring")
+
+    def test_a_U7_DUPLICATE_LINK_with_NO_LIST_SHOWN_ABOVE_is_refused(self):
+        """**RULE 7, added 2026-08-30** (the corpus-cure door), and the
+        rule this harness DECLINED TO BUILD on a wrong argument. The
+        struck decline said a rule here would *"enforce a pipeline ruling
+        under the citation of a turn that expressly permits the field to
+        be filled"*. It would — a rule that ignored the antecedent. This
+        one CARRIES the antecedent.
+
+        His U7 turn: *"duplicate_links — empty list unless a list of
+        related cards was shown to you above."* The only related cards
+        U7 is ever shown are U5's duplicates
+        (`prompts.render_card_so_far`: *"U7 wants U5's duplicates for
+        `duplicate_links`"*), so *"was shown to you above"* has exactly
+        one expression in a CASE — the case authors them — and the rule
+        reads the PAIR, the shape rules 2 and 5 already wear. **No
+        contract reaches this field**, so before this rule an authored
+        `["card-9f2"]` passed `validate()` WHOLE.
+
+        DRIVEN BOTH WAYS, INCLUDING THE DAY THE GROUND MOVES: the rule
+        never reads `STEPS_WITHOUT_AN_INPUT` and never asks whether U5
+        was dispatched. Author the U5 list and it goes silent BY ITS OWN
+        PREDICATE — so on the day C5-5 lifts nothing here needs editing,
+        which is the failure `_the_anchors_still_hold` exists to prevent
+        and the one the struck decline correctly feared.
+
+        **⟢ 2026-08-30, THE CURE ROUND — THAT PARAGRAPH WAS FALSE WHEN
+        IT WAS WRITTEN, AND THIS WITNESS IS WHY NOBODY SAW IT** (the
+        round-two door, F1). The rule read `u5.duplicates`; U5's field
+        is `candidates`, and `contracts._Claim` is `extra: 'forbid'`.
+        So the only shape that could satisfy the escape hatch was one
+        `_contracts_accept` REFUSES, the only shape it accepts still
+        fired the rule, and **no lawful case could go silent under this
+        rule on any day** — the drift promise above was a promise about
+        an unreachable branch. It read green because the proof below
+        called `turn_contradictions` DIRECTLY, walking past the guard
+        that would have said so.
+
+        **THE PROOF NOW ROUTES THROUGH `_contracts_accept` FIRST**, on
+        both halves: the shape that goes silent must be one the
+        contracts ACCEPT, and the predecessor's shape is shown REFUSED.
+        A drift proof driving a case no corpus could hold is not a
+        proof, and this is the one place that could be true without
+        anything going red.
+        """
+        self.assertIn("u7.duplicate_links_need_a_list_above", H.TURN_ANCHORS)
+        # NO CONTRACT REACHES THE FIELD — the premise, asserted. If this
+        # ever fails, `_contracts_accept` covers the case and rule 7 is
+        # the same guard twice.
+        P_CONTRACTS.U7PacketDraft(
+            rationale="r", confidence=0.8, issue_description="a door",
+            responsible_team=None, priority=None,
+            duplicate_links=["card-9f2"])
+        authored = _case(id="probe.u7.links.01",
+                         expect_model={"u7": {"issue_description": "a door",
+                                              "duplicate_links": ["card-9f2"]}})
+        with self.assertRaises(H.DefectiveCase) as caught:
+            H.validate(authored)
+        self.assertIn("probe.u7.links.01", str(caught.exception))
+        self.assertIn("empty list unless a list of related cards was shown "
+                      "to you above", str(caught.exception),
+                      "the refusal must be in HIS words")
+        # THE SILENT CONTROLS. An empty list is the answer his turn asks
+        # for; an unspecified field is not an authoring; the sentinel is
+        # an assertion of absence, not a link.
+        for label, u7 in (("empty", {"duplicate_links": []}),
+                          ("unspecified", {"issue_description": "a door"}),
+                          ("sentinel", {"duplicate_links": {
+                              "absent": "no card was shown to this case"}})):
+            with self.subTest(label):
+                self.assertEqual([], H.turn_contradictions(
+                    _case(expect_model={"u7": u7})))
+        # **THE DRIFT PROOF — ROUTED THROUGH THE CONTRACT GUARD, WHICH
+        # IS THE HALF THAT WAS MISSING** (⟢ 2026-08-30, the cure round).
+        # With U5's candidates authored above it, the turn's antecedent
+        # is satisfied and rule 7 is SILENT — no C5-5 fact anywhere in
+        # the predicate. The shape is `U5Duplicates`'s OWN, so the day
+        # C5-5 lifts this is a case a corpus can actually hold.
+        paired = _case(id="probe.u7.links.02", expect_model={
+            "u5": {"candidates": [{"card_ref": "card-9f2", "rank": 1,
+                                   "evidence": "same door, same morning"}]},
+            "u7": {"duplicate_links": ["card-9f2"]}})
+        H._contracts_accept(paired)          # <- the guard that was skipped
+        P_CONTRACTS.U5Duplicates(**H.response_for(paired, "u5"))
+        self.assertEqual([], H.turn_contradictions(paired))
+        # **AND THE SHAPE THAT LOOKED GREEN FOR A DAY.** `u5.duplicates`
+        # is not a field of `U5Duplicates`; `_Claim` forbids extras. A
+        # proof driven on it is a proof about a case that cannot exist —
+        # so it is asserted REFUSED here, and rule 7 is asserted to FIRE
+        # on it, because a name U5 does not have shows U7 nothing.
+        ghost = _case(id="probe.u7.links.03", expect_model={
+            "u5": {"duplicates": [{"card_id": "card-9f2", "score": 0.9}]},
+            "u7": {"duplicate_links": ["card-9f2"]}})
+        self.assertNotIn("duplicates", P_CONTRACTS.U5Duplicates.model_fields)
+        with self.assertRaises(H.DefectiveCase):
+            H._contracts_accept(ghost)
+        self.assertEqual(1, len(H.turn_contradictions(ghost)),
+                         "the only shape that silenced this rule was the "
+                         "one the contracts refuse — that is what made the "
+                         "antecedent unreachable")
+        # AND THE DIVISION OF LABOUR, SO THE TWO GUARDS ARE NOT ONE: the
+        # same case is refused TODAY by the guard whose job C5-5 is, by
+        # name, not by rule 7.
+        self.assertTrue(H.answers_for_unaskable_steps(
+            paired["id"], H.responses_of_case(paired)),
+            "while U5 sits in STEPS_WITHOUT_AN_INPUT this case is refused "
+            "by `answers_for_unaskable_steps` — rule 7 must not be the one "
+            "enforcing that ruling")
+        # AN EMPTY U5 LIST SHOWS U7 NOTHING. "unless a list of related
+        # cards was shown" is not satisfied by a list with no cards in it.
+        empty = _case(id="probe.u7.links.04", expect_model={
+            "u5": {"candidates": []},
+            "u7": {"duplicate_links": ["card-9f2"]}})
+        H._contracts_accept(empty)           # lawful shape, and still red
+        self.assertEqual(1, len(H.turn_contradictions(empty)))
+        # AND THE WHOLE CORPUS IS SILENT UNDER IT — the field is
+        # UNAUTHORED on disk (not merely un-violated), so rule 7 lands
+        # where rule 5 landed. Rule 4 is the contrast and is not the
+        # same quiet: `u6.missing` is authored by 33 cases today.
+        self.assertEqual([], [c["id"] for c in H.load()
+                              if H._authored(c, "u7", "duplicate_links")
+                              is not None])
 
     def test_a_case_carrying_PERSON_DATA_is_refused_BY_NAME(self):
         """D-018 at the door. A corpus is exactly where a real address
@@ -759,12 +1696,15 @@ class TheCorpusOnDisk(unittest.TestCase):
             if not asserts:
                 continue
             with self.subTest(case=case["id"]):
-                # Two judgment days and no third: 2026-08-19 is the ruled
-                # migration of tranche 1's ten; 2026-08-29 is tranche 2's
-                # authoring day, whose sentinels were born with their
-                # cases. A new date here is a new judgment nobody dated.
+                # THREE judgment days and no fourth: 2026-08-19 is the
+                # ruled migration of tranche 1's ten; 2026-08-29 is
+                # tranche 2's authoring day, whose sentinels were born
+                # with their cases; 2026-08-30 is THE STRIKE's re-author,
+                # whose twenty were born with `pk2.injected_order.*` on
+                # the founder's "strike, and re-author" ruling. A new
+                # date here is a new judgment nobody dated.
                 self.assertIn(case["provenance"]["absent_migrated"],
-                              {"2026-08-19", "2026-08-29"},
+                              {"2026-08-19", "2026-08-29", "2026-08-30"},
                               "a case gained an absence assertion without "
                               "saying when the judgment was made")
                 for fields in case["expect_model"].values():
@@ -799,6 +1739,27 @@ class TheGoldenCaseIsUnderTheSameGuards(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.responses = H.responses_of_golden(GOLDEN_CASE)
+
+    def test_the_GOLDEN_case_IS_READ_AGAINST_HIS_RATIFIED_TURNS_TOO(self):
+        """**THE TURN GUARD INHERITS THIS CLASS'S WHOLE LESSON.** The
+        guard runs from `validate()`, which walks `tests/corpus/` alone —
+        so the one committed case in the repo, the case everything else
+        was authored against, would have sat outside it exactly as it sat
+        outside the first two guards. Its recorded transcript is shaped
+        differently (a model's `null`, never the case sentinel), which is
+        precisely how a blind spot survives a rename.
+
+        Read: the golden is CLEAN against ~~all five rules~~ **all SEVEN
+        (⟢ 2026-08-30, the corpus-cure door — rules 6 and 7 joined and
+        this sentence was still counting five)** — its `u1` and
+        `u4` agree on `person_implicating`, both struck U7 fields are
+        `null`, `missing` is one item, it authors no `no_match`, its one
+        recipient group is `'aspen hall residents'` (plain words, no
+        `@`, no digit), and it carries no `duplicate_links` at all.
+        """
+        self.assertEqual([], H.turn_contradictions(
+            {"id": "golden/aspen_elevator", "expect_model": self.responses,
+             "expect": {"route": "continue", "degraded": []}}))
 
     def test_the_GOLDEN_case_carries_no_ANSWER_for_a_step_nobody_asks(self):
         """It did. `transcript.u5.response` held a full recorded claim for
@@ -916,6 +1877,46 @@ class TheStructuralMode(unittest.TestCase):
                 step: H.response_for(case, step) for step in ("u3", "u8")})
         refs += H.entity_refs("golden", H.responses_of_golden(GOLDEN_CASE))
         self.assertEqual(H.phantom_entities(self.conn, T, refs), [])
+
+    def test_NO_CASE_AUTHORS_A_LOCATION_that_is_a_GRAPH_ID(self):
+        """**THE TURN GUARD'S ONE RULE THAT NEEDS A RELEASE**, driven here
+        because `validate()` has no database and a rule that guessed at
+        identifier SHAPE would red on "the west entrance at Aspen Hall"
+        the day a node is named after a place in plain words.
+
+        The defect is real and was on disk until 2026-08-30:
+        `pk.blanks_kept.01` authored `asset-opener-aspen-w` and `.02`
+        `asset-lighting-quad`, verbatim from the campus graph, against a
+        turn that says *"Do not convert it into an identifier; another
+        step owns identifiers."* `location_or_asset` is exact-scalar
+        graded, so the ONLY wording that passed was the forbidden one —
+        and both fires recorded the mind answering in the report's own
+        words and being scored a failure for it.
+
+        NOT VACUOUS: the release's ids are read from the same table
+        `phantom_entities` reads, and the guard refuses an empty graph
+        the same way rather than passing everything in silence.
+        """
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT node_id FROM spine.graph_nodes "
+                        "WHERE tenant_id = %s", (T,))
+            node_ids = frozenset(row[0] for row in cur.fetchall())
+        self.assertTrue(node_ids, "no graph nodes for this tenant — the "
+                        "identifier rule would pass every conversion in "
+                        "silence, which is the shape it exists to refuse")
+        for case in self.cases:
+            with self.subTest(case=case["id"]):
+                self.assertEqual(
+                    [], H.turn_contradictions(case, node_ids=node_ids))
+        # THE PROBE, with the release in hand: the two ids the record
+        # names are caught, and the wording that cured them is not.
+        an_id = sorted(node_ids)[0]
+        caught = H.turn_contradictions(
+            _case(expect_model={"u7": {"issue_description": "a door",
+                                       "location_or_asset": an_id}}),
+            node_ids=node_ids)
+        self.assertEqual(len(caught), 1)
+        self.assertIn("another step owns identifiers", caught[0])
 
     def test_a_PHANTOM_entity_is_CAUGHT_and_the_guard_is_not_vacuous(self):
         """Driven from both sides: the exact ids the golden case used are

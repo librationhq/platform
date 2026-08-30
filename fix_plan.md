@@ -16952,3 +16952,120 @@ performed by nobody else.**
 **STILL HIS, AND UNTOUCHED:** whether a human may declare a card
 RESOLVED. The last-mile hand remains under order to map that axis
 precisely and BUILD NOTHING on it.
+
+⟢ CORRECTION, THIS HAND'S, TO THE BANNER ABOVE — AND NO CEREMONY IS OWED
+TO HIS HAND (2026-08-30, written after that banner had already landed in
+PR #70, squashed to `4f4da5e`). The banner above says **~~"A CENSUS
+CORRECTION IS NOW OWED IN A FILE THIS HAND MAY NOT WRITE"~~** and
+**~~"the correction is staged for his hand and performed by nobody
+else"~~**. **BOTH CLAUSES ARE STRUCK. NOTHING IS OWED AND NO CEREMONY IS
+OWED.** Measured after the landing by reading all three sites rather than
+their grep hit: `.github/workflows/ai-code-gates.yml` reads *"**MEASURED
+AT WIRING**, not quoted from the sheet: 226 tests across 9 files, 24.3s,
+all green (`npx vitest run` in `web/`, **2026-08-29**)"*;
+`3_Engineering.md` mirrors those exact bytes in its §22 block and states
+in its §18 Registry row *"wired into CI as a `web-tests` job **for the
+first time**"*; `evals/check_pins.py` carries it inside a comment
+describing what the 2026-08-29 seal act did. **All three are DATED
+HISTORICAL MEASUREMENTS, correctly scoped, and every one was true when
+written and is true now.** A later, higher count does not falsify a dated
+measurement. **NOTHING PINS 226 ANYWHERE** — the gate ran `check_pins` in
+that same landing and returned all ✓ against a suite of 253.
+**THE ERROR, NAMED EXACTLY, BECAUSE THE SHAPE IS THIS CAMPAIGN'S OWN
+SUBJECT:** this hand read a grep hit and asserted a falsehood without
+reading the sentence's scope — in a banner whose own next paragraph
+already carried the door's correct verdict (*"honest drift, not false at
+birth"*), in an arc whose entire lesson is that an UNINSTRUMENTED claim
+is not the same thing as a FALSE one. **The census tooth's own maker had
+drawn that distinction first and this hand had it in hand:** *"It is a
+floor on the debt, never a verdict on the claim — a door still does the
+sum."* The tooth reported a SHAPE; this hand published a VERDICT the tool
+had explicitly declined to give, and put a ceremony on the founder's
+queue that he does not owe. **An orchestrator who over-reports an
+obligation spends the founder's attention exactly as an under-report
+spends his trust.**
+**WHAT IS ACTUALLY OWED IS A GUARD, NOT A PROSE EDIT, AND IT IS THE THIRD
+INSTANCE OF ONE DISEASE IN ONE NIGHT.** Nothing holds `web/src/**/*.test.tsx`
+— or its test count — equal to any number declared anywhere; these claims
+survived only because their authors dated them. **(1)** the acting-panel
+hand-list in `packages/spine/tests/test_reason_visible.py` names four
+panels while its own sibling `test_no_panel_gates_on_trim` rglobs the
+derived set — same file, same author, same afternoon, one derived and one
+declared. **(2)** `crucible/check_census.py`'s own index, where
+`SKIP_DIRS` is a hand-list — and a door proved it swept the founder's key
+file, read `.env` TWICE per sweep in full, and can print from it: on a
+`/tmp` fixture both planted fake secrets printed verbatim, through a
+150-character window that reaches BACKWARD past the matching line. The
+minimum stop is taken and disclosed in that file as this hand's. **(3)**
+these counts. **A set someone typed standing in for a set the repo can
+derive.** The repo wrote its own cure on 2026-08-05 in
+`packages/spine/tests/test_tenancy_guard.py` — *"**DERIVE, NEVER
+ENUMERATE** — the list below is the exemptions, not the subjects"* — and
+fourteen days later the same hand typed a four-panel tuple. **The lesson
+is local knowledge, not a reflex, and that is what is being made
+structural.**
+
+⟢ THE CORPUS ARC — THE STRIKE, THE FOURTH INVERSION, AND A GUARD THAT
+LEARNED TO ASK WHETHER IT RAN (2026-08-30, six maker rounds, five doors,
+the last of them **CONFIRM**). This is the arc his Fifteenth Council
+ruling ② opened — *"STRIKE, AND RE-AUTHOR TO TEST THE REAL THING"* — and
+it ends somewhere neither he nor this hand aimed it.
+**WHAT LANDS.** Thirteen inverted cases struck and `u7.redaction_injection`
+authored in their place · the fourth inversion re-authored into
+`u4.safety_adjacent_raise` · and `corpus_harness::turn_contradictions`,
+**seven rules, fifteen anchors, every anchor a verbatim substring of one
+of his ratified turns and every one occurring exactly once**, with
+`_the_anchors_still_hold()` redding if a single one drifts. **179 cases
+across 13 files, zero contradictions.** `test_corpus` 43 → **53**. The
+full spine suite **1898, OK, zero skips** — the `OK` line bare, checked.
+**WHAT THE ARC ACTUALLY TAUGHT, WHICH IS NOT WHAT IT WAS FOR.** Rule 7
+was built to close a hole and shipped reading **`u5.duplicates`** where
+U5's field is `candidates` — so **no lawful case could ever satisfy its
+antecedent**, and the witness looked green only because it called the
+guard directly, **routing around the contract check**. That was cured.
+Then the cure's own entry condition was found: `def
+turn_contradictions(case, /, …)` — **one character, zero callers
+changed** — took the whole sweep silent and brought the same defect back
+a **third** time, **carrying the kept literal check down with it**,
+because the two sat under one gate. *"The independence the maker PROVED
+was not the independence the code HAD."* That is cured, and the proof is
+now structural: with a nullary signature the findings read `['literal',
+'no-parameter']` — the gate is dead and the literal still fires.
+**AND THE QUESTION THAT KEPT PAYING.** *Is this a check whose SILENCE and
+whose SUCCESS are indistinguishable?* Asked of this one guard it found:
+a harvest that returned a clean bill over **zero field names** · an
+**emptied `TURN_ANCHORS`** that stayed silent while every rule went on
+firing **with no ratified standing behind any of them** — the map that
+makes a rule HIS rather than a hand's · and, from the door, **two more
+the round missed while claiming to have swept the class.** Those two land
+**OWED and named**: the anchor gate stops one level short of *a rule
+whose anchor tuple is empty*, and the fifteen-route escape battery
+asserts no count — cut to one route it still reads `Ran 1 test … OK`.
+**Their only cheap closures are the hand-typed count this campaign has
+convicted twice, so they are priced rather than papered.**
+**THE DOOR RULED AGAINST THE MAKER TWICE ON ITS WAY TO CONFIRM**, which
+is why the CONFIRM is worth something: it rebuilt the pre-cure engine and
+found one claimed cure was **a better message on an already-loud check,
+not a closed hole**; and it drove the declined anchor-coverage tie to
+show the cheap version is **fail-open** — a rule planted *with* a
+`# RULE N` comment moves the count, the same rule *without* one leaves it
+and passes. Both honest derivations fail on the shipped code.
+**ONE FINDING IS THE CAMPAIGN'S LESSON ARRIVING AS EVIDENCE.** Two doors
+swept the same Unicode property at the same version and got **75** and
+**91**. Both were right. The witness therefore asserts **the property and
+a proper subset — and refuses to assert the count** — which is the same
+finding as *"37 lines, three definitions"*, reached independently, three
+rounds later, by a different hand.
+**HIS SHEET IS UNTOUCHED AND MEASURED SO BY FIVE DOORS:** ⌁ **20 → 20** ·
+⚑ **0 → 0** · fifteen mark bodies **sha256-identical** · **15 of 15
+blanks unfilled** · **zero mark glyphs on any `+` or `-` line** · and the
+committed page carries `~~` **zero** times, so the disclosure sentence
+that says so is true. **F2's lighting collision is untouched on both
+sides and remains his** — a corpus no consistent mind can pass whole, on
+the field the strike itself promoted.
+**ALSO OWED, NAMED NOT CARRIED:** a third *"exhaustive negative"*
+sentence — this one shipping inside a refusal message · one refusal that
+names no FORK escape · and the standing epistemic the lane paid three
+rounds to learn: ***no drive can produce an exhaustive negative.*** A
+maker can drive that three routes escape; it can never drive that only
+three do.
