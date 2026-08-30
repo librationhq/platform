@@ -139,6 +139,77 @@ QUARANTINE = "Quarantine.tsx"
 ESCALATIONS = "Escalations.tsx"
 SHELL = "ConsoleShell.tsx"
 
+#: **THE EXEMPTIONS — NOT THE SUBJECTS.** ~~Tooth 4 iterated the four
+#: constants above.~~ RETIRED 2026-08-30. A tuple of four file names is a
+#: DECLARED CENSUS: it can only ever cover the surfaces somebody remembered
+#: to type, and `Dispatch.tsx` (born 2026-08-29) and `Holds.tsx` (born
+#: 2026-08-30) were outside it from the hour they landed. Driven, one string
+#: one run: `Quarantine.tsx` → RED, *"renders a human-readable string that
+#: is in no ratified row FOR THAT SURFACE"*; the SAME sentence on
+#: `Dispatch.tsx` → `Ran 14 tests · OK`. And a whole NEW surface carrying
+#: *"Every appeal on this campus has been answered"* was equally invisible.
+#:
+#: **THIS IS THE SHELL'S OWN LESSON ONE LEVEL UP.** `SHELL_DOCKET` exists
+#: because `ConsoleShell.tsx` was exempt as a WHOLE FILE and build prose
+#: appended to it was invisible to tooth 4. The panel TUPLE was that same
+#: whole-file exemption for five files at once, with nothing written down.
+#:
+#: **WHAT THIS CURE DOES AND DOES NOT DO, said plainly.** The subject is now
+#: derived from the tree, so a surface that ARRIVES is ruled or docketed and
+#: never merely new. It does NOT make tooth 4 read the five below: no A43 or
+#: A44 row governs them, and a guard demanding cites for sentences the
+#: founder has not sat on would be a red gate against his own queue — the
+#: same reason `SHELL_DOCKET` records for the shell. **So an unratified
+#: sentence on one of these five still escapes, and that is stated here
+#: rather than left for a reader to discover.** What changes is that the
+#: hole is now the exact size of the queue, in one place, with dates.
+#:
+#: **NOT A PER-STRING DOCKET, and the reason is measured.** `SHELL_DOCKET`
+#: works because the shell is settled. `Dispatch.tsx` is one day old and
+#: `Holds.tsx` landed today; pinning 98 strings across five files under
+#: active construction would go red on every lawful edit, and a guard that
+#: reds on lawful work "would be weakened by whoever met it next — which is
+#: how a guard dies", which is this file's own sentence about vendored code.
+#: The day one of these reaches a sentence sitting, it leaves this dict for
+#: `TABLE` and the tooth below covers it for real.
+UNRULED_SURFACES: dict[str, str] = {
+    "Entry.tsx":
+        "NOT A SURFACE — the shared evidence-entry COMPONENT §5.6 calls "
+        "'the console's most load-bearing'. Its words reach a screen "
+        "through the surface that passes them, and A44 row 1 pins exactly "
+        "those (`said=` / `tier=` on CaseRoom). Ruling it separately would "
+        "rule the same sentence twice, in two places that can disagree",
+    "Ledger.tsx":
+        "Screen 4, the sealed-record READ (§5.7), landed 2026-08-12. A43 "
+        "and A44 sat on the ACT panels; no ratified row governs a word on "
+        "this one",
+    "Storm.tsx":
+        "Screen 2, the queue drawn whole — locked by the founder "
+        "2026-08-11 and landed 2026-08-28. The LOCK was on the screen, not "
+        "on its sentences; it has never been to a sentence sitting",
+    "Dispatch.tsx":
+        "the dispatcher lane, ruled in council 2026-08-29 as a LANE ('one "
+        "lane, both organs … in the Escalations grammar'). The ruling "
+        "placed the organ; it did not rule the words, and the words landed "
+        "the same day",
+    "Holds.tsx":
+        "THE LAST MILE arc 1, ruled in council 2026-08-29 and landed "
+        "2026-08-30 — today. No sentence sitting has happened since it "
+        "existed",
+}
+
+
+def console_surfaces() -> list[str]:
+    """Every operator surface the tree HAS. Derived, so a file added
+    tomorrow is in this list the day it exists."""
+    return sorted(p.name for p in CONSOLE.glob("*.tsx")
+                  if not p.name.endswith((".test.tsx", ".spec.tsx")))
+
+
+def ruled_surfaces() -> list[str]:
+    """The derived subject minus the named exemptions."""
+    return [n for n in console_surfaces() if n not in UNRULED_SURFACES]
+
 #: His cites, one per sitting, each answering to its OWN §11 register row.
 #: Matched as a SHAPE below rather than pinned to one date, for the same
 #: reason `L\d{2,3}` is not pinned to one line: a second ratification is
@@ -540,9 +611,24 @@ def markers_in(text: str) -> list[tuple[str, str, int]]:
 
 
 def every_marker() -> list[tuple[str, str, int, str]]:
-    """Every marker OCCURRENCE across the four surfaces, with its file."""
+    """Every marker OCCURRENCE on every RULED surface, with its file.
+
+    ~~`for name in (CASEROOM, QUARANTINE, ESCALATIONS, SHELL)`~~ — RETIRED
+    2026-08-30. **A DOOR FOUND IT FORTY LINES BELOW A DERIVATION OF THE
+    IDENTICAL SET, in this file, on the afternoon that derivation landed.**
+    `ruled_surfaces()` above already computes exactly these four names, from
+    the tree minus `UNRULED_SURFACES`; this walked a typed tuple of them.
+
+    It is a SUBJECT list, not an exemption, and it feeds five live guards —
+    including the forged-cite tooth. Its failure mode is precise and silent:
+    the day a sitting rules `Holds.tsx`, `UNRULED_SURFACES` loses that entry,
+    the derivation grows to five, this tuple still walks four, and a forged
+    authority typed on the newly-ruled surface is read by nobody. Driven at
+    this tip: uncured, the forged cite passes every tooth; derived, it is
+    named at its own line.
+    """
     return [(key, cites, line, name)
-            for name in (CASEROOM, QUARANTINE, ESCALATIONS, SHELL)
+            for name in ruled_surfaces()
             for key, cites, line in markers(name)]
 
 
@@ -1012,8 +1098,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
     #: A sentence that grows on that surface tomorrow is on neither list
     #: and reds.
     def panels(self) -> list[tuple[str, str]]:
-        return [(name, source(name))
-                for name in (QUARANTINE, CASEROOM, ESCALATIONS, SHELL)]
+        return [(name, source(name)) for name in ruled_surfaces()]
 
     def test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE(self):
         """**PER SURFACE, AND WHOLE-STRING** (bc8f690's P2-1).
@@ -1046,7 +1131,12 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                 # `self.fail` and not `assertIn`: the haystack is a hundred
                 # ratified strings, and a refusal that prints all of them is
                 # one the next reader scrolls past instead of reading.
-                if said not in allowed[where]:
+                # `.get`, not `[…]`: a surface that is in the derived
+                # subject and in no ratified row at all has NO key here, and
+                # a KeyError is a crash where a refusal belongs. An empty
+                # set makes every one of its sentences fail by the ordinary
+                # sentence below, which is the message a reader can act on.
+                if said not in allowed.get(where, frozenset()):
                     self.fail(
                         f"{where} renders a human-readable string that is in "
                         f"no ratified row FOR THAT SURFACE: {said!r}. This "
@@ -1074,6 +1164,45 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             "the shell docket names strings the shell no longer renders: "
             f"{sorted(SHELL_DOCKET - shell_said)}. A standing exemption for "
             "a sentence that is gone is a hole waiting for the next one")
+
+    def test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW(self):
+        """**THE CENSUS TOOTH — what the four-constant tuple could not be.**
+
+        Tooth 4 makes the ratified list COMPLETE *for the surfaces it walks*.
+        This makes the set of surfaces it walks complete, which is the one
+        question a list of names can never answer about itself.
+
+        Driven 2026-08-30: a whole new `Appeals.tsx` carrying *"Every appeal
+        on this campus has been answered"* — a delivery claim, on an
+        operator's screen, about a real campus — was invisible to all 14
+        checks in this module. It is named here.
+        """
+        derived = set(console_surfaces())
+        accounted = set(surface_fragments()) | set(UNRULED_SURFACES)
+        self.assertEqual(
+            [], sorted(derived - accounted),
+            "an operator surface exists that no ratified sheet governs and "
+            "no docket names. It is not enough that its sentences look "
+            "reasonable — nobody has read them at a sitting. Put it on the "
+            "next sheet, or write it into UNRULED_SURFACES with the reason "
+            "it is waiting and the date it landed")
+        # AND THE DOCKET MUST NOT OUTLIVE ITS SUBJECT — the same law
+        # `SHELL_DOCKET` is held to five lines below: a standing exemption
+        # for something that is gone is a hole waiting for the next one.
+        self.assertEqual(
+            [], sorted(set(UNRULED_SURFACES) - derived),
+            "UNRULED_SURFACES names a console surface the tree no longer "
+            "has; delete the entry rather than leaving it to be inherited")
+
+    def test_every_UNRULED_SURFACE_carries_its_REASON(self):
+        """An exemption list without reasons is the declared census again,
+        wearing a different name."""
+        for name, why in UNRULED_SURFACES.items():
+            with self.subTest(surface=name):
+                self.assertGreater(
+                    len(why.split()), 8,
+                    f"{name} is outside tooth 4 with no reason a reader can "
+                    "weigh, and no way to tell a debt from a decision")
 
     def test_the_SCAN_would_SEE_a_sentence_nobody_ratified(self):
         """**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong

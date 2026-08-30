@@ -11,9 +11,17 @@
 // **THIS FILE DOES NOT CLAIM AC-7 IS MET, AND CANNOT.** Three reasons,
 // each recorded rather than implied:
 //
-//   1. AC-7 says "on BOTH surfaces". There is no OPERATOR surface —
+//   1. AC-7 says "on BOTH surfaces". ~~"There is no OPERATOR surface —
 //      pieces 1–3 built the console's data and one endpoint, never a
-//      screen. Half of the criterion has nothing to test.
+//      screen. Half of the criterion has nothing to test."~~ — RETIRED
+//      2026-08-30. True the day it was written (2026-08-03); false since
+//      `/console` landed on 2026-08-12, and it stayed in this header for
+//      eighteen days while the axe loop below iterated a two-element
+//      literal list. **A comment that outlives its fact is the small end
+//      of the class this campaign keeps finding at the large end** — and
+//      here it was the JUSTIFICATION for the census that missed the
+//      surface. The scan is derived from the router now; what remains
+//      genuinely untestable is legs 2 and 3 below.
 //   2. "16/16 successful completions using keyboard-only plus
 //      VoiceOver/Safari and NVDA/Chrome" names a HUMAN act. No harness
 //      discharges it. `test_the_SCREEN_READER_half_is_a_HUMAN_duty`
@@ -28,7 +36,8 @@
 // anchor-branch and belongs to the founder (Q-15); saying so here is the
 // alternative to letting a green run be quoted as a floor.
 import { render, screen, waitFor } from '@testing-library/react'
-import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
+import { RouterProvider, createMemoryHistory, createRootRoute, createRoute,
+         createRouter } from '@tanstack/react-router'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -43,6 +52,80 @@ async function at(path: string) {
   const view = render(<RouterProvider router={r} />)
   await waitFor(() => expect(document.querySelector('main')).toBeTruthy())
   return view
+}
+
+/** THE READS THE OPERATOR CONSOLE MAKES, ANSWERED — so that axe scans the
+ *  SURFACE and not the failure page.
+ *
+ *  **`/console` WAS BEING SCANNED AS AN ERROR PAGE FOR AS LONG AS IT HAS
+ *  BEEN IN THIS LOOP.** `at()` mocks no `fetch`, jsdom has no network, and
+ *  every panel's read rejects — so each one rendered its own admission
+ *  (*"the last inch could not be read from this seat"*) and the axe run saw
+ *  **0 buttons, 0 inputs, 0 images**, with axe's own `inapplicable` list
+ *  naming `label`, `image-alt`, `button-name` and every other rule that has
+ *  nothing to judge. The ROUTE was scanned; the SURFACE never was, and a
+ *  green tick on it meant *"the error page is accessible"*.
+ *
+ *  MEASURED at this tip, `/console`, before and after:
+ *
+ *      no mock   buttons 0  inputs 0  admissions 5   label INAPPLICABLE
+ *      mocked    buttons 2  inputs 3  admissions 0   label APPLICABLE
+ *
+ *  Nothing here claims the whole console is now scanned — the case-room and
+ *  the ledger mount behind a selected card and this harness selects none.
+ *  What changed is that the shell renders as a SURFACE instead of five
+ *  admissions, so axe has something to judge and the rules that matter for
+ *  a form are applicable rather than inapplicable.
+ *
+ *  Every body below is the panel's own declared TypeScript shape with EMPTY
+ *  collections — the calm state, which is a real render of the real
+ *  components and invents no content. `whoami` answers a seat, because the
+ *  signed-OUT branch renders the sign-in card alone and half the surface
+ *  never mounts. `test_console_route_guard.py` is what keeps this list
+ *  honest about which reads exist; here the witness is structural, and it
+ *  is asserted rather than assumed: `expectsARealSurface` below fails if a
+ *  panel fell back to its admission. */
+const CONSOLE_READS: Record<string, unknown> = {
+  '/api/console/session/whoami': {
+    operator_id: 'op-1', handle: 'dean-rivera', display_name: 'Dean Rivera',
+    tenant_id: 't-1', seat: 'dean',
+  },
+  '/api/console/send-posture': {
+    sends_open: true, frozen_for_campus: false, thrown_by: null,
+    reason: null, at: null, last_beat_at: null,
+  },
+  '/api/console/queue': {
+    rows: [], total: 0, assist_banner: null,
+    backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null,
+               waiting_deferred: 0 },
+  },
+  '/api/console/escalations': { escalations: [] },
+  '/api/console/quarantine': { quarantined: [] },
+  '/api/console/dispatch': { pages: [], assignments: [] },
+}
+
+function mockConsoleReads() {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = typeof input === 'string' ? input
+      : input instanceof URL ? input.toString() : (input as Request).url
+    const key = Object.keys(CONSOLE_READS).find((k) => url.startsWith(k))
+    return new Response(JSON.stringify(key ? CONSOLE_READS[key] : {}),
+                        { status: 200,
+                          headers: { 'Content-Type': 'application/json' } })
+  })
+}
+
+/** **THE WITNESS THAT THE MOCK WORKED.** A shape that has drifted makes the
+ *  panel render its admission again, and this suite would go straight back
+ *  to scanning a failure page while reporting a clean surface. */
+async function expectsARealSurface(container: HTMLElement) {
+  await waitFor(() => expect(
+    container.querySelectorAll('button, input, textarea, select').length,
+  ).toBeGreaterThan(0))
+  const admissions = Array.from(container.querySelectorAll('*'))
+    .filter((el) => /could not be read|the read failed|the read answered with no record/i
+      .test(el.textContent ?? '') && el.children.length === 0)
+  expect(admissions.map((el) => el.textContent)).toEqual([])
 }
 
 afterEach(() => {
@@ -130,11 +213,102 @@ describe("AC-7's two NAMED failures", () => {
   })
 })
 
+/** THE ROUTES THE PRODUCTION ROUTER DECLARES — derived, never listed.
+ *
+ * ~~`['/', '/emergency-help']`~~ — RETIRED 2026-08-30. That literal was
+ * complete on 2026-08-03 and stopped being complete on 2026-08-12, when
+ * `/console` was added as a third child of the same root. For 18 days the
+ * operator surface — the one AC-7's "on BOTH surfaces" is half about — had
+ * never been axe-scanned, and nothing could say so, because the census was
+ * two strings in a `for` loop rather than a question asked of the router.
+ *
+ * **DRIVEN, with a control.** A planted `/notice` child carrying an
+ * unlabeled input, an alt-less image and an empty button: declared census →
+ * `Tests 10 passed`; derived census → RED, naming the route.
+ *
+ * ~~"4 violations"~~ — CORRECTED 2026-08-30. Re-measured at this tip by
+ * rendering that exact markup and running axe over it: **3** —
+ * `button-name`, `image-alt`, `label`, **one rule per defect, nothing
+ * folded**. The retired sentence's *"axe folded the input"* gloss was a
+ * rationalisation for a prediction one too high, which is the same species
+ * of error as everything else this file has had to retire: a number written
+ * from expectation and then explained, rather than measured and then
+ * written.
+ *
+ * This reads the SAME `router` object `at()` mounts. A second copy that
+ * happened to agree is what §IX.10 forbids and what `router.tsx`'s own
+ * header says this file exists to avoid.
+ */
+function declaredRoutes(r: {
+  routesById: Record<string, { fullPath?: string }>
+} = router): string[] {
+  // ~~`router.routeTree.children`~~ — RETIRED 2026-08-30, ONE LEVEL DEEP.
+  // A door added a `/console/notice` GRANDCHILD carrying five real
+  // violations and this loop passed 12/12: `children` is the root's
+  // immediate children only, so a nested route is outside the census the
+  // day it is nested — and nesting is the ordinary way this router grows.
+  // `routesById` is the router's OWN flat index of every route it can
+  // match, at any depth. The root (`__root__`) and the pathless entries
+  // are dropped because they are not paths a person can visit.
+  const byId = r.routesById as Record<string, { fullPath?: string }>
+  return [...new Set(Object.values(byId)
+    .map((r) => r.fullPath)
+    .filter((p): p is string => typeof p === 'string' && p.startsWith('/')))]
+    .sort()
+}
+
 describe('axe — the necessary layer, never the sufficient one', () => {
-  for (const path of ['/', '/emergency-help']) {
+  const paths = declaredRoutes()
+
+  it('scans EVERY route the router declares — the census, not a list',
+     () => {
+    // **THE EMPTY WITNESS, REFUSED.** A `children` shape that changed under
+    // a router upgrade would return `[]`, and a `for` loop over nothing
+    // passes exactly like a loop over everything. The floor catches
+    // collapse; `/console` is named because it is the route the typed list
+    // missed, and re-typing it HERE is not the census — the loop below
+    // takes whatever `declaredRoutes()` returns, and this only proves the
+    // reader still reaches the tree.
+    expect(paths.length).toBeGreaterThanOrEqual(3)
+    expect(paths).toContain('/console')
+  })
+
+  it('reaches a GRANDCHILD route, which the retired census could not',
+     () => {
+    // **THE ONE-LEVEL-DEEP HOLE, PINNED — driven against a router built
+    // here rather than against the production one, because nesting a live
+    // route to prove a test would be planting in the product.** Measured
+    // at this tip: for a root → `/console` → `/console/notice` tree,
+    // `routeTree.children` returns `["/console"]` and the grandchild is
+    // outside the census; `routesById` returns
+    // `["__root__", "/console", "/console/notice"]`. Today's production
+    // tree is flat, so both censuses agree on the same three paths — which
+    // is exactly why nothing could say the reader was one level deep, and
+    // exactly why this asserts the PROPERTY rather than today's count.
+    const root = createRootRoute({ component: () => null })
+    const parent = createRoute({ getParentRoute: () => root,
+                                 path: '/console', component: () => null })
+    const kid = createRoute({ getParentRoute: () => parent,
+                              path: '/notice', component: () => null })
+    const nested = createRouter({
+      routeTree: root.addChildren([parent.addChildren([kid])]),
+      history: createMemoryHistory({ initialEntries: ['/'] }),
+    })
+    const shallow = ((nested.routeTree.children ?? []) as
+      { fullPath: string }[]).map((x) => x.fullPath)
+    expect(shallow).not.toContain('/console/notice')
+    expect(declaredRoutes(nested)).toContain('/console/notice')
+  })
+
+  for (const path of paths) {
     it(`finds no violation on ${path}, and REPORTS what it could not judge`,
        async () => {
+      // THE OPERATOR SURFACE ONLY EXISTS IF ITS READS ANSWER. Mocked for
+      // every path, because the member pages make no read on mount and a
+      // uniform harness has one fewer branch to be wrong in.
+      mockConsoleReads()
       const { container } = await at(path)
+      if (path.startsWith('/console')) await expectsARealSurface(container)
       const result = await axe.run(container, {
         resultTypes: ['violations', 'incomplete'],
       })
@@ -150,6 +324,24 @@ describe('axe — the necessary layer, never the sufficient one', () => {
       expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
     })
   }
+
+  it('scans the console DEGRADED state too, which is what it used to scan',
+     async () => {
+    // **NOTHING THE RETIRED HARNESS COVERED IS GIVEN UP.** Mocking the
+    // reads moved the scan onto the real surface — and would have moved it
+    // OFF the state it had been scanning all along, the one where every
+    // panel's read has failed and each renders its admission. That state is
+    // real: it is what an operator sees when the server is down or their
+    // session has gone, and DON'T 6 makes the admission itself a designed
+    // surface. So it is scanned on purpose here rather than lost by
+    // accident, with no mock at all — the harness exactly as it stood.
+    const { container } = await at('/console')
+    await waitFor(() => expect(
+      /could not be read|the read failed/i.test(container.textContent ?? ''),
+    ).toBe(true))
+    const result = await axe.run(container, { resultTypes: ['violations'] })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
 })
 
 describe('the FAILURE paths — never rendered by any test until now', () => {
@@ -221,7 +413,11 @@ describe('what this harness CANNOT do', () => {
       'correction',
     ]
     expect(owed).toHaveLength(8)
-    // …and half of them have no surface to be performed on at all.
+    // ~~"…and half of them have no surface to be performed on at all."~~ —
+    // RETIRED 2026-08-30 with the header claim it repeated. The operator
+    // surfaces exist (`/console` since 2026-08-12, nine panels under
+    // `web/src/console/`); what is still owed is the HUMAN runs, which is
+    // this test's actual subject and was never the missing screen.
     const operatorTasks = ['triage', 'route/assign', 'compose/approve',
                            'delivery inspection', 'correction']
     expect(operatorTasks.every((t) => owed.includes(t))).toBe(true)

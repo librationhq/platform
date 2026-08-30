@@ -19,6 +19,18 @@
 # proof is the only layer that can.
 #
 # No container, no network, stdlib only — it costs its shard nothing.
+#
+# **AND "STDLIB ONLY" IS AGAIN TRUE, HAVING BRIEFLY STOPPED BEING.** For one
+# afternoon this module imported `acting_panels` from `test_reason_visible`,
+# which imports `psycopg` and fourteen spine modules at module scope — so a
+# pure source scan that had imported fine at `4f4da5e` could no longer be
+# imported without a database driver installed, while this line went on
+# claiming otherwise. The shared definition was the right instinct and the
+# direction was backwards: the census of acting panels needs a directory
+# listing and a regex, and it now lives HERE, in the module with no
+# dependencies, and `test_reason_visible` imports it from this side. **The
+# coupling is fixed, not the sentence** — a comment edited to match a
+# regression is how a claim becomes a lie slowly.
 import pathlib
 import re
 import sys
@@ -29,6 +41,72 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 REPO = pathlib.Path(__file__).resolve().parents[3]
 CONSOLE_CSS = REPO / "web" / "src" / "console" / "console-tokens.css"
 CONSOLE_DIR = REPO / "web" / "src" / "console"
+
+#: **THE ACTING PANELS, KEYED ON FILE IDENTITY — WHICH A FORMATTER CANNOT
+#: CHANGE.** This is the ONE definition, shared with
+#: `test_reason_visible.py`'s arming gate, which imports it from here.
+#:
+#: ~~Derived alone, from `const [reason, setReason] = useState('')`.~~ —
+#: RETIRED 2026-08-30, the same afternoon it landed, because a door drove it
+#: and it was a REGRESSION against the `ACT_CLOCK_SITES` dict it replaced.
+#: The retired dict keyed on the FILE NAME. The derivation keyed on the
+#: SOURCE SHAPE. Re-driven at this tip, against a copy of the console under
+#: `/tmp`:
+#:
+#:   · `useState('')` → `React.useState('')` in `Holds.tsx` — one token,
+#:     behaviour-preserving, what any formatter or codemod does — and the
+#:     subject silently drops from six panels to five.
+#:   · Then `setTimeout(commit, HOLD_MS)` → `commit()` on that same panel: a
+#:     §7.5 hold ceremony that seals the INSTANT a finger lands, on a screen
+#:     that ends people's claim on being told. **`Ran 1 test · OK`.**
+#:   · The retired dict, keyed on the name, catches the second edit whatever
+#:     the first one spells.
+#:
+#: **SO THE LIST IS THE SUBJECT AGAIN AND THE DERIVATION IS A COMPLETENESS
+#: CHECK OVER IT, NEVER A REPLACEMENT FOR IT** — the shape
+#: `test_human_act_actor.py`'s tooth two already uses, and the shape
+#: `test_tenancy_guard.py` states as *"the list below is the exemptions, not
+#: the subjects."* Both directions are checked below, so the list cannot go
+#: stale in either: a panel that starts collecting a reason and is not here
+#: is RED, and a name here whose panel no longer matches the marker is RED
+#: too — which is exactly the reformat, caught loudly instead of silently
+#: shrinking the subject.
+ACT_PANELS = frozenset({
+    "CaseRoom.tsx", "ConsoleShell.tsx", "Dispatch.tsx",
+    "Escalations.tsx", "Holds.tsx", "Quarantine.tsx",
+})
+
+#: THE HOUSE'S OWN MARKER for a panel that collects an operator's typed
+#: reason. Uniform across all six today. It is the COMPLETENESS instrument,
+#: never the census — see `ACT_PANELS`.
+_REASON_STATE = re.compile(r"const\s*\[\s*reason\s*,\s*set\w+\s*\]"
+                           r"\s*=\s*useState")
+_JS_COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
+
+
+def panel_source(name: str) -> str:
+    return (CONSOLE_DIR / name).read_text()
+
+
+def console_surfaces() -> list[str]:
+    """Every operator surface the tree HAS — derived, so a file added
+    tomorrow is in this list the day it exists."""
+    return sorted(p.name for p in CONSOLE_DIR.glob("*.tsx")
+                  if not p.name.endswith((".test.tsx", ".spec.tsx")))
+
+
+def derived_act_panels() -> list[str]:
+    """The SHAPE half: every console surface whose source carries the house's
+    reason-state marker. Checked AGAINST `ACT_PANELS`, never used instead of
+    it."""
+    return sorted(n for n in console_surfaces()
+                  if _REASON_STATE.search(_JS_COMMENT.sub(" ", panel_source(n))))
+
+
+def acting_panels() -> list[str]:
+    """The subject every acting-panel guard iterates: the DECLARED list."""
+    return sorted(ACT_PANELS)
+
 
 #: DESIGN.md §3.1 — Switzer speaks every human word, JetBrains Mono speaks
 #: only what the machine produced. There is no third face.
@@ -431,21 +509,42 @@ class ConsoleContrastLedgerTest(unittest.TestCase):
 #: guard's hold on the CONSTANT a hold on the ACT.
 DRAWN_CLOCKS = ("HOLD_MS", "FREEZE_HOLD_MS")
 
-#: The act-site `setTimeout(` calls this guard must find, per component —
-#: FLOORS, because a scan that matched nothing passes exactly like one that
-#: matched, and the tokenizer below is the kind of code that can go quietly
-#: deaf. If a lawful new act arrives, raise its floor in the same commit.
+#: **THE SUBJECT IS `ACT_PANELS`; THIS DICT ONLY RAISES A FLOOR IT CANNOT
+#: LOWER.**
 #:
-#: **AND TWO LAWFUL ACTS ARRIVED WITHOUT RAISING IT** (the door's F14,
-#: 2026-08-30): `Dispatch.tsx` has shipped five ceremonies since the
-#: dispatcher lane landed and `Holds.tsx` four since THE LAST MILE, and
-#: neither was ever on this list — so the line directly above was written
-#: and then not kept, twice. Both are here now, at the count each file
-#: really writes (one shared `HoldToSign`/hold component per file, so ONE
-#: `setTimeout` site each; the floor is per-FILE, not per-ceremony).
-ACT_CLOCK_SITES = {"CaseRoom.tsx": 2, "ConsoleShell.tsx": 1,
-                   "Dispatch.tsx": 1, "Escalations.tsx": 1,
-                   "Holds.tsx": 1, "Quarantine.tsx": 1}
+#: ~~`ACT_CLOCK_SITES = {"CaseRoom.tsx": 2, …}`~~ — RETIRED 2026-08-30. It
+#: was a per-file dict that was BOTH the census and the floor, and its own
+#: comment carried the instruction *"If a lawful new act arrives, raise its
+#: floor in the same commit"* directly above the record that this had been
+#: written and then not kept, twice. ~~*"The cure applied nine days ago was
+#: to type two more names"*~~ — that sentence was wrong and is corrected
+#: here rather than deleted: `git log -S` puts the dict's creation at
+#: `4d41ebc`, **2026-08-21**, with FOUR names — `Dispatch.tsx` and
+#: `Holds.tsx` did not exist yet. The two extra names were typed **today**.
+#: Nine days ago nobody failed to keep it; today somebody did, once.
+#:
+#: **WHAT SPLITS FROM WHAT.** The census moved to `ACT_PANELS` above, keyed
+#: on file identity with the derivation checking it in both directions. This
+#: dict is now ONLY the per-file floor, and it CAN ONLY RAISE — `max(1, …)`,
+#: which is what the sentence below always claimed and what `.get(name, 1)`
+#: did not do: `.get` reads a typed `0` as a full exemption, and one was
+#: driven green. A panel missing from this dict still floors at 1, so
+#: forgetting to add a new one costs a slightly loose floor and never a
+#: hole.
+#:
+#: **THE VACUITY CASE IS THE ONE THIS FLOOR CATCHES, AND IT IS THE WORSE
+#: ONE.** The sweep below is derived (`rglob`), so a BAD clock reds on its
+#: own; what only a floor can see is a clock that is not there at all. One
+#: planted acting panel, one run, two states:
+#:
+#:   · `setTimeout(commit, 250)` — a BAD clock — RED, named file:line.
+#:   · `commit()` — NO CLOCK AT ALL, a hold ceremony that seals the instant
+#:     a finger lands — `Ran 17 tests · OK`.
+_MORE_THAN_ONE_CEREMONY = {
+    # Two separate hold components — `sign` and `refuse` — where every other
+    # panel shares one. Measured, not assumed.
+    "CaseRoom.tsx": 2,
+}
 
 
 def _mask_noncode(src: str) -> str:
@@ -949,12 +1048,84 @@ class ConsoleTokenDisciplineTest(unittest.TestCase):
         # A scan that matched nothing passes exactly like one that matched,
         # and the lexer above is exactly the kind of code that goes quietly
         # deaf. Each act surface's call count is FLOORED at what it writes.
-        for name, floor in ACT_CLOCK_SITES.items():
+        for name in acting_panels():
+            # `max`, NOT `.get`'s default. The comment above always said this
+            # dict "can only raise"; `.get(name, 1)` made that prose, and a
+            # typed `"Panel.tsx": 0` was a full exemption driven green.
+            floor = max(1, _MORE_THAN_ONE_CEREMONY.get(name, 1))
             self.assertGreaterEqual(
                 seen.get(name, 0), floor,
-                f"{name} shows {seen.get(name, 0)} setTimeout call(s) to this "
-                f"guard and writes {floor} — either an act lost its clock or "
-                f"the lexer stopped seeing one, and both read GREEN here")
+                f"{name} collects an operator's typed reason — it is an "
+                f"ACTING panel — and this guard sees {seen.get(name, 0)} "
+                f"setTimeout call(s) where it needs {floor}. Either the act "
+                f"has NO CLOCK (a hold ceremony that seals the instant a "
+                f"finger lands, which is what DESIGN.md §7.5's drawn "
+                f"'Hold to sign' — ink ring over 900ms — and §9 DON'T 9 "
+                f"'no commit without ceremony' exist to prevent) or the "
+                f"lexer stopped seeing one. Both read GREEN here until "
+                f"2026-08-30")
+        # AND THE REFINEMENT MUST NOT OUTLIVE ITS SUBJECT: a raised floor for
+        # a panel that is gone is a number nobody will ever check again.
+        self.assertEqual(
+            [], sorted(set(_MORE_THAN_ONE_CEREMONY) - set(acting_panels())),
+            "_MORE_THAN_ONE_CEREMONY raises the floor for a file that is no "
+            "longer an acting panel; delete the entry")
+
+    def test_ACT_PANELS_names_only_files_the_console_HAS(self):
+        """A census entry for a file that is gone is a floor nobody will ever
+        check again, and a name waiting to be inherited by whatever lands at
+        that path next."""
+        self.assertEqual(
+            [], sorted(ACT_PANELS - set(console_surfaces())),
+            "ACT_PANELS names a console surface that does not exist")
+
+    def test_NO_PANEL_COLLECTS_A_TYPED_REASON_WITHOUT_BEING_DECLARED(self):
+        """**THE COMPLETENESS HALF, DIRECTION ONE — the reason the list is
+        safe to key on file identity.**
+
+        A list alone can only cover what somebody remembered to type, and
+        that is exactly how `ACT_CLOCK_SITES` came to miss `Dispatch.tsx`
+        and `Holds.tsx` from the hour each landed. The derivation runs over
+        the whole tree, so a NEW panel that collects an operator's typed
+        reason is RED here on the day it exists — it is ruled onto the list
+        or it is not merely new.
+        """
+        self.assertEqual(
+            [], sorted(set(derived_act_panels()) - ACT_PANELS),
+            "a console surface collects an operator's typed reason "
+            "(`const [reason, setReason] = useState`) and is not in "
+            "ACT_PANELS. It is an ACTING panel: its button arms an act, and "
+            "every acting-panel guard — the shared arming gate and the drawn "
+            "clock — is silent about it until its name is written here")
+
+    def test_NO_DECLARED_PANEL_HAS_STOPPED_MATCHING_THE_MARKER(self):
+        """**COMPLETENESS, DIRECTION TWO — and this is the direction the
+        derivation-only cure lost.**
+
+        Keying the census on SOURCE SHAPE let one behaviour-preserving token
+        delete a panel from it. Driven at this tip against a `/tmp` copy:
+        `useState('')` → `React.useState('')` in `Holds.tsx` shrinks the
+        derived set 6 → 5 silently, and the hold on that panel can then be
+        deleted outright — `setTimeout(commit, HOLD_MS)` → `commit()`, a
+        ceremony that seals the instant a finger lands — for `Ran 1 test ·
+        OK`.
+
+        `ACT_PANELS` keys on file identity, which no formatter can touch, so
+        the guards above never lose the panel. This tooth is what keeps the
+        MARKER honest as well: the day a lawful reformat lands, this reds and
+        names the panel, and the hand fixes `_REASON_STATE` or removes the
+        name — deliberately, in that commit. Silence was the defect; a loud
+        red on a lawful edit is the price of not having it.
+        """
+        self.assertEqual(
+            [], sorted(ACT_PANELS - set(derived_act_panels())),
+            "a panel declared in ACT_PANELS no longer carries the house's "
+            "reason-state marker. EITHER the panel genuinely stopped "
+            "collecting a typed reason — then delete its name here, in this "
+            "commit — OR `_REASON_STATE` has gone deaf to a lawful "
+            "reformat, in which case fix the regex. What must NOT happen is "
+            "the subject quietly shrinking, which is what happened when this "
+            "census was the derivation alone")
 
     def test_the_MACHINE_COMPOSED_reason_stays_in_the_MACHINE_VOICE(self):
         """**C5-8's ONE REAL DECISION, MADE MACHINE-CHECKABLE** (the fifth
