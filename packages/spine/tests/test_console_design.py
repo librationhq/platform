@@ -435,8 +435,17 @@ DRAWN_CLOCKS = ("HOLD_MS", "FREEZE_HOLD_MS")
 #: FLOORS, because a scan that matched nothing passes exactly like one that
 #: matched, and the tokenizer below is the kind of code that can go quietly
 #: deaf. If a lawful new act arrives, raise its floor in the same commit.
+#:
+#: **AND TWO LAWFUL ACTS ARRIVED WITHOUT RAISING IT** (the door's F14,
+#: 2026-08-30): `Dispatch.tsx` has shipped five ceremonies since the
+#: dispatcher lane landed and `Holds.tsx` four since THE LAST MILE, and
+#: neither was ever on this list — so the line directly above was written
+#: and then not kept, twice. Both are here now, at the count each file
+#: really writes (one shared `HoldToSign`/hold component per file, so ONE
+#: `setTimeout` site each; the floor is per-FILE, not per-ceremony).
 ACT_CLOCK_SITES = {"CaseRoom.tsx": 2, "ConsoleShell.tsx": 1,
-                   "Escalations.tsx": 1, "Quarantine.tsx": 1}
+                   "Dispatch.tsx": 1, "Escalations.tsx": 1,
+                   "Holds.tsx": 1, "Quarantine.tsx": 1}
 
 
 def _mask_noncode(src: str) -> str:

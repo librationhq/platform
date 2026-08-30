@@ -5,6 +5,7 @@ import './console-shell.css'
 import { CaseRoom } from './CaseRoom'
 import { Dispatch } from './Dispatch'
 import { Escalations } from './Escalations'
+import { Holds } from './Holds'
 import { Ledger } from './Ledger'
 import { Quarantine } from './Quarantine'
 import { Storm } from './Storm'
@@ -885,6 +886,27 @@ export function ConsoleShell() {
               the refusal under the proof's own filename — so the ledger
               withholds the link and says why. The READ above it stands
               regardless: the entries and the chain header are open. */}
+          {/* THE HOLDS stand BETWEEN the case-room and the ledger, and the
+              placement is a decision rather than a layout accident (THE
+              LAST MILE · arc 1, his "close the loop before deploying it",
+              2026-08-29). They are card-scoped like both neighbours and
+              wait on the same `?card=`. ABOVE the ledger because the
+              ledger is the SEALED RECORD of what already happened and this
+              is what is still owed — the same most-important-first
+              ordering C5-8 used to put an unreached PERSON above a
+              destroyed RECORD. BELOW the case-room because the notices
+              are what an operator reads before deciding anything, and one
+              of these four acts ENDS one of them.
+
+              **THE SEAT TRAVELS INTO IT** for the case-room's own reason:
+              every hold carries an act, each act names the human who
+              releases it, and a row offers no ceremony at all when nobody
+              is signed in (DON'T 11). It is only a LABEL — the name the
+              server records comes from the signed cookie, never from this
+              prop. (This read is itself gated, born beside its two new
+              acts, so a signed-out browser meets the amber admission
+              rather than a row.) */}
+          {card && <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
           {card && <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
           {/* THE SEAT TRAVELS INTO THE RAIL SINCE R2, for the case-room's own
               reason: the `Sends` row now carries the FREEZE SWITCH, the act

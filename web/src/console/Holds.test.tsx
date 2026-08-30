@@ -1,0 +1,437 @@
+/** THE HOLDS — the surface's witnesses (THE LAST MILE · arc 1; the founder's
+ *  "close the loop before deploying it", 2026-08-29).
+ *
+ *  The Storm / Escalations / Dispatch family, held where it matters on a
+ *  lane whose whole job is naming what still stands: a FAILED read is an
+ *  amber admission and NEVER the calm (failure, falsy-200, and the gated
+ *  read's ordinary 401 each earn it); the calm speaks only on a wholly
+ *  successful read with ALL FOUR clauses clear; loading is nothing; rows
+ *  render from the full contract fixture; no seat means no act at all
+ *  (DON'T 11); each of the four acts posts to its OWN path with a body
+ *  carrying the reason and NOBODY'S NAME; an early release commits nothing;
+ *  Enter never commits; a refusal renders the server's own sentence with the
+ *  hold left standing.
+ *
+ *  AND TWO THAT ARE THIS LANE'S ALONE:
+ *    * the overlay is a hold only when the READ says so — this file keeps no
+ *      copy of `OVERLAY_LIVE`, and neither does the surface;
+ *    * the two states with NO human act (`engaged`, `approved`/`dispatching`)
+ *      render an honest sentence and NO ceremony, rather than a button the
+ *      store would refuse.
+ */
+import { fireEvent, render, waitFor } from '@testing-library/react'
+import axe from 'axe-core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { HOLD_MS, Holds } from './Holds'
+import type { CardHolds, Seat } from './Holds'
+
+const CARD = 'eeeeeeee-0000-4000-8000-000000000001'
+const NOTICE = 'aaaaaaaa-0000-4000-8000-000000000001'
+const TASK = 'bbbbbbbb-0000-4000-8000-000000000001'
+const SEAT: Seat = { handle: 'dean-rivera', display_name: 'Dean Rivera' }
+
+/** The whole contract, all four clauses holding — the fixture-honesty rule:
+ *  every field here is one `console/holds.py` really serves.
+ *
+ *  **TWO AUDIENCE SLOTS, AND THAT IS THE DOOR'S F3 IN THE FIXTURE.** Slot 0
+ *  carries no notice and is genuinely un-told, so the discharge is lawful on
+ *  it; slot 1 carries the live notice, so the store would refuse a discharge
+ *  there (`protect.py`'s in-flight predicate) and the surface must not offer
+ *  one. The first cut of this file put ONE audience and the live notice on
+ *  the SAME slot and armed the discharge anyway — the exact card the door
+ *  named, green in CI, pointing a tired operator at the wrong ceremony. Both
+ *  branches now render from one fixture, so neither can rot unseen. */
+function holds(over: Partial<CardHolds> = {}): CardHolds {
+  return {
+    card_id: CARD,
+    overlay: 'contact_attempted',
+    live_overlays: ['contact_attempted', 'engaged'],
+    unserved: [{ audience_idx: 0, status: 'unserved' },
+               { audience_idx: 1, status: 'unserved' }],
+    in_flight: [{ notice_id: NOTICE, audience_idx: 1, state: 'notice_active' }],
+    open_tasks: [{
+      task_id: TASK,
+      kind: 'waiting_card',
+      opened_at: new Date(Date.now() - 3 * 3600000).toISOString(),
+    }],
+    ...over,
+  }
+}
+
+const CLEAR: Partial<CardHolds> = {
+  overlay: 'none', unserved: [], in_flight: [], open_tasks: [],
+}
+
+async function withRead(body: unknown, status = 200,
+                        seat: Seat | null = null) {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
+  return render(
+    <main className="console"><Holds cardId={CARD} seat={seat} /></main>,
+  )
+}
+
+/** The wire for the ACTS, dispatching on method so each POST is a real,
+ *  separately-asserted call — a FRESH `Response` per call because the
+ *  surface re-READS after an act and a body may only be consumed once. */
+function mockWire(body: CardHolds, actWith: [unknown, number] = [{}, 200]) {
+  const calls: Array<{ url: string; init?: RequestInit }> = []
+  const json = (b: unknown, s: number) =>
+    new Response(JSON.stringify(b), {
+      status: s, headers: { 'Content-Type': 'application/json' },
+    })
+  vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
+                                                     init?: RequestInit) => {
+    calls.push({ url: String(url), init })
+    return Promise.resolve(
+      init && init.method === 'POST'
+        ? json(actWith[0], actWith[1])
+        : json(body, 200))
+  }) as typeof fetch)
+  return calls
+}
+
+async function withActs(seat: Seat | null = SEAT,
+                        actWith: [unknown, number] = [{}, 200],
+                        body: CardHolds = holds()) {
+  const calls = mockWire(body, actWith)
+  const view = render(
+    <main className="console"><Holds cardId={CARD} seat={seat} /></main>,
+  )
+  await waitFor(() =>
+    expect(view.container.querySelector('.esccard')).toBeTruthy())
+  return { ...view, calls }
+}
+
+const posts = (calls: Array<{ url: string; init?: RequestInit }>) =>
+  calls.filter((c) => c.init && c.init.method === 'POST')
+
+/** One act's button, found by its own hold label. */
+function holdFor(container: HTMLElement, label: string): HTMLElement {
+  const btn = [...container.querySelectorAll('.signhold')].find(
+    (el) => el.textContent!.includes(label))
+  expect(btn).toBeTruthy()
+  return btn as HTMLElement
+}
+
+/** Type the reason into the well that belongs to one act's button — the
+ *  button arms only on a VISIBLE character, so no act commits without it. */
+function typeReason(btn: HTMLElement, text: string) {
+  const well = btn.closest('.escact')!.querySelector('.reasonin')!
+  fireEvent.change(well, { target: { value: text } })
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('§7.2 — loading materializes, it never spins', () => {
+  it('renders NOTHING while the read is in flight', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockReturnValue(new Promise<Response>(() => {}))
+    const { container } = render(
+      <main className="console"><Holds cardId={CARD} /></main>,
+    )
+    expect(container.querySelector('section')).toBeNull()
+  })
+})
+
+describe('§7.1 / §7.3 — the calm is EARNED, the admission is AMBER', () => {
+  it('speaks the calm only when all four clauses are clear', async () => {
+    const { container } = await withRead(holds(CLEAR))
+    await waitFor(() =>
+      expect(container.querySelector('.esccalm')).toBeTruthy())
+    expect(container.querySelector('.escrefused')).toBeNull()
+    expect(container.querySelector('.esccard')).toBeNull()
+  })
+
+  it('a FAILED read is an amber admission and never the calm', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('the wire'))
+    const { container } = render(
+      <main className="console"><Holds cardId={CARD} /></main>,
+    )
+    await waitFor(() =>
+      expect(container.querySelector('.escrefused')).toBeTruthy())
+    expect(container.querySelector('.esccalm')).toBeNull()
+  })
+
+  it('the gated read\'s ORDINARY 401 rides the amber branch, and the '
+     + 'sentence says what to do', async () => {
+    const { container } = await withRead({ detail: 'nope' }, 401)
+    const said = await waitFor(() => {
+      const el = container.querySelector('.escrefused')
+      expect(el).toBeTruthy()
+      return el!.textContent!
+    })
+    expect(said).toContain('no operator is signed in')
+    expect(container.querySelector('.esccalm')).toBeNull()
+  })
+
+  it('a 200 that is NOT the contract is admitted, never read as calm',
+     async () => {
+       const { container } = await withRead({ unserved: [] })
+       await waitFor(() =>
+         expect(container.querySelector('.escrefused')).toBeTruthy())
+       expect(container.querySelector('.esccalm')).toBeNull()
+     })
+})
+
+describe('the four clauses, each named as its own standing card', () => {
+  it('renders every hold from the full contract', async () => {
+    const { container } = await withActs()
+    const text = container.textContent!
+    expect(container.querySelectorAll('.esccard').length).toBe(4)
+    expect(text).toContain('emergency hold')
+    expect(text).toContain('audience 0')
+    expect(text).toContain(NOTICE)
+    expect(text).toContain(TASK)
+    // the emergency hold takes the AMBER attention register and nothing
+    // else does — attention, never alarm (§2.3 / §7.3).
+    expect(container.querySelectorAll('.esc.high').length).toBe(1)
+  })
+
+  it('THE OVERLAY IS A HOLD ONLY WHEN THE READ SAYS SO — this surface '
+     + 'keeps no copy of OVERLAY_LIVE', async () => {
+    // The same overlay word, with the statespec's set narrowed: the row
+    // must vanish, because the surface asks the read and not itself.
+    const { container } = await withRead(
+      holds({ ...CLEAR, overlay: 'contact_attempted',
+              live_overlays: ['engaged'] }))
+    await waitFor(() =>
+      expect(container.querySelector('.esccalm')).toBeTruthy())
+    // Asserted on the ROW, not on the words: the calm sentence itself
+    // contains the phrase "no emergency hold", so a text assertion here
+    // would fail on the correct behaviour (measured — it did).
+    expect(container.querySelector('.esc.high')).toBeNull()
+    expect(container.querySelector('.esccard')).toBeNull()
+  })
+
+  it('an ENGAGED overlay says why there is no act, and offers none',
+     async () => {
+       const { container } = await withActs(SEAT, [{}, 200],
+         holds({ ...CLEAR, overlay: 'engaged' }))
+       expect(container.textContent)
+         .toContain('has not been rendered to the person yet')
+       expect(container.querySelector('.signhold')).toBeNull()
+     })
+
+  it('an APPROVED notice says which act owns it, and offers none',
+     async () => {
+       const { container } = await withActs(SEAT, [{}, 200],
+         holds({ ...CLEAR,
+                 in_flight: [{ notice_id: NOTICE, audience_idx: 0,
+                               state: 'approved' }] }))
+       expect(container.textContent).toContain('recalled')
+       expect(container.querySelector('.signhold')).toBeNull()
+     })
+
+  it('the live notice row says its DISPATCH is live — never that a person '
+     + 'is reading it', async () => {
+    // THE DOOR'S F2. This read touches `spine.notices.state` and nothing
+    // in `delivery_projections`, so it knows a dispatch-machinery row
+    // state and cannot know that one person opened anything.
+    const { container } = await withActs()
+    expect(container.textContent).toContain('this notice\'s dispatch is live')
+    expect(container.textContent).not.toContain('people are reading')
+  })
+
+  it('an audience whose slot carries a LIVE NOTICE offers NO discharge and '
+     + 'points at the resolve', async () => {
+    // **THE DOOR'S F3 — the finding that produced a WRONG CLICK.** The
+    // audience row and the notice row describe the same people four inches
+    // apart, and `unserved` is what the column reads for the whole live
+    // window. The old row said "this campus has not told these people and
+    // has not said why not" beside `Hold to discharge the obligation`;
+    // `protect.py` now refuses that act, and this holds the screen to
+    // agreeing with the store rather than steering into its refusal.
+    const { container } = await withActs()
+    const rows = [...container.querySelectorAll('.esc')]
+    const live = rows.find((r) => r.textContent!.includes('audience 1'))!
+    expect(live.textContent).toContain('a notice on this slot has not '
+      + 'finished')
+    expect(live.textContent).not.toContain('has not told these people')
+    expect(live.querySelector('.signhold')).toBeNull()
+    expect(live.querySelector('.unsigned')).toBeNull()
+    // and the slot with NO notice keeps its lawful act, unchanged.
+    const owed = rows.find((r) => r.textContent!.includes('audience 0'))!
+    expect(owed.textContent).toContain('has not told these people')
+    expect(owed.textContent).toContain('Hold to discharge the obligation')
+    // the act it points at is one row down and really rendered.
+    expect(container.textContent).toContain('Hold to resolve the notice')
+  })
+
+  it('the audience row is PER-SLOT — a live notice on one slot says '
+     + 'nothing about another', async () => {
+    // The coarse reading ("any notice in flight on this card") would put
+    // the withheld sentence on every slot, which is the same class of
+    // false sentence pointing the other way.
+    const { container } = await withActs(SEAT, [{}, 200],
+      holds({ in_flight: [] }))
+    const rows = [...container.querySelectorAll('.esc')]
+      .filter((r) => r.textContent!.includes('audience '))
+    expect(rows.length).toBe(2)
+    expect(rows.every((r) => r.querySelector('.signhold') !== null))
+      .toBe(true)
+  })
+
+  it('the clock act PROMISES NOTHING about the card closing', async () => {
+    // THE DOOR'S F10 — "the card clears only when its last open clock
+    // closes" is a necessary condition that reads at 2 AM as a sufficient
+    // one, against this screen's own "IT REPORTS, IT DOES NOT PROMISE".
+    const { container } = await withActs()
+    expect(container.textContent)
+      .toContain('the task keeps your name and your sentence')
+    expect(container.textContent).not.toContain('the card clears')
+  })
+
+  it('an ENGAGED overlay says the row will OFFER ITS ACT — never that it '
+     + 'clears', async () => {
+    // THE DOOR'S F5. `OVERLAY_LIVE` is {engaged, contact_attempted}, so
+    // the member surface's write moves engaged → contact_attempted and the
+    // row does not clear, it grows a button. An operator who read the old
+    // words concluded there was nothing to do and left.
+    const { container } = await withActs(SEAT, [{}, 200],
+      holds({ ...CLEAR, overlay: 'engaged' }))
+    expect(container.textContent)
+      .toContain('this row will offer its act once the member surface '
+        + 'records the attempt')
+    expect(container.textContent).not.toContain('this row clears when')
+  })
+})
+
+describe('DON\'T 11 — asking is free; acting signs your name', () => {
+  it('offers no ceremony at all when nobody is at the seat', async () => {
+    const { container } = await withActs(null)
+    expect(container.querySelector('.signhold')).toBeNull()
+    expect(container.querySelectorAll('.unsigned').length).toBe(4)
+  })
+
+  it('names the human who will sign, on each button itself', async () => {
+    const { container } = await withActs()
+    const smalls = [...container.querySelectorAll('.signhold small')]
+      .map((el) => el.textContent!)
+    expect(smalls.length).toBe(4)
+    expect(smalls.every((s) => s.includes('by Dean Rivera'))).toBe(true)
+    expect(smalls.every((s) => s.includes('reason required'))).toBe(true)
+  })
+})
+
+describe('§7.5 — the hold IS the ceremony, on all four acts', () => {
+  const ACTS: Array<[string, string]> = [
+    ['confirm the handoff', `/api/console/cards/${CARD}/handoff-confirmed`],
+    ['discharge the obligation',
+     `/api/console/cards/${CARD}/audiences/0/discharge`],
+    ['resolve the notice', `/api/console/notices/${NOTICE}/resolve`],
+    ['answer the clock', `/api/console/stale/${TASK}/resolve`],
+  ]
+
+  it.each(ACTS)('a full hold on "%s" POSTS to its own path with the '
+                + 'reason and NOBODY\'S NAME', async (label, path) => {
+    const { container, calls } = await withActs()
+    const btn = holdFor(container, label)
+    typeReason(btn, 'the matter is genuinely handled')
+    fireEvent.pointerDown(btn)
+    const post = await waitFor(() => {
+      const c = posts(calls)[0]
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    expect(post.url).toBe(path)
+    // THE LOAD-BEARING NEGATIVE: the body carries the reason and nothing
+    // else — the human is the session's, and every one of these bodies
+    // FORBIDS extras at the server.
+    expect(JSON.parse(String(post.init!.body)))
+      .toEqual({ reason: 'the matter is genuinely handled' })
+    expect(String(post.init!.body)).not.toContain(SEAT.handle)
+  })
+
+  it('the reason travels AS TYPED — never a cleaned copy', async () => {
+    const { container, calls } = await withActs()
+    const btn = holdFor(container, 'discharge the obligation')
+    typeReason(btn, '  the wing was empty  ')
+    fireEvent.pointerDown(btn)
+    const post = await waitFor(() => {
+      const c = posts(calls)[0]
+      expect(c).toBeTruthy()
+      return c!
+    }, { timeout: HOLD_MS * 3 })
+    expect(JSON.parse(String(post.init!.body)).reason)
+      .toBe('  the wing was empty  ')
+  })
+
+  it('a button with NO VISIBLE reason never arms — a ZWSP is not a '
+     + 'reason', async () => {
+    const { container, calls } = await withActs()
+    const btn = holdFor(container, 'answer the clock')
+    typeReason(btn, '​')
+    fireEvent.pointerDown(btn)
+    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    expect(posts(calls)).toEqual([])
+  })
+
+  it('an EARLY RELEASE commits nothing', async () => {
+    const { container, calls } = await withActs()
+    const btn = holdFor(container, 'confirm the handoff')
+    typeReason(btn, 'she reached the line')
+    fireEvent.pointerDown(btn)
+    fireEvent.pointerUp(btn)
+    await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+    expect(posts(calls)).toEqual([])
+  })
+
+  it('ENTER never commits — only a pointer-hold or a Space-hold does',
+     async () => {
+       const { container, calls } = await withActs()
+       const btn = holdFor(container, 'resolve the notice')
+       typeReason(btn, 'the outage is over')
+       fireEvent.keyDown(btn, { key: 'Enter' })
+       fireEvent.keyUp(btn, { key: 'Enter' })
+       await new Promise((r) => setTimeout(r, HOLD_MS + 120))
+       expect(posts(calls)).toEqual([])
+       fireEvent.keyDown(btn, { key: ' ' })
+       await waitFor(() => expect(posts(calls).length).toBe(1),
+                     { timeout: HOLD_MS * 3 })
+     })
+
+  it('the ring is EXEMPT from reduced motion — deliberation is not '
+     + 'decoration', async () => {
+    const { container } = await withActs()
+    expect(container.querySelectorAll('.holdring[data-safety-motion]')
+      .length).toBe(4)
+    expect(HOLD_MS).toBe(900)
+  })
+})
+
+describe('§7.3 — a refused act shows the SERVER\'s sentence and the hold '
+         + 'STAYS', () => {
+  it('renders the refusal whole and leaves the row standing', async () => {
+    const { container, calls } = await withActs(
+      SEAT,
+      [{ detail: 'audience 0 is already \'served\'' }, 409])
+    const btn = holdFor(container, 'discharge the obligation')
+    typeReason(btn, 'nobody in the building')
+    fireEvent.pointerDown(btn)
+    await waitFor(() => expect(posts(calls).length).toBe(1),
+                  { timeout: HOLD_MS * 3 })
+    const said = await waitFor(() => {
+      const el = container.querySelector('.escact .refused')
+      expect(el).toBeTruthy()
+      return el!.textContent!
+    })
+    expect(said).toContain('already')
+    expect(container.textContent).toContain('audience 0')
+  })
+})
+
+describe('axe — the necessary layer, never the sufficient one', () => {
+  it('finds no violation on the lane with every act armed', async () => {
+    const { container } = await withActs()
+    const result = await axe.run(container, { resultTypes: ['violations'] })
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+  })
+})

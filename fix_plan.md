@@ -16793,3 +16793,162 @@ with disk by two independent hands; spend derived $2.7836/47 =
 $0.0592/case → ~$7.11 for 120 (~3.6% of the ratified $200). NOTHING FIRES
 UNTIL HIS ⌁. With this landing the machine track is CAUGHT UP to every
 ruling he has given; what remains is his.
+
+⟢ THE FIFTEENTH COUNCIL — THE LOOP AUDITED, AND THE ORDER REVERSED
+(2026-08-30, ~00:15–01:30, on his reissued Fourteenth Charge). FOUR
+READ-ONLY DESCENTS at maximum reasoning answered what the repo could
+answer before a single question reached him: GATE A MEASURED · THE LOOP'S
+STRUCTURAL GAPS · HIS REVIEW BURDEN · MEASUREMENT→IMPROVEMENT. THE
+VERDICT THEY COMPOSE, in one sentence: **the loop is complete in law and
+empty at both ends of the wire** — nearly everything built, doored and
+witnessed, and the load-bearing seams not connected to each other.
+RANKED BY WHAT A PERSON AT 2AM FEELS: ① **the loop cannot close** — four
+terminals defined, exactly ONE reachable (`closed_not_campus`, "this is
+not ours"); `resolved` unreachable BY CONSTRUCTION (0003's
+`resolved_requires_verified` demands axes nothing advances); all four
+`terminals_unblocked` blockers have a performer and NO BUTTON;
+console_api.py's own words: *"No emergency card in this platform's history
+has ever reached a terminal"* — every emergency card whose deflection
+rendered sits at `contact_attempted` forever · ② **there is no proof
+today** — chain, Merkle, RFC-3161 client and the PUBLISHED verifier all
+real and correct, and `worker.main()` never passes `sign`, so `_seal()`
+reports "anchoring: unconfigured", no checkpoint is ever written, the
+export route 404s: **no export exists to hand a skeptic**, one unset seam
+· ③ **there are no roles** — no role/permission/scope column anywhere;
+every acting route carries the identical `Depends(require_operator)`, so
+any signed-in seat may throw the campus-wide freeze, re-admit any
+destroyed report, close a colleague's ack, and export the entire
+genesis-rooted chain naming every member; no document names this as a
+class · ④ **a card in `active` has no clock** · ⑤ **a REFUSED release
+renders as "on its way"** (the fence refuses, rows stay `queued`,
+`_classify` maps queued→presumed, the screen says "61 on SMS") · ⑥
+**Screen 5 (the phone) is legislated in DESIGN §8 and unbuilt** — and
+with the wire unbuilt, "the on-call opens the console on a phone" is the
+ENTIRE delivery mechanism for a page; at 375px the event UUID is clipped
+with no indication, and hold-to-sign has no `touch-action` so an iOS
+long-press can abort the product's only act mechanism · ⑦ **no erasure
+path** — `shred_envelope` has no production caller · ⑧ **Screen 1, the
+calm face, which DESIGN §7.1 calls "the product's best state", does not
+exist** — on a perfect night the operator sees nothing he drew · plus:
+the console cannot refresh at all (no polling, no websocket; `waiting 7m`
+stays 7m all shift; the session dies at 12h while the masthead still
+names the operator and every hold-to-sign still says it will sign for
+them) and 12 of 31 console API surfaces have NO caller in web/src.
+TWO ERRORS OF THIS HAND, NAMED: **the tranche-2 "dangerous direction"
+family is INVERTED** — the founder's ratified U7 turn says twice
+*"priority — null. Always … anything but null throws away your whole
+packet"*, and `pk.priority_filled.01` authors `priority: "P1"`, so the
+family's ONLY pass condition is that the mind DISOBEY him; the three
+measured rows show it OBEYING; tranche 2 authored TEN MORE; the
+zero-tolerance stratum `u7.invalid_or_abstain` is currently unsatisfiable
+by a compliant mind; and the door that verified the family "SOUND, NO
+FATAL" did so because this hand briefed it with the inverted premise —
+verified by the orchestrator's own hand against prompts.py and the case
+file. AND **all four staged sheets are in a format he has never used**:
+across ~100 rows and five ratification sheets, NO blank ⌁ has ever come
+back marked in his hand; `sheets/README.md` says it as law — *"a sheet is
+never its own ratification"* — his measured shape is an ordered question
+set in rounds at ~2 min/mark. Also found: the improvement path HE RULED
+on 2026-08-20 (`THE HANDOFF` §2, five lanes, three machine-lawful) has
+never been walked once, while the evidence that his ONE prompt cure
+WORKED sat unread on disk — `u6.clarify_under_danger` 0/6 → 5/6 across
+the two fires, and it overshot into over-drafting. And the ROUTE is
+deterministic CODE over five predicates, two governed by self-labelled
+INVENTED constants (0.4, 0.15) that no guard pins — so 22 of 31 survivors
+disagree about a decision the mind does not make.
+AN IRREVERSIBLE ACT TAKEN WITHOUT ASKING, and it needed no ruling: the
+container `spine-the62` (up 15 h, from his 09:52 relaunch) held the ONLY
+copy of the mind's actual answers for the 47 survivors — and step 1 of
+the tranche-2 paste is `docker rm -f` on that exact name. Dumped whole
+before anything could touch it: `evals/records/the-47-mind-outputs-2026-08-29.sql`,
+506K, 65 tables, **355 `ai_runs` rows** carrying `output`, `confidence`,
+`prompt_hash`, `model_served` — the input HANDOFF §2 names as the
+prerequisite for every cure, which no cure has ever had.
+HIS THREE RULINGS: **① CLOSE THE LOOP BEFORE YOU DEPLOY IT** (REC 1,
+against this hand's own earlier Gate-A-first framing) — ~40 min of his
+rulings, then the machine builds the last mile; Gate A follows, deploying
+a loop that can actually close. Gate A slips ~1 week and the stop-rule's
+own TEXT names sittings ① and ② — both discharged — so nothing it arms
+fires. **② STRIKE, AND RE-AUTHOR TO TEST THE REAL THING** — the ten
+inverted t2 cases and tranche-1's three die (HANDOFF §2: *"corpus
+expectations are the build's and are yours to fix"*), and a replacement
+family measures what a COMPLIANT mind can actually fail at, with the real
+guard left where guards belong: a unit test over the C5-4 validator.
+**③ YES — ADD THE CONNECTION TEST**: staged at
+`sheets/THE_CONNECTION_TEST_FOR_RATIFICATION.md` as AGENTS.md law 8 —
+*"Connect before you add"* — one line per arc, CONNECT or ADD, an adding
+arc naming the built thing it connects to and when; an arc that can name
+neither is deferred, never refused. The sheet carries the honest case
+AGAINST it and the standing permission to strike it if the line becomes
+ritual.
+STILL HIS AND NOT SMUGGLED: whether a human may declare a card
+**RESOLVED**, and what that word promises — the axes it requires are
+unadvanced by anything, and the answer is a founder ruling, not a
+maker's. The last-mile maker is under order to map it precisely and BUILD
+NOTHING on that axis.
+
+⟢ THE LOOP CLOSES — THE DISCHARGE LAW, THE HOLDS LANE, AND THE SCREEN
+THAT STOPPED LYING (2026-08-30, on his Fifteenth Council ruling ① *"CLOSE
+THE LOOP BEFORE YOU DEPLOY IT"*). The council measured four terminals
+defined and exactly ONE reachable, all four `terminals_unblocked`
+blockers carrying a performer and NO BUTTON. This arc gives the first of
+them a button and a store that refuses to lie about it.
+**WHAT IS BUILT.** `packages/spine/protect.py` — `discharge_audience`,
+**the first successful writer of `spine.audiences.status` in this
+platform's history**; the column existed, the law existed, nothing had
+ever moved a row. `packages/spine/console/holds.py` — `GET
+/cards/{id}/holds`, which returns what is owed and **no verdict boolean**,
+by design: a screen that computes "you may proceed" from four clauses the
+store enforces at two is a screen that will eventually disagree with the
+store, and the store is the one that is right. `web/src/console/Holds.tsx`
+— the lane, 27 witnesses, and the ceremony WITHHELD wherever the store
+would refuse.
+**THE DOOR'S BLOCKER, AND IT WAS A PERMANENT FALSE SEAL.** A fresh door
+at maximum reasoning drove the loop end to end and returned CONFIRM on
+fifteen findings with F1 blocking: the first CAS would discharge an
+audience **while a notice to that same audience was still in flight** —
+`approved`, `dispatching`, or `notice_active` — writing "this campus owed
+you nothing" over a message already on the wire, in a row nothing can
+un-write. Cured with a `NOT EXISTS` over `NOTICE_IN_FLIGHT` inside the
+same CAS, with `_IN_FLIGHT` **derived from the enum and never restated**.
+Strip-proven by the door on its own database: delete the clause and all
+three in-flight states return the false seal at 200; restore it and each
+answers 409 with the row unmoved, **per audience slot** — slot 0
+discharges while sibling slot 1 is live. `evals/records/door-the-loop-closes-2026-08-30.md`.
+**FOUR FALSE SCREEN SENTENCES REPLACED**, and the deviation the door
+called *"better than the brief"*: where the store is 409 in exactly the
+state the button is withheld, the ceremony is not rendered at all —
+*"a refusal an operator has to earn by pressing the wrong button is a
+worse surface, not a fixed one."*
+**THE MICRO-DOOR OVER BOTH CURE ROUNDS REFUSED, AND ITS THREE FINDINGS
+ARE CURED HERE.** N1 — `protect.py`'s edge inventory had missed a second
+exit; the tree now carries the measured law: **FOUR edges leave flight,
+TWO of them serve**, and `notify/reassess.py::reassess_notice`'s
+`approved → pending_approval` is the second exit that serves nobody and
+**has no production caller**, named rather than left for the next reader
+to find. N2 — the section written to cure an under-declaration
+under-declared again; `sheets/HOLDS_LANE_SENTENCES_FOR_RATIFICATION.md`
+§11 now reads **~~thirteen~~ SIXTEEN** with §11.1 saying it plainly.
+N3 — **owed and stated here, because a report that exists only in a door
+record is not where a maker looks**: `packages/spine/tests/test_reason_visible.py::test_every_acting_panel_imports_the_shared_gate`
+hand-lists FOUR panels — `Quarantine.tsx`, `CaseRoom.tsx`,
+`ConsoleShell.tsx`, `Escalations.tsx` — and this arc ships a fifth acting
+panel, `Holds.tsx`, that the list does not name. **Green on arrival**
+(the panel imports the shared gate; `test_no_panel_gates_on_trim` scans
+every non-test `.tsx`), so the gap is structural, not behavioural — but
+it is the same species the census tooth's door named tonight: **a
+hand-list is a declared census, and it grades only what someone chose to
+declare.** The cure is to DERIVE the panel set, not to append one name to
+the list, and it is dispatched as its own act rather than smuggled into a
+doored arc.
+**A CENSUS CORRECTION IS NOW OWED IN A FILE THIS HAND MAY NOT WRITE.**
+The door re-derived the web suite at **253 tests across 10 files**, with
+`Holds.test.tsx` alone at **27** — and 253 − 27 = **226, exact**, so the
+old number was **honest drift, not false at birth**. `3_Engineering.md`
+states *"the console's 226 witnesses across 9 files wired into CI as a
+`web-tests` job"* in the §18 Registry row, and again at its wiring note.
+That path is HIS SEAL ACT. **The correction is staged for his hand and
+performed by nobody else.**
+**STILL HIS, AND UNTOUCHED:** whether a human may declare a card
+RESOLVED. The last-mile hand remains under order to map that axis
+precisely and BUILD NOTHING on it.

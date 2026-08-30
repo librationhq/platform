@@ -1,0 +1,213 @@
+"""WHAT HOLDS THIS CARD OPEN — the four clauses of `terminals_unblocked`,
+read back as facts a named human can act on.
+
+THE LAST MILE · arc 1 (founder ruling in council, 2026-08-29: *"close the
+loop before deploying it"*).
+
+**THE FINDING THIS READ EXISTS TO ANSWER.** `api/console_api.py` says it in
+its own words: *"No emergency card in this platform's history has ever
+reached a terminal."* `statespec/model.py::terminals_unblocked` has four
+clauses — the overlay hold released, obligations met, no in-flight notice, no
+open escalation — and every one of them had a performer somewhere and no
+button anywhere. The operator's question at the seat is ONE question, *why
+will this card not close*, and until this read there was no surface that
+could answer it: the overlay axis and the audience slots were on no console
+read at all, the notices read (`console/notice_read.py`) answers a different
+question, and `escalation.py::read_stale_tasks` is campus-scoped. So four
+acts would have needed three fetches and two of them would still have been
+blind.
+
+**IT ANSWERS FACTS, NEVER A VERDICT.** There is no `blocked` boolean here and
+there deliberately is not one. A single computed "this card can close" would
+be this read re-implementing `terminals_unblocked` in SQL — a second copy of
+a state machine, which `route/apply.py`'s own header calls out: *"when they
+disagree, the one that moves real cards wins and the proven one becomes
+decoration."* The clauses are DERIVED from the statespec's own frozensets
+(`OVERLAY_LIVE`, `NOTICE_IN_FLIGHT`) so a widened axis reaches this read on
+the day it is widened, not the day someone remembers.
+
+**AND IT DOES NOT CARRY `base`, which a first cut did.** The argument for it
+was that the surface should say something about a fact this arc did NOT
+cure — of the ~~five~~ **SIX (corrected 2026-08-30, the door's F8:
+`reterminalize` carries the terminal gate INLINED rather than calling
+`terminals_unblocked`, so a census over the function's NAME cannot see it;
+it has no caller either, so the conclusion below stands and only the count
+moved)** terminal-committing actions the statespec declares,
+exactly ONE has a production caller (`early_not_campus`, via
+`triage/ratify.py::dispose_not_campus`), so releasing every hold on an
+`active` card still leaves it with no act to fire. But the surface renders
+no such sentence and cannot honestly invent one: WHICH terminals a human may
+reach is the founder's ruling, not this read's. A field nothing renders is a
+claim waiting to be made up, so it is gone and the fact is on the arc report
+where a ruling can answer it. The calm sentence the surface DOES speak names
+the four clauses and stops — it never says a card can close.
+
+**THE ROLE THIS RUNS AS IS THE SIBLINGS' MEASUREMENT** (`console/ledger.py`,
+`console/notice_read.py`, `console/escalation_read.py` each record it):
+`spine_console_reader` (0015) holds SELECT on three `console.` views and no
+base table, and `spine.cards` / `spine.audiences` / `spine.notices` /
+`spine.escalation_tasks` are all outside its grants. Minting a `console.`
+DEFINER view over them is a migration, which `db/migrations` owns. So this
+read does what its three siblings did at the same wall: it runs as the
+connected role with the tenant predicate written explicitly into every
+statement, and `assert_session_tenant` proves the SESSION may see that tenant
+at all before any row is read — so an unset GUC refuses LOUDLY rather than
+reading empty (the silent-zero law).
+
+**NO PERSON-DATA CROSSES THIS READ, and there was none to withhold.** Every
+field here is an id, a slot index, a machine state word or a timestamp —
+C3-4's law for the stale lane ("ids and counts in a surface, never the
+people") holds for all four clauses without a carve-out, because an audience
+is a SLOT and a notice is a DRAFT: the people behind them live in
+`delivery_projections`, which this read never touches.
+
+**THE FLAT REFUSAL.** A card with no row readable in this tenant raises
+`LookupError`, which `console_api.py` turns into ONE flat 404 — a fabricated
+id, a cross-campus id and a real card are indistinguishable from outside, or
+the route is an enumeration oracle (§6's SSO still owed).
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict
+
+from packages.spine.statespec.model import NOTICE_IN_FLIGHT, OVERLAY_LIVE
+from packages.spine.tenancy import assert_session_tenant
+
+#: **DERIVED FROM THE STATESPEC, NEVER RESTATED.** `terminals_unblocked`
+#: reads `s.overlay not in OVERLAY_LIVE` and `n.state in NOTICE_IN_FLIGHT`;
+#: these are those same two sets, spelled as the STORE spells them. A
+#: hand-copied list is how a widened axis quietly stops being read.
+_LIVE_OVERLAYS = sorted(o.value for o in OVERLAY_LIVE)
+_IN_FLIGHT = sorted(n.value for n in NOTICE_IN_FLIGHT)
+
+
+class AudienceHold(BaseModel):
+    """One ratified audience still OWED a notice — THE DISCHARGE LAW's
+    object, `unserved` and nothing else (a `served` or `discharged` slot is
+    not a hold and is not carried)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: `spine.audiences`'s whole identity within a card. It is what the
+    #: discharge act is performed against, and — disclosed in
+    #: `packages/spine/protect.py` — what that act's `audience_ref` carries,
+    #: because the table holds no other name for an audience.
+    audience_idx: int
+    #: The raw column, in the machine voice. Always `unserved` today; it
+    #: rides out anyway so the surface never has to assume what it filtered.
+    status: str
+
+
+class NoticeHold(BaseModel):
+    """One notice with the dispatch machinery LIVE — §5.9: *"an in-flight
+    notice blocks closed_unverified"*."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    notice_id: str
+    #: **WHICH AUDIENCE SLOT THIS NOTICE IS STANDING TO** (added 2026-08-30,
+    #: the door's F3). Without it the surface can say only *"some notice is
+    #: in flight on this card"*, and the audience rows four inches away were
+    #: telling the operator "this campus has not told these people" about
+    #: the very slot a notice was live on. It is the SAME join
+    #: `protect.py`'s CAS refuses on, so the screen and the store now
+    #: describe one card the same way — a surface that disagreed with the
+    #: refusal it is about to receive is how the wrong button gets pressed.
+    #: `spine.notices.audience_idx` is 0003's own column and a NOT NULL FK
+    #: into `spine.audiences`, so it is never absent and never invented.
+    audience_idx: int
+    #: 0003's ratified lifecycle word, raw. The surface renders the machine's
+    #: term; only `notice_active` has a human ending (`resolve_notice`), and
+    #: the surface says so for the other two rather than offering a button
+    #: the store would refuse.
+    state: str
+
+
+class TaskHold(BaseModel):
+    """One OPEN escalation on this card — floor 4's quiet veto, which
+    `stale_blocks_terminals` (0115) enforces at the store."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: str
+    #: The sweep's own kind word, raw — it is in none of the lexicon's swept
+    #: registries, so raw is its lawful rendering and no map entry is owed.
+    kind: str
+    opened_at: datetime
+
+
+class CardHolds(BaseModel):
+    """One card's four clauses, as facts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    card_id: str
+    #: The overlay AXIS value. `engaged` and `contact_attempted` are the two
+    #: that block every terminal; only `contact_attempted` has a human act
+    #: (§5.8's order: engaged → contact_attempted → handoff_confirmed), and
+    #: the surface must say that rather than offer a refused button.
+    overlay: str
+    #: **THE ONE CLAUSE THAT ARRIVES UNFILTERED, so its set travels with
+    #: it.** The three lists below are already narrowed to the rows that
+    #: hold; `overlay` is a scalar on the card and rides out whatever it is,
+    #: so the surface would otherwise have to hard-code `OVERLAY_LIVE` — a
+    #: second copy of the statespec's own frozenset, in TypeScript, where no
+    #: sentinel reaches it. (`NOTICE_IN_FLIGHT` needs no twin here: the
+    #: `in_flight` list IS its answer.)
+    live_overlays: list[str] = _LIVE_OVERLAYS
+    unserved: list[AudienceHold]
+    in_flight: list[NoticeHold]
+    open_tasks: list[TaskHold]
+
+
+def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
+    """The four clauses for one card. Raises `LookupError` when no card row
+    is readable in this tenant — the caller turns that into ONE flat 404."""
+    # AS A UUID, NOT AS A STRING THE CALLER TYPED — `console/ledger.py`
+    # records the door that measured why: an upper-case UUID matched the row
+    # in PostgreSQL and a naive string compare refused it, which here would
+    # be an operator told their card does not exist because of its
+    # capitalisation. A malformed id lands in the same flat refusal.
+    try:
+        wanted = str(uuid.UUID(str(card_id)))
+    except (ValueError, AttributeError, TypeError):
+        raise LookupError(card_id) from None
+    with conn.cursor() as cur:
+        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW: the
+        # app connects as `postgres` (rolsuper/rolbypassrls) so RLS does not
+        # bind on this path, and a card's holds reported as "none" about the
+        # wrong campus is the zero-rows-as-good-news failure that can
+        # actually happen here.
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT overlay FROM spine.cards "
+            "WHERE tenant_id = %s AND card_id = %s", (tenant_id, wanted))
+        card = cur.fetchone()
+        if card is None:
+            raise LookupError(card_id)
+        cur.execute(
+            "SELECT audience_idx, status FROM spine.audiences "
+            "WHERE tenant_id = %s AND card_id = %s AND status = 'unserved' "
+            "ORDER BY audience_idx", (tenant_id, wanted))
+        unserved = [AudienceHold(audience_idx=i, status=s)
+                    for i, s in cur.fetchall()]
+        cur.execute(
+            "SELECT notice_id, audience_idx, state FROM spine.notices "
+            "WHERE tenant_id = %s AND card_id = %s AND state = ANY(%s) "
+            "ORDER BY created_at, notice_id",
+            (tenant_id, wanted, _IN_FLIGHT))
+        in_flight = [NoticeHold(notice_id=str(n), audience_idx=i, state=s)
+                     for n, i, s in cur.fetchall()]
+        cur.execute(
+            "SELECT task_id, kind, opened_at FROM spine.escalation_tasks "
+            "WHERE tenant_id = %s AND card_id = %s AND resolved_at IS NULL "
+            "ORDER BY opened_at", (tenant_id, wanted))
+        open_tasks = [TaskHold(task_id=str(t), kind=k, opened_at=o)
+                      for t, k, o in cur.fetchall()]
+    # THE CANONICAL FORM, not the caller's spelling — the sibling reads'
+    # own reason: the surface builds its act URLs from it.
+    return CardHolds(card_id=wanted, overlay=card[0], unserved=unserved,
+                     in_flight=in_flight, open_tasks=open_tasks)

@@ -26,11 +26,64 @@ notice_active → expired when the human-set clock passes — actor
 `system_job`, the reason citing the expiry it enforces. The clock was a
 human's act; the sweeper only makes it arrive on time.
 
-**NOT DONE HERE, SAID PLAINLY:** the statespec's `_serve` also marks
-the AUDIENCE served (`spine.audiences.status` carries that vocabulary);
-these acts do not touch it — nothing reads it today, and writing it
-deserves its own measured slice rather than a rider (the audience tables
-carry signed-immutability laws this module has not measured).
+**~~NOT DONE HERE, SAID PLAINLY:~~ DONE HERE SINCE 2026-08-30 (THE LAST
+MILE), old words kept:** ~~the statespec's `_serve` also marks the AUDIENCE
+served (`spine.audiences.status` carries that vocabulary); these acts do not
+touch it — nothing reads it today, and writing it deserves its own measured
+slice rather than a rider (the audience tables carry signed-immutability laws
+this module has not measured).~~ ~~Both halves of that deferral were false when
+it was tested. **It IS read:** `obligations_met` is one of the four clauses of
+`terminals_unblocked`, so an audience left `unserved` after the very notice
+that served it resolved is a card that can NEVER reach a terminal — the exact
+half-handshake this campaign exists to end.~~ **And the risk was measured:**
+~~`spine.audiences` carries no trigger, no signed-immutability law and no
+INSERT-only rule anywhere in 0003–0123; the one CHECK on it
+(`discharge_is_sealed`) binds the DISCHARGED status alone.~~ This IS that
+measured slice. `_end_notice` now marks the audience SERVED on the two
+honest lifecycle ends and on nothing else (`_SERVES`, below), never
+downgrading a DISCHARGED audience — that word is a named human's own ruling
+and lives one module over, in `packages/spine/protect.py`.
+
+**CORRECTED 2026-08-30, hours after it was written, on the door's F4 and
+F11 — and the correction is the point, so the old words stand struck above
+rather than vanishing.** *Retiring a prior hand's caution on a false ground
+is worse than the caution.*
+
+**ONE half of that deferral was false, not both.** *"Nothing reads it
+today"* was **TRUE of the database column**, and this header's rebuttal
+answered a different question. `obligations_met` reads
+`CardState.audiences` — an IN-MEMORY axis that **no production path ever
+hydrates**: `route/apply.py::commit_action`, `triage/ratify.py` and
+`walk.py` each construct `CardState(base=…)` with every other axis at its
+default, `audiences` defaults to `()`, and `all(...)` over an empty tuple is
+`True`. So the clause is VACUOUS at every real write, which three other
+files in this tree already say in their own prose (`route/apply.py`: *"a
+guard clause reading `overlay`, `audiences`, `notices` or `stale_pending` is
+evaluated against a fiction and passes vacuously"*; `triage/ratify.py` and
+`api/console_api.py` each carry the same correction, struck the same way).
+A clause that never fires is not a reader of `spine.audiences.status`.
+
+**THE TRUE ARGUMENT WAS AVAILABLE AND IS THE ONE THIS SLICE RESTS ON:
+`packages/spine/console/holds.py` — this same arc's own read — gives the
+column its FIRST reader.** `GET /api/console/cards/{id}/holds` SELECTs
+`status` from `spine.audiences` and renders every `unserved` slot to a named
+operator as a standing hold with an act beneath it. Before that read the
+column was write-dead AND read-dead and this write would have been a rider
+on nothing; after it, an audience left `unserved` by the notice that served
+it is a hold an operator is looking at, on a card they are being asked to
+close. That is why the write belongs here — not the vacuous clause.
+
+**AND THE MEASUREMENT WAS RIGHT BUT THE CLAIM OVERREACHED (F11).** *"No
+trigger … anywhere in 0003–0123"* is too wide: `0047`'s deliberately
+table-agnostic `spine.harden_graph_ri()` walks EVERY tenant-scoped table's
+internal RI triggers to `ENABLE ALWAYS`, and `spine.audiences` has a
+`tenant_id` column and two foreign keys, so it is reached. The accurate
+claim, which is the one this write actually needed and which the live schema
+confirms (`AUD TRIGGERS: []`, `AUD RULES: []`, two CHECKs): **no
+user-defined trigger, no immutability law and no INSERT-only rule** binds
+`spine.audiences` in 0003–0123, and the one CHECK on it
+(`discharge_is_sealed`) binds the DISCHARGED status alone. 0047's function
+hardens referential integrity and constrains no status word.
 
 **A RESOLVED NOTICE'S HELD ROWS END WITH IT, IN THE SAME TRANSACTION.**
 The D3 machinery holds routine rows for morning; if the incident closes
@@ -93,6 +146,14 @@ _ACTS = {
     "withdraw_approved": ("notice.withdrawn", ("approved",), "withdrawn",
                           False, True),
 }
+
+#: **THE TWO HONEST LIFECYCLE ENDS — `model.py::_serve`'s own pair**, and
+#: the ONLY endings that mark an audience SERVED. Both leave `notice_active`
+#: (the `_ACTS` table above says so), which is what makes the marking true:
+#: a notice at `notice_active` has DISPATCHED. The draft-side terminals
+#: (`withdrawn`, `rejected`) are deliberately absent — §5.9 B-4: they
+#: terminate the DRAFT, never the audience obligation.
+_SERVES = frozenset({"notice_resolved", "expired"})
 
 
 def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
@@ -208,6 +269,48 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                             # human's.
                             "_actor": {"type": actor_type,
                                        "ref": actor_ref.strip()}})))
+            # ── THE AUDIENCE'S OWN END, AT LAST — the statespec's `_serve`,
+            # performed (THE LAST MILE, 2026-08-30). `model.py::_serve` has
+            # always said that a notice reaching its honest lifecycle end
+            # marks its audience SERVED, and this module's header used to
+            # decline it: *"nothing reads it today, and writing it deserves
+            # its own measured slice"*. ~~Both halves of that deferral are
+            # now false. It IS read — `obligations_met` is a clause of
+            # `terminals_unblocked`, so an audience left `unserved` after
+            # the notice that served it resolved is a card that can never
+            # close.~~ **ONE half was (corrected 2026-08-30, the door's F4;
+            # the header carries the whole argument).** `obligations_met`
+            # reads `CardState.audiences`, which NO production path
+            # hydrates, so that clause is vacuous and reads nothing. What
+            # DOES read the column is this arc's own
+            # `console/holds.py` — the first reader it has ever had — where
+            # every `unserved` slot renders to a named operator as a
+            # standing hold with an act beneath it. And the stated risk was
+            # MEASURED before this line was written: `spine.audiences`
+            # carries no ~~trigger~~ **USER-DEFINED trigger**, no
+            # signed-immutability law, no INSERT-only rule anywhere in
+            # 0003–0123 — only the `discharge_is_sealed` CHECK, which binds
+            # the DISCHARGED status alone and does not reach this one.
+            # (0047's table-agnostic `spine.harden_graph_ri()` DOES reach
+            # this table; it hardens RI triggers and constrains no status
+            # word — F11.)
+            #
+            # `status = 'unserved'` in the predicate is the whole guard: a
+            # DISCHARGED audience — a named human's own ruling, sealed with
+            # their name (`protect.py`) — is never quietly re-spelled as
+            # something a machine served. Only the two honest lifecycle
+            # ends reach here; the draft-side terminals terminate the
+            # DRAFT, never the audience obligation (§5.9 B-4).
+            if to_state in _SERVES:
+                cur.execute(
+                    "UPDATE spine.audiences a SET status = 'served' "
+                    "FROM spine.notices n "
+                    "WHERE n.tenant_id = a.tenant_id "
+                    "  AND n.card_id = a.card_id "
+                    "  AND n.audience_idx = a.audience_idx "
+                    "  AND n.tenant_id = %s AND n.notice_id = %s "
+                    "  AND a.status = 'unserved'",
+                    (tenant_id, notice_id))
             payload = {
                 "notice_id": str(notice_id),
                 "actor_ref": actor_ref.strip(),

@@ -86,6 +86,7 @@ from packages.spine.notify.lifecycle import (  # noqa: E402
     expire_notice, reject_notice, resolve_notice, withdraw_notice)
 from packages.spine.notify.restore_reach import (  # noqa: E402
     resolve_restore_reach_task)
+from packages.spine.protect import discharge_audience  # noqa: E402
 from packages.spine.reasons import has_visible_character  # noqa: E402
 from packages.spine.route.apply import override  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -240,6 +241,13 @@ class Acts(unittest.TestCase):
             "record_approval": lambda: record_approval(
                 self.conn, tenant_id=T1, notice_id=u, approver_ref=SEAT,
                 reason=reason),
+            # THE DISCHARGE LAW's one act (THE LAST MILE, 2026-08-30) — the
+            # newest reason-taking store writer, and the gravest: it ends
+            # PEOPLE'S CLAIM ON BEING TOLD, so an unexplained one is a campus
+            # deciding anonymously that it owed someone nothing.
+            "discharge_audience": lambda: discharge_audience(
+                self.conn, tenant_id=T1, card_id=u, audience_idx=0,
+                actor_ref=SEAT, reason=reason),
         }
 
     def _named_acts(self, ref):
@@ -276,6 +284,9 @@ class Acts(unittest.TestCase):
             "compose_notice": lambda: compose_notice(
                 self.conn, tenant_id=T1, card_id=u, audience_idx=0,
                 owner_ref=ref, entities=["space:aspen-hall"]),
+            "discharge_audience": lambda: discharge_audience(
+                self.conn, tenant_id=T1, card_id=u, audience_idx=0,
+                actor_ref=ref, reason=REAL),
         }
 
     def test_every_act_refuses_an_invisible_reason(self):
@@ -300,6 +311,7 @@ class Acts(unittest.TestCase):
         "override": "needs a named human",
         "record_approval": "signed by nobody",
         "compose_notice": "owned by nobody",
+        "discharge_audience": "ended by nobody",
     }
 
     def test_every_act_refuses_an_invisible_NAME(self):
@@ -359,7 +371,11 @@ class Acts(unittest.TestCase):
 
 
 class Routes(unittest.TestCase):
-    """ALL SEVEN GUARD SITES, ACROSS THEIR EIGHT ROUTE PATHS, DRIVEN.
+    """~~ALL SEVEN GUARD SITES, ACROSS THEIR EIGHT ROUTE PATHS~~ ALL NINE,
+    ACROSS THEIR TEN ROUTE PATHS, DRIVEN (re-counted 2026-08-30 with THE
+    LAST MILE's two doors — `resolve_notice`, whose store guard had been
+    written at D6 and reachable from nowhere, and `discharge_audience`,
+    whose store guard did not exist at all).
 
     A refused reason answers 422. Anything else is the guard letting the
     invisible reason through AS a reason — which is what this file exists
@@ -411,6 +427,14 @@ class Routes(unittest.TestCase):
             "correction": (f"/api/console/cards/{u}/corrections",
                            {"reason": reason,
                             "corrects_event_id": str(uuid.uuid4())}),
+            # THE LAST MILE's two doors (2026-08-30). Both refuse an
+            # invisible reason at the handler's belt, BEFORE the connection
+            # opens, so a blank reason answers 422 and never a 409 wearing a
+            # wrong-state sentence (the M5a door's own finding).
+            "notice_resolve": (f"/api/console/notices/{u}/resolve",
+                               {"reason": reason}),
+            "discharge": (f"/api/console/cards/{u}/audiences/0/discharge",
+                          {"reason": reason}),
         }
 
     def test_every_route_refuses_every_invisible_reason(self):
@@ -642,7 +666,8 @@ class TheEdgeRefusesControlCharactersWithWords(unittest.TestCase):
     def _models(self):
         from packages.spine.api import console_api as api
         return (api.ReadmitIn, api.WithdrawIn, api.ApproveIn,
-                api.RejectIn, api.ResolveIn, api.CorrectionIn)
+                api.RejectIn, api.ResolveIn, api.CorrectionIn,
+                api.ResolveNoticeIn, api.DischargeIn)
 
     def test_a_control_or_separator_INSIDE_a_visible_reason_is_refused_with_the_guards_sentence(self):
         from pydantic import ValidationError

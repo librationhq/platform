@@ -52,12 +52,23 @@ from packages.spine.reasons import has_visible_character
 #: recording a producer's own machine-attribution FAITHFULLY is what lets a
 #: later boundary see it. So this refuses the fold's own INVENTION (a missing
 #: actor, or a human-typed actor with nobody in it), never a producer's
-#: explicit declaration. (2) ~~`claim.ratified` and~~
+#: explicit declaration. (2) ~~`claim.ratified` and
 #: `protect.obligation_discharged` is named as a human act by the statespec
 #: and by ARCHITECTURE §5.7 ("actor = the ratifying named human") and has NO
 #: PRODUCER anywhere — seating it here would assert law over a payload shape
 #: nobody has specified. The pin's second tooth catches its writer the day
-#: one is wired.
+#: one is wired.~~ **THAT DAY CAME TWICE, and this is the second
+#: (2026-08-30, THE LAST MILE).** `protect.obligation_discharged` now has a
+#: producer — `packages/spine/protect.py::discharge_audience`, the first
+#: writer of `spine.audiences.status` in this platform's history — and the
+#: payload shape it seals is not this build's invention: ARCHITECTURE §5.9
+#: states it field for field (`{audience_ref, reason, ratified_by}`), twice.
+#: It is seated below for the reason its sibling was: unseated, this fold
+#: would accept a discharge staged with NO human to attribute it to, and a
+#: discharge is the act that ENDS a person's claim on being told. The one
+#: reading the producer had to make — what `audience_ref` names when
+#: `spine.audiences` carries no name — is disclosed in that module's header
+#: and is ⚑ on the ratification sheet, not settled by this seating.
 #:
 #: **`claim.ratified` WAS THAT DAY (2026-08-27).** It was held out for one
 #: stated reason — "a payload shape nobody has specified" — and THE
@@ -118,6 +129,13 @@ HUMAN_ACT_LITERALS = frozenset({
     # (deflection_sealed, contact_attempted) record what the SURFACE
     # did and stay in the default lane.
     "redirect.handoff_confirmed",
+    # protect.py (THE LAST MILE, 2026-08-30) — THE DISCHARGE LAW's seal: a
+    # named human ruling that an audience is no longer owed a notice. HUMAN
+    # for the gravest reason on this list: every other member ends a
+    # PROCESS, and this one ends PEOPLE'S CLAIM ON BEING TOLD. An
+    # unattributed discharge is a campus deciding, anonymously, that it
+    # owed someone nothing.
+    "protect.obligation_discharged",
     "notice.approved",         # notify/compose.py — the covenant's signature
     "notice.rejected",         # notify/lifecycle.py — the refusal
     "notice.withdrawn",        # notify/lifecycle.py — both withdrawals

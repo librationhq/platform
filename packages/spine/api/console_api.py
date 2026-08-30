@@ -106,7 +106,8 @@ EXIT, then no hands on a CARD, then no way to answer a CLOCK, then no way to
 answer a PAGE or hand out the WORK — and then no lawful way to REDIRECT it or
 close an absent colleague's ack.**
 `POST /notices/{id}/reject` was the sixth council's ruling (2026-08-14):
-*"refusal is signing's EQUAL"*. **TWENTY, MEASURED 2026-08-29** (by counting `^@router.post(` lines,
+*"refusal is signing's EQUAL"*. **~~TWENTY, MEASURED 2026-08-29~~
+TWENTY-TWO, RE-MEASURED 2026-08-30** (by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
 remembered) off the
@@ -118,8 +119,13 @@ the 2026-08-29 "one lane, both organs" ruling — §5.4's dispatcher and the
 page lane's answering hand, each a store that had ZERO production callers
 until this lane) · **reassign · acknowledge-on-behalf** (the 4AM council's
 assign forks, later the same day — the ruled reassignment edge and the
-dispatcher's own on-behalf close) — every `@router.post` on this
-router, every one behind `Depends(require_operator)`, and nothing else.
+dispatcher's own on-behalf close) · **notice-resolve · audience-discharge**
+(THE LAST MILE, 2026-08-30, his *"close the loop before deploying it"* —
+the third and second of `terminals_unblocked`'s four holds; `resolve_notice`
+had been written at D6 and called by nothing since, and
+`protect.obligation_discharged` had no performer ANYWHERE) — every
+`@router.post` on this router, every one behind
+`Depends(require_operator)`, and nothing else.
 
 **THE COUNT WAS TWO BEHIND WHEN THIS ARC FOUND IT, and that is worth a
 sentence rather than a silent correction:** `instruction` landed and this
@@ -143,12 +149,16 @@ WITH them because the triage path's own success can end in `routing_exception`
 a card into a state with no door would have rebuilt the dead end one state
 further down.
 
-(The gated READS are ~~six~~ SEVEN — `/health`, `/escalations`,
+(The gated READS are ~~six~~ ~~SEVEN~~ EIGHT — `/health`, `/escalations`,
 `/quarantine`, `/cards/{id}/export`, `/cards/{id}/ledger` since the
 reporter-shield ruling of 2026-08-27, `/stale`, born gated with its acting
-sibling, and `/dispatch` since 2026-08-29, born gated with its three acts;
+sibling, `/dispatch` since 2026-08-29, born gated with its three acts, and
+`/cards/{id}/holds` since 2026-08-30, born gated with its two;
 `console/escalation_read.py` records them beside those that stay open under
-the declared T0 posture.)
+the declared T0 posture. `/holds` carries NO person-data at all — ids, slot
+indices, machine state words and timestamps — so its gate is the
+quarantine's shape (C4-3), not R3's: the list exists for the hand that
+works it.)
 
 `reject_notice` was written at D6 and called by nothing, so
 a named human could sign or stay silent and there was no third thing; the
@@ -177,6 +187,7 @@ from packages.spine.assign.store import acknowledge as acknowledge_assignment
 from packages.spine.console.dispatch_read import OpenDispatch, open_dispatch
 from packages.spine.console.escalation_read import (
     OpenEscalations, read_escalations)
+from packages.spine.console.holds import CardHolds, read_holds
 from packages.spine.console.ledger import CardLedger, read_ledger
 from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import SendPosture, read_send_posture
@@ -188,7 +199,7 @@ from packages.spine.notify.confession import authorize_confession_send
 from packages.spine.notify.correction import issue_correction
 from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.lifecycle import (
-    reject_notice, withdraw_from_approved_notice)
+    reject_notice, resolve_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
 from packages.spine.escalation import (
     read_stale_tasks, resolve_stale_task)
@@ -199,6 +210,7 @@ from packages.spine.triage.release import confirm_handoff
 from packages.spine.triage.ratify import (
     dispose_not_campus, ratify)
 from packages.spine.pii import non_fictional_pii
+from packages.spine.protect import discharge_audience
 from packages.spine.proof.export import export_card
 from packages.spine.reasons import has_visible_character
 from packages.spine.understand.health_store import (
@@ -1164,8 +1176,19 @@ def console_dispose_not_campus(
     real refusal is 0003's `overlay_blocks_terminals` CHECK, at the write —
     which raised `CheckViolation`, was caught by nothing, and returned 500
     until a door measured it. It is a 409 now, in the constraint's own
-    meaning. Until the overlay can be advanced (THE THIRTEENTH COUNCIL's
-    ruling ④), ratification is an emergency card's only lawful exit.
+    meaning. ~~Until the overlay can be advanced (THE THIRTEENTH COUNCIL's
+    ruling ④), ratification is an emergency card's only lawful exit.~~
+    **RETIRED 2026-08-30 (THE LAST MILE · arc 1), old words kept because
+    they were true for two arcs and the correction is the point.** Ruling
+    ④'s act landed at M5a and this sentence was never re-measured, so a
+    docstring went on telling operators an emergency card had one exit
+    after the second one was built. The overlay CAN be advanced — `POST
+    /cards/{id}/handoff-confirmed`, above — and since 2026-08-30 that act
+    has a button (`web/src/console/Holds.tsx`), which is the half that was
+    actually missing: the route had existed for three days with no caller
+    anywhere in `web/src`. This 409 is now the FIRST of four an operator
+    can answer rather than a wall, and `GET /cards/{id}/holds` is the read
+    that says which of the four is speaking.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
@@ -1225,6 +1248,135 @@ def console_resolve_stale(
             raise HTTPException(status_code=409,
                                 detail=_a_refusal(exc)) from None
     return {"resolved": True, "task_id": str(task_id)}
+
+
+# ── THE LAST MILE · arc 1 — WHAT HOLDS A CARD OPEN, AND THE ONE HOLD THAT
+#    HAD NO PERFORMER AT ALL ────────────────────────────────────────────────
+class DischargeIn(BaseModel):
+    """The discharge body — a REASON, and only a reason.
+
+    **THE HUMAN WHO ENDS THE OBLIGATION IS NOT HERE AND CANNOT BE**, and on
+    this act that law bites hardest of all: ARCHITECTURE §5.9 spells the
+    seal `protect.obligation_discharged{audience_ref, reason, ratified_by}`,
+    and `ratified_by` is the WHOLE accountability — a campus deciding it
+    owed someone nothing, under a name. The name is the session's witnessed
+    operator; a body that even tries to bind one is REFUSED
+    (`extra="forbid"` → 422). `audience_ref` is not here either: it is the
+    PATH, because the audience is a slot on a card and a body could name a
+    different card's.
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+@router.get("/cards/{card_id}/holds", response_model=CardHolds)
+def console_card_holds(
+    card_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> CardHolds:
+    """**WHY THIS CARD WILL NOT CLOSE** — the four clauses of
+    `terminals_unblocked`, read back as facts a named human can act on.
+
+    THE LAST MILE · arc 1 (his ruling in council, 2026-08-29: *"close the
+    loop before deploying it"*). This router's own docstring has carried the
+    finding for as long as the finding existed — *"No emergency card in this
+    platform's history has ever reached a terminal"* — and the reason was
+    never one missing act: it was FOUR, each with a performer somewhere and
+    a button nowhere. An operator staring at a card that would not close had
+    no surface that could even NAME which clause held it. This is that read.
+
+    **GATED, ON `/stale`'s AND `/dispatch`'s OWN PRECEDENT** — a read born
+    beside its acts answers only to the seat that can answer it. It carries
+    no person-data at all (ids, slot indices, machine state words and
+    timestamps; the people live one table over, in
+    `delivery_projections`, which `console/holds.py` never touches), so the
+    gate is not the R3 person-data ruling arriving again — it is the
+    quarantine's shape (C4-3): the list exists for the hand that works it.
+
+    Refusals: no session → 401; a card this seat cannot see → 404, the FLAT
+    miss (`_FLAT_MISS`) its sibling card reads use.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            return read_holds(conn, tenant_id=tenant_id,
+                              card_id=str(card_id))
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS) from None
+
+
+@router.post("/cards/{card_id}/audiences/{audience_idx}/discharge")
+def console_discharge_audience(
+    card_id: uuid.UUID, audience_idx: int, body: DischargeIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE DISCHARGE LAW GETS ITS ONE ACT** — D-059's per-audience seal,
+    ratified in 0002's closed table, given columns and a CHECK by 0003, and
+    performed by NOTHING for the whole life of this platform until now.
+
+    THE SECOND OF THE FOUR HOLDS, and the only one whose performer did not
+    exist: `terminals_unblocked`'s `obligations_met(s)` requires every
+    ratified audience SERVED or DISCHARGED, `notify/draft.py` INSERTs the
+    audience row at its `unserved` default, and ~~no writer anywhere ever
+    moved that column~~ **no SUCCESSFUL writer anywhere ever moved that
+    column** (narrowed 2026-08-30, the door's F12: `db/apply_harness.py`
+    INSERTs `status='discharged'` as a NEGATIVE witness —
+    `expect_fail=True, named="discharge_is_sealed"` — which never lands and
+    is the point of it). So the clause was FALSE forever for every card that
+    ever drafted a notice. `packages/spine/protect.py::discharge_audience`
+    is the writer; this is its door.
+
+    **IT ENDS AN OBLIGATION THAT IS STILL OWED — never one already met, AND
+    NEVER ONE A NOTICE IS SERVING RIGHT NOW.** The store's CAS moves only
+    from `unserved`, so an audience a notice actually SERVED cannot be
+    re-spelled as one a human excused (§5.9's two endings are two different
+    facts, and the surface must not let an operator blur them to make a card
+    close). And since 2026-08-30 the CAS carries a second predicate — no
+    notice on this slot in `NOTICE_IN_FLIGHT` — because `unserved` is ALSO
+    what the row reads for the whole live window, when the notice is
+    approved, dispatching or active and people are being reached. The door
+    drove the gap: `DISCHARGE over a LIVE, DISPATCHED notice -> 200`, sealed
+    permanently. The refusal names the lawful act instead (resolve the
+    notice), which is the half a wall alone would not have.
+
+    **`audience_ref`, WHAT IT CARRIES, AND WHOSE QUESTION THAT IS.**
+    `spine.audiences` holds no name for an audience — its whole identity is
+    `(tenant, card, audience_idx)` — so the seal carries the slot index, as
+    a string, and `protect.py`'s header argues that reading at length. It is
+    ⚑ on the ratification sheet as HIS question, not settled by this route.
+
+    The refusals: no session → 401; an unknown field, a blank or oversize
+    reason, or a control character in it → 422 at the model; a
+    whitespace-only reason → 422 beneath it; no such audience slot readable
+    from this seat → 404, flat; an audience already `served` or
+    `discharged` → 409 in the store's own sentence; **an audience whose slot
+    carries an IN-FLIGHT notice → 409 in the store's own sentence, which
+    names the resolve.**
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(
+            status_code=422,
+            detail="a discharge carries its reason — 'why these people are "
+                   "no longer owed a notice' is the whole of what this seal "
+                   "records")
+    with _conn() as conn:
+        try:
+            return discharge_audience(
+                conn, tenant_id=tenant_id, card_id=str(card_id),
+                audience_idx=audience_idx, actor_ref=operator.handle,
+                reason=body.reason)
+        except LookupError:
+            # FLAT, like every card-scoped miss on this router: an audience
+            # slot that does not exist, one on a card in another campus and
+            # one on a card with nothing sealed yet must be one answer, or
+            # the path is an enumeration oracle over both ids at once.
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS) from None
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
 
 
 @router.get("/cards/{card_id}/export")
@@ -1385,6 +1537,95 @@ def console_withdraw_notice(
             # the CAS refusal: the notice is not 'approved'. A wrong-state
             # conflict, distinct from the missing-record 404 above; the
             # message names the state it actually found.
+            raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+class ResolveNoticeIn(BaseModel):
+    """The resolve body — a REASON, and only a reason.
+
+    **THE HUMAN WHO ENDS IT IS NOT HERE AND CANNOT BE** — the family's law
+    once more (`WithdrawIn`, `ApproveIn`, `ResolveIn`, `FreezeIn`,
+    `CorrectionIn`, `ConfessIn`, `ReadmitIn`, `RejectIn`, and now this).
+    `resolve_notice` takes `actor_ref` as an argument and has since D6; here
+    the name is the session's witnessed operator, and a body that even TRIES
+    to supply one is REFUSED (`extra="forbid"` → 422). On THIS act the
+    reason is the whole record a member can appeal against: a standing
+    notice said the water was off, and this is the campus saying it is back
+    on. Named `ResolveNoticeIn` rather than reusing `ResolveIn` — that class
+    is the last-inch task's body, and one shape serving two different acts
+    is how a widened bound on one silently widens the other.
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+@router.post("/notices/{notice_id}/resolve")
+def console_resolve_notice(
+    notice_id: uuid.UUID, body: ResolveNoticeIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**THE INCIDENT IS OVER AND A NAMED HUMAN SAYS SO** — THE LAST MILE,
+    arc 1 (his ruling in council, 2026-08-29: *"close the loop before
+    deploying it"*).
+
+    `notify/lifecycle.py::resolve_notice` was written at D6 — the act D3's
+    third door called *the gravest honesty gap any door had found*, because
+    without it ops could clear a water outage in four hours and the
+    institution's own page said "in effect" for six more days. **It has had
+    ZERO non-test callers since the day it landed.** This is its door.
+
+    **AND IT IS ONE OF THE FOUR HOLDS.** `terminals_unblocked`'s third
+    clause is `not live_notice(s)` — a notice at `approved`, `dispatching`
+    or `notice_active` blocks every terminal — and `notice_active` is the
+    only one of the three a human may end. So a card whose notice dispatched
+    could not close, and the act that would have let it close had no button.
+    The other two in-flight states are not a gap this route can fill: an
+    `approved` notice is recalled by `…/withdraw` (safety fork #1) and a
+    `dispatching` one is mid-wire, where the honest answer is to wait.
+
+    **THE AUDIENCE ENDS WITH IT NOW, WHICH IS NEW AND IS DISCLOSED HERE
+    BECAUSE THIS ROUTE IS WHERE AN OPERATOR MEETS IT.** `_end_notice` marks
+    the notice's audience SERVED on the two honest lifecycle ends — the
+    statespec's own `_serve`, unperformed until 2026-08-30. Without that,
+    resolving a notice cleared the third hold and left the SECOND one
+    (`obligations_met`) standing forever, and the only path out would have
+    been to seal a DISCHARGE over an audience a notice had actually served:
+    a false record wearing a lawful word.
+
+    The refusals, each its own honest answer:
+      * no session → 401 (the guard, before this body runs);
+      * an unknown field, a blank or oversize reason, or a reason carrying a
+        control character → 422 at the model;
+      * a whitespace-only reason → 422 beneath the model, in the store's own
+        sentence;
+      * a notice this seat cannot see → 404, the FLAT miss the sibling reads
+        use, so the route is not an enumeration oracle;
+      * a notice not at `notice_active` → 409 carrying the CAS's own
+        sentence, which names the state it actually found and the edge the
+        statespec allows.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        # `Field(min_length=1)` refuses "" at the model; this refuses a
+        # whitespace-only reason, which is the same false record one space
+        # over — and refuses it BEFORE the connection opens, so nothing is
+        # written. (`_end_notice` refuses it too; this is the belt that
+        # makes the answer a 422 rather than a 409 mislabelling a blank
+        # reason as a wrong-state conflict — the M5a door's own finding.)
+        raise HTTPException(
+            status_code=422,
+            detail="a resolution carries its reason — an ending nobody can "
+                   "explain is an ending nobody can appeal")
+    with _conn() as conn:
+        try:
+            return resolve_notice(
+                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+                actor_ref=operator.handle, reason=body.reason)
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_NOTICE) from None
+        except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
 
 
