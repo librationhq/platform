@@ -17387,3 +17387,108 @@ named in no maker record; it survives in three sealed door records.
 
 **The remedy that leaves this file: naming a hash costs a line and returns
 nothing; committing the artifact costs a commit and returns everything.**
+
+---
+
+**THE DORMANT FIELDS — `evals/tranche/run_tranche.py` and the corpus's declared
+expectations, one maker and one door, 2026-09-01. NOTHING WAS BUILT, AND THAT IS
+THE RESULT.** `run_tranche.py` ships **byte-untouched**. The lane opened on a
+ledger claim of this campaign's own making and closed by refuting it, re-pricing
+a founder fork, and refusing a rule that had looked like the round's best output.
+
+**THE LEDGER CLAIM WAS WRONG TWICE.** It read *"`run_tranche` never grades
+`expect.person_implicating`"* and *"nobody has driven it."* The first is true as
+a literal fact and **false as stated**; the second is simply false — it was
+driven on 2026-08-30 and recorded. The runner reads exactly two `expect` keys,
+and flipping `person_implicating` True/False/absent across all nine declaring
+cases yields **byte-identical verdicts, 0/9 moved**. But the field **is** graded
+in `corpus_harness.disagreements()`, the gap **is** disclosed in the runner's
+docstring as a live scope claim, and the disclosure **is** witnessed by a test
+that pins its count against the reference's own AST. Grading it would red
+**zero, and not by luck**: all nine author both `u1.person_implicating` and
+`u4.person_implicating`, and the contract is `any()` over exactly those two —
+driven over all 81 combinations. **Strictly subsumed.** No cure was added,
+because **an `assertEqual` that cannot fail is the same defect one level up.**
+
+**THE EMPTY LOOP IS NOT A DEFECT — IT IS THE INSTRUMENT THAT FOUND THE BAD
+CASES.** `declared_abstention_disagreements` iterates `expect.abstained`, and
+zero cases on disk declare it. Re-derived at the parent commit, **exactly 13 of
+182 cases carried `expect.abstained` or a non-empty `degraded`** — set-identical,
+byte-identical `expect` blocks, all classed `u7.invalid_or_abstain` — and they
+were struck under the founder's ruling *"Strike, and re-author to test the real
+thing,"* **because their pass condition required the mind to disobey his ratified
+U7 turn.** Three MINOR defects on the attribution's form, none load-bearing:
+`9670845` is a **squash, not a merge**; the commit removed **22** case ids, a
+second strike under a different ruling riding inside it (the thirteen are the
+whole set of *carriers*, not of *removals*); and **the commit message documents
+neither strike.**
+
+**THE DORMANCY IS LAWFUL, ON A MEASUREMENT.** `grade_case_model` returns
+`([], [])` **byte-identical** whether the loop runs empty or runs and passes —
+but **nothing downstream reads that as "checked."** The loop's only output
+channel is `disagreements`; the result row counts no checks; and
+`u7.invalid_or_abstain`, the one stratum that could have converted the silence
+into a pass-rate, **is gone from all thirteen files. The corpus and the record
+went silent together.** A fourth channel was checked and cleared: `stop_diagnosis`
+is a report and does read `abstained`, but it reads the **machine's**, never
+`expect.abstained`, and fires only on a stop.
+
+**THE DISCLOSURE HAS FOUR LEGS, NOT THREE, AND A SOURCE EDIT REDS FIVE TESTS.**
+Gutting the loop reds the four named behavioural tests **plus
+`test_the_DIFFERENCE_SET_is_what_the_pin_says`** — the AST witness bites. **It
+covers only two of three legs**: marker `failure_kind` is shared with the
+undeclared sibling, so that leg rests on the behavioural test alone. And there is
+a **third disclosure neither the ledger nor the maker named** —
+`test_corpus.py`'s `COVERED` set excludes the stratum, pinned by equality — **the
+only one of the three that is an assertion rather than prose.**
+
+**THREE INHERITED CLAIMS CORRECTED, TWO OF THEM THIS HAND'S:**
+
+**`expect.degraded` is NOT "ungradeable without new plumbing", and the re-price
+is STILL an under-count.** `_run_pass` returns it on both paths; `walk.py`
+discards `degraded` **and** `causes` in one two-key drop that **two of the five
+missing classes share.** But applying the widening exactly as re-priced **reds a
+pin**: it needs three files and four items, one of them pin-silent, and the
+`safety_adjacent` precedent is **one** literal, not three. **And the line count is
+the smaller half — the harness grades `degraded` unconditionally while all 179
+cases author `[]`, so parity would red every wire degradation on paid runs. It is
+a GRADING-POLICY change, not plumbing.**
+
+**`expect.abstained` has TWO live readers, and only the runner would go deaf.**
+`corpus_harness._contracts_accept` uses it as a validator blessing set on all 179
+cases, and its refusal message instructs authors to write the key — so **retiring
+the loop would aim that instruction at a receiver the runner ignores.** The
+mechanism is named thirty-one lines below as **"EXACTLY THE HOLE"** and asserted
+by a test; the maker cited only the docstring.
+
+**`u7.source_and_timestamp` is UNASSERTABLE, not merely unasserted.** The
+comparator returns pass for **every** input including a real timestamp — driven
+exhaustively over 132 pairs, zero non-passing. **12 of 637 declarations (1.884%)
+are bare-null**, and the null short-circuit precedes the prose rules, so ten
+`u6.drafted_question: null` are not presence-graded either. **100% of this
+field's declarations are unassertable, and they cannot produce a carried note
+either.**
+
+**A RULE WAS PROPOSED AND REFUSED, AND THE REFUSAL IS THE MORE USEFUL OUTPUT.**
+The proposal — *a dormant path is lawful when its only output is an assertion,
+defective the moment it also emits a report a reader takes as evidence it was
+examined* — **omits REACHABILITY, the property the method actually turned on
+everywhere it did work.** It therefore returns *lawful* for
+`u7.source_and_timestamp` and needs an ad-hoc third verdict for one of five
+members. Its headline evidence is also mis-described: **this file's own F62
+banner measures that cure as reachability — three sabotages that passed, then
+redded — not as channel relocation.** The corrected two-clause form is in the
+door record and yields **four distinct verdicts across five members**;
+**disclosure is the third of four gaps, not the largest.**
+
+**ONE ASYMMETRY THAT IS REAL AND ALREADY EMBODIED:** the scope witness is
+**one-directional by design**, guarding over-claims of reach and not
+under-claims — measured, not asserted. The maker declined to close the corpus
+axis on that ground and was right, **though its citation named the wrong species
+of the census triage and over-stated the cost**; corrected, that row is
+materially closer than the framing suggested.
+
+**AND ONE INCIDENTAL FINDING WORTH THE WHOLE LANE FOR ANY FUTURE HAND:** a sealed
+digest list published in **decimal** cannot pass this repository's own fictional
+register — **four ten-digit values trip the bare-NANP phone rule. Hex is not a
+convention here; it is the only format the guard admits.**

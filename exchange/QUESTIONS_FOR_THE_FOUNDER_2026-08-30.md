@@ -479,3 +479,57 @@ is what let it go unexamined for thirteen rounds.
 **And one thing not to do, on which every round agrees:** *do not delete the
 historical figures.* They are this campaign's evidence. The defect is that they
 are unattributed, not that they are present.
+
+---
+
+## ROUND 8 — ADDED 2026-09-01
+
+### Q14 ⓓ THE `degraded` WIDENING IS NOT WHAT IT WAS PRICED AT
+
+**Report-only. Nothing built; `run_tranche.py` ships byte-untouched.** This is a
+fork you already declared. It is here because **the price is materially different
+from the one it was declared at**, and the difference changes what you are
+agreeing to.
+
+**How it was carried:** `expect.degraded` is declared on all 179 corpus cases and
+graded by nothing in the tranche runner, and the reason was recorded as
+*"ungradeable without new plumbing."*
+
+**That was half false, and the correction went one round further than expected.**
+`_run_pass` does return `degraded` on both paths. What loses it is a single
+two-key discard in `walk.py` — it drops `degraded` **and** `causes` together —
+and **two of the five unimplemented classes share that one drop.** So the
+structural cost is small: three files, four items.
+
+**But the structural cost is the smaller half.** The harness grades `degraded`
+**unconditionally**, and **all 179 cases author it as `[]`.** So bringing the
+runner to parity does not merely widen a wire — **it would red every wire
+degradation that occurs on a paid run.** Today those degradations are invisible
+to the tranche verdict. After parity they are failures.
+
+**That makes this a GRADING-POLICY decision, not a plumbing one**, which is why
+it is on this page rather than in a commit:
+
+- **A — widen and grade.** A real degradation on a paid run becomes a red tranche
+  row. You learn about wire failures immediately, and you pay for it in runs that
+  red for infrastructure rather than for the mind's behaviour.
+- **B — widen the wire, grade nothing yet.** Carry `degraded` through so the data
+  exists, and decide separately whether a non-empty value should fail a case.
+  Costs the three files and defers the policy.
+- **C — leave it.** The disclosure stands, and `expect.degraded` remains a
+  declared field nothing reads. It is honest today because the gap is named — but
+  it is named in prose, and **prose is the weakest of the three kinds of
+  disclosure this repository uses.**
+
+**NO RECOMMENDATION.** The only thing this hand will assert is the correction:
+**it was priced as plumbing and it is a policy.** Applying the widening exactly
+as re-priced also **reds an existing pin**, so even (B) is not free.
+
+**And one thing you should have regardless of which you pick.** Two other
+declared fields were measured in the same sweep. `expect.abstained` is dormant
+because **you struck the thirteen cases that carried it** — *"strike, and
+re-author to test the real thing"* — and the loop that reads it is not broken; it
+is **the instrument that found those bad cases.** And
+`u7.source_and_timestamp` is worse than dormant: its comparator returns **pass
+for every input, including a real timestamp**, so **100% of its declarations are
+unassertable.** Neither is urgent. Both are named in `fix_plan.md`.
