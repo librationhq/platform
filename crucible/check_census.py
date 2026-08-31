@@ -367,17 +367,16 @@ THE INDEX, AND ITS DENOMINATOR
   file's own finding at `_BLIND` one level in — *writing down the cost of a
   narrowing creates instances of it* — so the count for this sha is not
   written here either: run the grep.
-  **AND THE GROWTH BASELINE IS A SHA RECORDED HERE, BECAUSE THE LAST ONE WAS
-  A FILE ON DISK AND THE DISK TOOK IT — AND IT IS ONE SHA NOW, NOT A CHAIN
-  THAT GROWS FOUR LINES A ROUND.**  This round is measured against
+  **AND THE GROWTH BASELINE IS A SHA RECORDED HERE, WHICH SAVES THE FIGURES
+  AND NOT THE ARTIFACT.**  This round is measured against
   `3b8f515f73b738a8eedd9e3c012d05cebfc5cf94721c015db0a98b9b8763a684` —
   373,621 bytes, 5,960 lines; code 2,079 · `#:` 1,975 · docstring 1,556 ·
   plain `#` 196 · blank 154; prose 3,727, ratio 1.7927 — by `ast`,
-  docstring-first, trailing comments as code; earlier shas are in the door
-  records, and round nine's *nothing estimated in it* stays WITHDRAWN as
-  unconfirmable because its artifact was searched for and not found.  **A
-  door checks growth against these figures without the predecessor artifact.**
-  A baseline in a scratchpad does not survive a session; a sha here does.
+  docstring-first, trailing comments as code.  **EVERY SHA NAMED HERE WAS
+  HASHED AGAINST EVERY BLOB IN THIS REPOSITORY: THE ONES THAT RESOLVE ARE
+  THE ONES NAMING A COMMITTED FILE**, and the rest are PRE-CURE STATES of
+  this file, which has ONE commit.  **A SHA SURVIVES; THE OBJECT SURVIVES
+  IF IT WAS COMMITTED, NOT IF IT WAS NAMED.**
   **SIX NARROWINGS ARE NAMED HERE, AND FIVE OF THEM WERE NAMED NOWHERE AT
   ALL** — in the sentence (`index_note`) that claims to name *"every
   narrowing in force"*.  The first leads because it is the exception: its
@@ -983,7 +982,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: are not AST nodes, so no prose can be counted — the one thing the last
 #: census got wrong twice.
 #: ON THE SHA THIS PARAGRAPH SHIPS WITH: **57 sites, 21 names.**  join 7 ·
-#: os.sep 6 · relpath 5 · endswith 5 · stat 4 · replace 4 · fnmatch 3 ·
+#: sep 6 · relpath 5 · endswith 5 · stat 4 · replace 4 · fnmatch 3 ·
 #: realpath 3 · split 3 · abspath 2 · dirname 2 · exists 2 · islink 2 ·
 #: walk 2 · isdir 1 · isfile 1 · lstrip 1 · normpath 1 · pardir 1 ·
 #: rstrip 1 · startswith 1.  (Prior shas are in the door records, not
@@ -1203,18 +1202,17 @@ SKIP_DIRS = {'.git', 'node_modules', '__pycache__', '.venv', 'venv',
 #: WHICH.**  A name enters the rule AND the table in `self_test` cleanly
 #: IFF it (i) BEGINS WITH A DOT, (ii) has NO INTERNAL DOT, and (iii) is not
 #: one of the five secrets that table names unreachable.  Driven one third
-#: name at a time through `--self-test`: `.secrets` **188/0**, `.npmrc`
-#: 187/1, `id_rsa` 187/1 at 4 wrong, `credentials.json` 187/1 at 6 wrong —
-#: **one choice in four passes.**  **(i) IS THE LARGE ONE: A DECLARED
+#: name at a time, WRONG-COUNTS ONLY — a suite total being the one number
+#: the row below forbids — `.secrets` **0**, `.npmrc` 1, `id_rsa` 4,
+#: `credentials.json` 6 — ONE OF FOUR.  **(i) IS THE LARGE ONE: A DECLARED
 #: NAME'S OWN LEADING DOT IS WHAT RESCUES EVERY PREFIX, AND WITHOUT IT THE
 #: WHOLE PREFIX CLASS OPENS** — `.#N`, `~$N`, `._N`, `Copy of N`,
 #: leading-space, `_N`.  A prefix leaves a dotted name's dot in place, so
 #: `'.#.env'.split('.')` is `['', '#', 'env']` and the stem is still a
 #: component; `'.#id_rsa'.split('.')` is `['', '#id_rsa']` and nothing
 #: rescues it — `strip('~#')` cuts only at the ENDS and `split(' ', 1)[0]`
-#: takes the text BEFORE the space, so only a prefix spelled entirely from
-#: the mark alphabet survives: driven, **1 of 7 closes against 7 of 7 on
-#: every dotted name**.  (ii) is that rule from the other side —
+#: takes the text BEFORE the space: driven, **1 of 7 closes against 7 of 7
+#: on every dotted name**.  (ii) is that rule from the other side —
 #: `credentials.json` yields a stem no `split('.')` component can equal.
 SKIP_NAMES = {'.env', '.envrc'}
 #: DERIVED FROM THE DECLARATION, NOT TYPED BESIDE IT (F56).
@@ -4692,7 +4690,7 @@ def self_test():
             f'opens {len(_on(seenf, ii))}')
         #: F55 · AND THE MEMBERSHIP IS A ROW NOW — the zero-occurrence test
         #: rebuilt in the one direction where it can FAIL rather than report
-        #: (the other is priced at `SKIP_DIRS`).  **This table IS the
+        #: (the other is priced two rows below).  **This table IS the
         #: published boundary of `SKIP_NAMES`, `SKIP_STEMS` and the
         #: un-derive**: names derived from a declared name and held, names
         #: not derived from one and free — `env~` among them, because the
@@ -4770,42 +4768,41 @@ def self_test():
             f'0 wrong of {len(held) + len(free)} '
             f'({len(held)} held, {len(free)} free)',
             f'{len(wrong)} wrong: {wrong}')
-        #: AND THE OVER-REFUSAL IS A ROW — THE ONE SITE THE ROUND THAT
-        #: DERIVED EVERYTHING ELSE DECLINED ITS OWN PRINCIPLE.  This rule
-        #: refuses ordinary source files (`env.h`, `env.rb`, `env.mjs` are
-        #: not secrets) and that cost was priced by TYPING twelve names and
-        #: their counts, off one laptop — and `37 env.mjs` was **36** the
-        #: next morning, contradicting the same paragraph's own 135 total,
-        #: which the sixteen counts sum to exactly.  **WHAT REDDENS IS THE
-        #: SHAPE; WHAT IS REPORTED IS THE COUNT.**  The shape is the
+        #: THE OVER-REFUSAL IS A ROW.  **WHAT REDDENS IS THE SHAPE AND THAT
+        #: THE WALK RAN; WHAT IS REPORTED IS THE COUNT** — the shape is a
         #: dot-component test on a fixture built in this run, so the
-        #: leading-dot narrowing reddens it and so does any widening that
-        #: reaches `envs.h`.  The count is a property of a moving tree, so
-        #: it is the `got=`: *a `want=` quoting it would BE the remembered
-        #: number again.*
+        #: leading-dot narrowing reddens it and so does any widening
+        #: reaching `envs.h`, while a `want=` on a moving tree's count is
+        #: the remembered number again.  **F62 — `walked` IS THE FLOOR AND
+        #: IT IS `assertTrue(acts)` FROM `test_reason_visible.py`**: a dead
+        #: root, a walk dropping every file and one descending nothing each
+        #: printed `0` and PASSED.  This file is under `ROOT` BY
+        #: CONSTRUCTION.  **AND `SKIP_DIRS` STAYS — DELETING IT WAS TRIED AND
+        #: REVERTED AT `20a4098d…`**: +2-3% a run to see what the INDEX DROPS.
         shape = {}
         for f in ('env.h', 'env.rb', 'envs.h', 'notenv.h', '.env.example'):
             pnm = os.path.join(nmd, f)
             open(pnm, 'w').write('x\n')
             shape[f] = bool(stop_reason(pnm))
             os.unlink(pnm)
-        seen = set()
+        mine, walked, seen = os.path.abspath(__file__), False, set()
         for dp, dns, fns in os.walk(ROOT):
             dns[:] = [x for x in dns if x not in SKIP_DIRS]
+            walked = walked or mine in {os.path.join(dp, x) for x in fns}
             seen |= {fn for fn in fns
                      if stop_reason(os.path.join(dp, fn))
                      == 'a protected name in its path'}
         plain = sorted(n for n in seen if not n.startswith('.'))
         say(shape == {'env.h': True, 'env.rb': True, 'envs.h': False,
-                      'notenv.h': False, '.env.example': True},
+                      'notenv.h': False, '.env.example': True} and walked,
             'the stem arm refuses ORDINARY SOURCE FILES, and that cost is '
             'MEASURED every run rather than typed — the twelve names that '
             'stood at `stop_reason` were a REMEMBERED number and one of '
             'them rotted in a day',
-            'the over-refusal is the DOT-COMPONENT test — `env.<ext>` and '
-            '`.env.<mode>` refused, `envs.<ext>` and `notenv.<ext>` not',
-            f'{shape} · under ROOT: {len(seen)} distinct names refused, of '
-            f'which {len(plain)} ordinary source files {plain[:6]}')
+            'the DOT-COMPONENT test — `env.<ext>`/`.env.<mode>` refused, '
+            '`envs.<ext>`/`notenv.<ext>` not, AND A WALK THAT REACHED HERE',
+            f'walked={walked} · {shape} · under ROOT less SKIP_DIRS: '
+            f'{len(seen)} refused, {len(plain)} ordinary source {plain[:6]}')
         #: F57 · AND THE LEXICAL HALF OF THE SAME TEST — the argument is at
         #: `flat_prose`.  **WHAT THIS ROW GRADES IS THE NORMALIZER, NOT THE
         #: SENTENCE, and that is a confound, so it is stated**: the `laws`
@@ -4836,6 +4833,10 @@ def self_test():
             'both laws found, and found where a raw search misses them',
             f'{[flat.count(t) for t in laws]} · raw on the wrapped fragment: '
             f'{laws[1] in wrapped.lower()}')
+        stale = re.findall(r'\b\d{3}\s*(?:pass\s*)?/\s*\d\b', re.sub(r'\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,}\b.{0,120}', ' ', flat))
+        say(not stale, 'F61 · a `--self-test` total may not be SPELLED here WITHOUT A SHA — '
+            'nothing asserts it and every row added invalidates it, and '
+            'of the EIGHT at `d66e69b5…` four were STALE and four merely UNATTRIBUTED', 'no such token', stale)
         #: AND THE INSTRUMENT THAT SUPPLIES THE TABLE'S WORDS, EXECUTING.
         #: **The artefact arm is graded against `sf` ITSELF, which makes the
         #: report/decide split visible in one row**: the same `dotenv/.env~`
@@ -5490,13 +5491,12 @@ def self_test():
             #: red-first — a revert dropping ONE file from a directory
             #: expansion reddens this pair where `>1` passes.  **It also
             #: makes them LOCATION-INDEPENDENT**: `>1` failed in an isolated
-            #: root holding one file, which is why the disclosed control
-            #: read `185 pass / 2 FAIL` against 187/0 in-repo; the equality
-            #: holds at 1 as at 622, so control and repo now AGREE and that
-            #: inherited confound is gone.  **WHAT IT DOES NOT CATCH: both
-            #: sides move together if the INDEX shrinks** — this grades
-            #: argument handling against the index, never the index against
-            #: the disk, and no row here claims otherwise.
+            #: root holding one file; the equality holds at 1 as at 622, so
+            #: control and repo AGREE and that inherited confound is gone.
+            #: **WHAT IT DOES NOT CATCH: both sides move together if the
+            #: INDEX shrinks** — this grades argument handling against the
+            #: index, never the index against the disk, and no row here
+            #: claims otherwise.
             def swept(arg):
                 idx = repo_files(ROOT)
                 rel = os.path.relpath(os.path.realpath(arg),
@@ -5595,7 +5595,7 @@ def self_test():
             #: in lg` has TWO writers even inside the constructed line — the
             #: headline and the AND-clause's own back-reference — so it was
             #: green under a mutation of the headline (driven: `unread` →
-            #: `unrea_d` left the suite at 173/2).  The shape with its number
+            #: `unrea_d` left this row GREEN).  The shape with its number
             #: has one writer, and it reddens for a change to the f-string
             #: alone, which is the loss the `_LEDGER` numbers disclose and
             #: this recovers.
@@ -5697,7 +5697,7 @@ BLIND_PRECISION_LO = 0.495
 #: Slot 2 is every ledger line this run CONSTRUCTED, captured at
 #: the call to `print` — so the two rows grade the tool's own text and
 #: nothing in any tree can reach them.  **WHAT THAT BUYS, DRIVEN THIS ROUND
-#: RATHER THAN ASSERTED: reverting slot 2 alone moves NO row (182/2), but
+#: RATHER THAN ASSERTED: reverting slot 2 alone moves NO row, but
 #: corrupting the ledger's `files scanned` token reddens `L1` WITH the cure
 #: and leaves it GREEN under that revert — so the source swap is exactly and
 #: only what makes a corrupted ledger token detectable.**  **WHAT IT STOPS PROVING, SAID THE

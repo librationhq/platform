@@ -17289,3 +17289,101 @@ can destroy a live landing's database mid-run. Take membership from
 **AND THE FORK GOES TO THE FOUNDER**, priced in driven numbers with **no option
 taken and none built** — see the new question in
 `exchange/QUESTIONS_FOR_THE_FOUNDER_2026-08-30.md`.
+
+---
+
+**THE CENSUS TOOTH, ROUNDS THIRTEEN AND FOURTEEN — `crucible/check_census.py`,
+landing 2026-09-01 at `583f611d…` (376,395 bytes / 6,004 lines, `--self-test`
+190 pass / 0 fail).** Two rounds against two doors, closing three debts the
+twelfth door left open and then correcting the thirteenth's headline.
+
+**F62 — A ROW WHOSE REPORTED HALF COULD GO SILENT — CLOSED WITH A FLOOR.**
+`walked = walked or mine in {os.path.join(dp, x) for x in fns}` now enters the
+`say(...)`, the `want=` and the `got=`. Before it, three sabotages — a
+nonexistent root, dropping every file, descending nothing — each **passed
+189/0 exit 0**; after it each **reds 189/1 exit 1** with the single red private
+to the over-refusal row. **The third is the proof and it is byte-level: a walk
+that descends nothing still sees the top-level seeds, so its `got=` is
+IDENTICAL to the control's** — 194 bytes, `sha256 d83bf62f…` — **while the walk
+is broken. Only the floor separates them.** Twice verified, on both shas.
+
+**F61 — FOUR STALE TOTALS — DELETED RATHER THAN CORRECTED, and the reason is
+the finding.** Writing the correct numbers in would have **staled all four
+inside the same commit**, because the same round added a row. A four-line row
+now bans the *spelling* of a suite-derived total, and it immediately found
+**three more instances the twelfth door had missed — eight in total, of which
+four were STALE and four merely UNATTRIBUTED**, a distinction the artifact now
+carries **beside the sha the count is about**.
+
+**THE 21-NAME PATH-SITE TABLE WAS NOT CONVERTED, DELIBERATELY.** It is not in
+the species: a published falsifiability criterion obliges a fresh door to
+re-derive it every round, and **a number that looks asserted is one the next
+door stops re-deriving** — retiring the only mechanism that has ever caught this
+table wrong. That catch is real and was `door-the-census-tooth-cure-eight`,
+which found `24` across nine where the answer was `26` across ten, a dropped
+`realpath`, and a phantom eighth `join` that was a string inside a comment. Five
+independent re-derivations now agree on **57 sites / 21 names** to the digit.
+
+**THE PRUNE WAS DELETED, THEN RESTORED ON THE FILE'S OWN DESIGN.** Removing
+`dns[:] = [... SKIP_DIRS]` cost **+2.4% to +3.1% of the suite, forever**, and
+bought **0 against the index, 0 against `git ls-files`, 0 on CI** — two files
+only on a laptop that had run `npm install`, both gitignored and untracked. The
+decisive fact was already written in `repo_files`: `SKIP_DIRS` is *"consulted
+ONLY where there is no git to subtract with"*, and **the index removes
+`node_modules` by subtraction anyway.** Restored; the floor kept. Three hands
+measured the cost and **the spread between them (+2.3% to +3.2%) is wider than
+any of them implied.**
+
+**A TRIAGE, WHICH DECIDED THE THREE DEBTS DIFFERENTLY — the test of whether a
+rule is doing work.** A stale number is **three species and only one is curable
+by asserting it**: (a) nothing executes it and no protocol obliges anyone to →
+**cure with a row**; (b) a published criterion obliges a fresh hand to re-derive
+it → **already executed, and a row is a DOWNGRADE**; (c) a number about a past
+drive on an artifact that is gone → **structurally incurable, and any rule
+reaching it becomes a suppression list.** With a predicate for the
+zero-judgment subclass: ***a number computed from the size of this FILE or the
+SUITE is never information about the SUBJECT — and a number whose value changes
+when this file is edited is not a claim, it is a reading.*** Driven against ten
+omitted members: clause one reaches nine, clause two catches the tenth, and no
+correct disclosure over-reaches.
+
+**AND THE SHA FINDING, WHICH CORRECTS A RECORD OF OUR OWN.** The thirteenth door
+reported all six shas in the file unresolvable and **the number returnable to a
+retrievable artifact as ZERO**. Re-run over **all 3,081 blobs with no size
+filter**: the file names **EIGHT** shas — its six **missed the two its own round
+had just written** — and **TWO RESOLVE**. Its band opened **17 of 3,081 blobs**,
+where a 25,532-byte file could never be found, and its enumeration **missed a
+sha its own paragraph had already hashed and named**. **The number is two, not
+zero.** The mechanism holds 8 of 8 in both directions, and its sharpest cell is
+that **`d66e69b5…` is a sha of THIS VERY FILE and resolves — because it was
+committed**: the split is about **committedness, not filenames**. That
+correction changes the ask on the founder's desk from *"your evidence is
+unverifiable"* to *"your evidence is verifiable exactly where you committed
+it."* **Named here, never edited — those records are sealed.**
+
+**FINDINGS OPEN AT LANDING, all MINOR:**
+
+**F71 — `flat_prose` cannot see a claim written across a Python implicit string
+concatenation, and the count is 66.** The joiner handles `#:` wraps but leaves
+the `' '` between adjacent literals, so there **its silence and its absence are
+indistinguishable** — F57's own species, one level out. Measured: **145
+boundaries, 68 inside `say(...)`, 67 mid-sentence, 66 whose joined phrase the
+instrument empirically cannot find.** This round added **zero**. Ruled a
+**disclosed ceiling with a quantified blast radius rather than a failing row** —
+no shipped row reads across a boundary — but 66 is large enough to be carried
+by name rather than left in a paragraph.
+
+**F72 — the ban's sha exemption has a bounded, currently-empty hole.** A sha
+parked within 120 characters *before* a bare total exempts it. Driven: an
+unrelated sha at ≤120 chars greens; the same sentence with 130 characters of
+filler reds. In practice **8 windows, 1,080 characters — 0.34% of flat prose,
+exempting zero totals today.**
+
+**F73** — the predicate's second clause must be read existentially: on a
+one-line edit only 6 of 10 members moved · **F69** — the founder sentence should
+say **one committed *state*** (one distinct blob, two commits, one on `main`) ·
+**F70** — round nine's `nothing estimated` withdrawal left the artifact and is
+named in no maker record; it survives in three sealed door records.
+
+**The remedy that leaves this file: naming a hash costs a line and returns
+nothing; committing the artifact costs a commit and returns everything.**
