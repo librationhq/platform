@@ -17205,3 +17205,87 @@ both sides of the proof for one line), at a cost the lane finally measured:
 secrets this file names as unreachable still fail the preconditions — two on a
 typed list, one edit from declarable, and two on shape, repairable by no edit at
 all.
+
+---
+
+**THE REASON GUARD — `packages/spine/tests/test_reason_visible.py`, three maker
+rounds against three doors, landing 2026-08-31.** The lane opened on a defect the
+file already disclosed **exemplarily**: `_OPAQUE_ALT = re.compile(r"\|")` removes
+exactly one spelling from an unbounded class, and the file says so — *"the ceiling
+is a class and is named as one… that is not a list anybody can finish."* Two of
+the shapes it publishes, `Boolean(!gate)` and `useMemo(() => !gate, [reason])`,
+**arm precisely while the reason is invisible**, and the guard certifies them as
+gated.
+
+**NO CODE CHANGED, AND THAT IS THE RESULT.** The subject's Python is
+**byte-identical to where the lane found it** — `git diff` returns one hunk of
+pure `#:` comment inside the ceiling note, `ast.dump` of baseline against close is
+**identical**, and the non-comment line lists are equal at **1148 apiece**. A row
+was built in round two and **removed in round three by ruling**, not by preference.
+
+**WHAT THE LANE ESTABLISHED, ALL DRIVEN:**
+
+**A real parse CLOSES the class, and CANNOT RUN HERE.** `@babel/parser` 7.29.8 is
+in `web/node_modules`, and a rule built on it closes every disclosed escape while
+redding nothing lawful. It is nevertheless unavailable: the `shard N of 6` job has
+**five steps** — checkout, `setup-python`, a shell matrix check installing
+nothing, pip-install of five Python packages, `python evals/run_evals.py` — with
+**no `setup-node` and no `npm ci`**, and `web/node_modules` is gitignored with
+**0 tracked files**, so it is absent from a clean checkout regardless of the
+runner. The runtime image is `python:3.14-slim` and its own comment says *"no node
+process exists in the deployed image."* **A skip-if-absent fallback would be F62**
+— precedent in `test_section22_seal.py:43-44` T6.
+
+**A FOURTEENTH ESCAPE, UNDISCLOSED AND WORSE THAN THE TWO THE FILE CALLS WORST.**
+`useCallback(() => gate, deps)` is a **function — always truthy** (react-dom
+19.2.8: `mountCallback` and `updateCallback` each `return callback`), so the
+control is **armed always**, and today's `|` rule greens it. **Not live:** all
+**13** call sites (19 was a grep *line* count — 19 lines = 6 imports + 13 calls)
+wrap side-effecting functions.
+
+**THE ROW THAT WAS BUILT AND REMOVED.** It asserted a census rather than a
+contract, and it failed twice. It **went silent** on `blocks() -> []`, an empty
+panel source, and a never-matching `_REASON_STATE` — passing green where the
+sibling act row reds — because **it copied the inner half of the idiom its own
+docstring cited and left the `assertTrue(acts)` floor four lines up**. And it
+**blocked a strict superset of the fork** (48 separating expressions to 0). The
+governing ruling: *a rule blocking strictly more than the fork is past the far end
+of the menu, not between its arms*, and **an `assertEqual` in a required shard row
+certifies the build** — so "reports, not certifies" is not a defence.
+
+**FINDINGS OPEN AT LANDING, all non-FATAL:**
+
+**SEVERE — the no-middle sentence is false as written.** *"The only version that
+is not a strict superset of (B) is (B)"* holds at **conjunction** scope (0
+disagreements over 744 expressions) and **fails at expression scope**, where a
+genuine strict middle exists: **(A) ⊋ FIX-EXPR ⊋ (B)**, 72 greens where (B) reds
+and 282 reds where (A) greens. **The rider is what preserves the conclusion:**
+FIX-EXPR differs from (B) only where a conjunction carries **≥2 gate atoms**,
+which occurs **zero times here** — so **the middle exists in the rule and not in
+the choice.** It was not built.
+
+**MINOR** — a `total` column runs **+1 in every row** in two records (the file is
+**1576** lines, the baseline **1578**); no conclusion moves · the lawful class
+described textually as *"not character-identical to the bare gate"* is refuted by
+`!!gate`, which fail-closed greens — **the class is structural, not textual** ·
+*"the three blindnesses the removed row passed green"* understates: it passed
+green on **five**, and the floor is load-bearing on **three** · a surviving
+*"nothing left to be short of"* is at line **917**.
+
+**A DOOR OWES A WITHDRAWAL, named and not edited.** The shadowing closure reported
+as *"DRIVEN CLOSED"* is not: `path.scope.getBinding` returns a binding for an
+**import**, so binding-implies-shadowed reds the honest `useMemo` from `react`,
+and **28 of 28** such references under `web/src` are `kind: module`. Its three
+synthetic programs used two local `const`s and one global and never met the shape
+the console writes. **Import-source resolution is owed as a third step.**
+
+**ONE OPERATIONAL HAZARD WORTH THE WHOLE LANE:**
+`evals/statespec_shards.py::run_shard()` **overrides `SPINE_TEST_WORKER` with the
+shard index** — 1 through N, **the landing gate's own reserved workers**. Any lane
+agent that verifies a shard the convenient way silently seizes a gate worker and
+can destroy a live landing's database mid-run. Take membership from
+`discover()`/`partition()` and run the modules yourself.
+
+**AND THE FORK GOES TO THE FOUNDER**, priced in driven numbers with **no option
+taken and none built** — see the new question in
+`exchange/QUESTIONS_FOR_THE_FOUNDER_2026-08-30.md`.
