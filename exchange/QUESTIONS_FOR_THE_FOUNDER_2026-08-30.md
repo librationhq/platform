@@ -140,10 +140,11 @@ interpreter removes the DIVERGENCE, not the DEFECT.**
 
 ### Q10 WHAT IS A SECRET?
 
-`crucible/check_census.py` has now cured **ten** ways a name could be wrong about
-a secret — symlinked file, hard link, out-of-tree link, pruned-directory link,
-named path, glob, a `.env` **directory**, a case-variant spelling on a
-case-insensitive volume, a symlinked **directory**, and `.env.local`.
+`crucible/check_census.py` has now cured **twelve** ways a name could be wrong
+about a secret — symlinked file, hard link, out-of-tree link, pruned-directory
+link, named path, glob, a `.env` **directory**, a case-variant spelling on a
+case-insensitive volume, a symlinked **directory**, `.env.local`, **`.env~`**
+and **`.envrc.local`**.
 
 **The alias half is closed** by POSIX's own enumeration — `st_nlink` counts the
 names, `islink` sees the link — **but only after that claim was itself refuted
@@ -207,6 +208,94 @@ nine rounds paid for it:
 > can do from inside this file is choose which guess to enumerate — and tonight I
 > traded two spellings for one word, said so out loud, and did not claim it
 > closed anything."*
+
+---
+
+**AMENDED 2026-08-31, after twelve maker rounds against twelve doors landed as
+PR #74 → `97dcd76`.** Nothing below takes an option. One of them got built,
+and that changed the price of another.
+
+**Two more faces arrived after F54, and they were the same defect twice.**
+**F55 — `.env~`**, the editor backup of the one name you declared: the rule
+needed `env` as a whole dot-component and `'.env~'.split('.')` is `['', 'env~']`.
+The round that shipped it had *tested the tilde* and published `.env.local~` as
+held — the one tilde spelling the rule survives, because a dot-component follows.
+**F56 — `.envrc.local`**: `SKIP_NAMES` held two names while `SKIP_STEM` was a
+scalar, so the repair reached the mark axis for both names and the dot axis for
+only one. In all three of F54, F55 and F56, `--derive grep` was a live
+character-by-character prefix oracle at exit 0.
+
+**OPTION (g) — A DECLARATION OF SHAPE — WAS RAISED, DRIVEN, CORRECTED TWICE, AND
+IS NOW BUILT AND LANDED.** It is the only option on this page that moved from
+proposal to shipped code, and it should be read as *the ceiling of what a name
+rule can do*, not as an answer to this question. Two lines, neither extending a
+list:
+
+```python
+parts += [c.split(' ', 1)[0].strip('~#') for c in parts]   # the un-derive
+SKIP_STEMS = {n.lstrip('.') for n in SKIP_NAMES}           # the dot axis, uniform
+```
+
+The first strips the *derivation marks* off a candidate and tests the base name
+against your declaration, `SKIP_NAMES` untouched — the component separator is
+written down as **the dot alone**, and `~ # space` are reclassified as marks.
+The second makes the dot axis uniform over the declaration, so a third declared
+name inherits both axes with no hand. **Both corrections cost a round each:** the
+literal `rstrip('~#')` a checker proposed is 3 wrong of 28, widening the
+separator alphabet is 3 wrong and refuses `notes on env.md` — an ordinary
+Markdown filename — and the un-derive alone left the dot axis non-uniform, which
+*is* F56.
+
+**WHAT DERIVATION ACTUALLY BOUGHT IS SMALLER THAN IT WAS ADVERTISED, AND STILL
+WORTH HAVING.** Deriving does not remove the hand; it moves it one layer out,
+from N typed facts to one typed rule — and a rule is as capable of being short.
+`lstrip('.')` is a hand's guess about what a stem is, **short in exactly the way
+the fourteen strings it replaced were short, and short in the very round that
+proposed derivation as the answer.** What it moved was the *failure mode*: F56
+was invisible, and its successor is found by declaring a name and reading a red
+row. **Silent → loud is the whole purchase.** Driven independently, that loudness
+is **structural and not an artifact of the typed table**: an arbitrary dot-less
+name appearing nowhere in the file reddens at 3 wrong with no hand touching
+anything.
+
+**AND THE PRICE ON OPTION (a) — A LONGER LIST — HAS CHANGED. THIS IS A CHANGED
+PRICE, NOT A RECOMMENDATION.** Every round on this lane argued against (a),
+including its own maker. Declaring is now cheap: **one added name enters 10/10
+shapes, 7/7 prefixes and BOTH SIDES of the proof for one line**, driven twice on
+names invented for the purpose.
+
+**But it is a good buy only for DOTTED, INTERNALLY-UNDOTTED names, and the
+exclusion is the finding.** All five secrets this file names as unreachable fail
+the preconditions, and they fail in two different ways:
+
+- **`.npmrc`, `.netrc`, `.pgpass` fail on a TYPED LIST** — they are **one edit
+  from declarable.**
+- **`id_rsa` and `credentials.json` fail on SHAPE** — dot-less, or internally
+  dotted. **No edit repairs them**; the mechanism is that a declared name's own
+  leading dot is what rescues the whole prefix class.
+
+And the cost is measured for the first time: **133 ordinary source files refused
+for 2 genuine secrets.**
+
+**TWO MEASUREMENTS, NOT RULINGS.** There is a twelve-member prefix class; and
+**four separator conventions — `-`, `_`, `+`, `@` — open on EVERY declared name,
+including both that ship.** The `-` case is deliberate, because `.env-local` is a
+declared non-member. **The other three are simply undecided, and they are a
+DECLARATION question rather than a code one** — the single thing on this page you
+could close with one sentence.
+
+**THE SHARPER FORK, which replaces the one this section opened with:**
+
+> **Is a hand allowed to write anything about a secret except the declaration
+> itself?**
+
+Every round this lane lost, it lost on a **hand-maintained mapping sitting beside
+a declaration**. Counted at landing: the rule has **six axes and exactly one is
+derived**; the proof table is **26 generated / 18 typed, 41% a hand**; and the
+mark alphabet that F54 and F55 were both graded on has never been derived at all.
+
+**None of which says what a secret IS.** That sentence stands exactly as it did
+after round nine, and twelve rounds have not moved it.
 
 ### Q11 HOW AGGRESSIVE IS THE TRIPWIRE MEANT TO BE?
 
