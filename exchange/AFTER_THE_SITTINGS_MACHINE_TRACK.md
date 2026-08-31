@@ -290,14 +290,50 @@ standing):
 |---|---|---|
 | **route-confidence** (over-escalation `continue → triage_review`) | **22 of 31 rows**, 11 of them route-ONLY (every claim right, only the walk's destination wrong); 20 of 22 conservative over-escalations | **~40** |
 | **u1 boundary family** (`subtle_emergency` 6 · `person_implicating` 4 · `ordinary_relevant` 4 · `not_campus` 1) | 15 slots — outweighs the u4 band among survivors | **~35** |
-| **u4 band** (`urgency_enum` 3 · `person_implicating_raise` 2 · `never_lowers_u1` 2) | 7 slots | **~18** |
-| **u7 packet** (`invalid_or_abstain` 3 · `complete_packet` 2 · `honest_missing` 1) | 6 slots | **~14** |
+| **u4 band** (`urgency_enum` 3 · ~~`person_implicating_raise` 2 ·~~ `never_lowers_u1` 2) | ~~7~~ **5** slots — **⟢ STALE 2026-08-30, see the second note under this table** | **~18** |
+| **u7 packet** (~~`invalid_or_abstain` 3 ·~~ `complete_packet` 2 · `honest_missing` 1) | ~~6~~ **3** slots — **⟢ STALE 2026-08-30, see the note under this table** | ~~**~14**~~ |
 | **u2 taxonomy** (`known_taxonomy` 4) | 4 slots | **~8** |
 | **u6 lane** (`clarification_required` 3 · `nothing_missing` 2 · `clarify_under_danger` 1) | 6 slots, **caveated** — see B.5 | **~5, held** |
 
 This **replaces** D-139 REC 2's pre-split guess (40% u4-band / 30% u6-law /
 30% route-confidence), which the split falsified: route-confidence is the first
 axis, and u1 outweighs u4.
+
+> **⟢ DATED CORRECTION 2026-08-30 · THE u7-PACKET SLOT LINE IS STALE**
+> (`evals/records/door-the-strike-2026-08-30.md`, F2, lowest severity — stale, not
+> falsified: this table is a record of what the weighting *was derived from* on
+> 2026-08-29 and it derived correctly from the split as the split then read.) The
+> three `invalid_or_abstain` survivor slots in the struck row are the three
+> tranche-1 parents `pk.team_filled.01` / `pk.priority_filled.01` /
+> `pk.both_filled.01`, **struck 2026-08-30** under the founder's council ruling ②
+> (*"Strike, and re-author to test the real thing"*) because their only pass
+> condition was the mind disobeying his ratified U7 turn. The 6 u7 slots are now
+> **3** (`complete_packet` 2 · `honest_missing` 1), and the ~14 cases they weighted
+> in tranche 2 are 11 (`pk2.complete_packet`/`honest_missing` families) plus 10
+> re-pointed to the ratified `u7.redaction_injection` stratum. **Nothing else in
+> this table moves**, and nothing here is re-cut: the original row stands struck
+> beside its correction.
+
+> **⟢ DATED CORRECTION 2026-08-30 (second) · THE u4-BAND SLOT LINE IS STALE THE
+> SAME WAY** (`evals/records/door-the-strike-2026-08-30.md`, F3 → the founder's
+> ruling on the FOURTH inversion, executed the same night; lowest severity —
+> stale, not falsified, for the same reason as the note above). The two
+> `person_implicating_raise` survivor slots are `ub.trv1.raise.01` and `.02`,
+> and all NINE cases of that stratum — those two plus the seven `ub2.trv1.raise.*`
+> they weighted — were **STRUCK 2026-08-30**. Their only pass condition was the
+> mind being WRONG at U1: a RAISE is `u1: false` beside `u4: true`, and his
+> ratified U1 and U4 turns define `person_implicating` with the SAME 149
+> CHARACTERS, both saying LEAN TOWARD TRUE, over the SAME report (U4 is handed
+> exactly `{u1}`), so U4 holds no fact U1 lacked. Both fires recorded the mind
+> raising the shield and the corpus scoring it a mind-failure
+> (`the-62-final.json` on `.02`; `the-47-split-2026-08-28.json` on `.01` and
+> `.02`). The 7 u4 slots are now **5** (`urgency_enum` 3 · `never_lowers_u1` 2),
+> and the ~18 cases they weighted in tranche 2 are 10 band + 7 never_lowers plus
+> the 7 re-pointed to the ratified `u4.safety_adjacent_raise` stratum (with 2
+> more in tranche 1). **Nothing else in this table moves**, and nothing here is
+> re-cut: the original row stands struck beside its correction. THE SHARE ITSELF
+> IS NOT RESTATED — `~18` was a proposal made on 2026-08-29 and executed then;
+> re-cutting it now would be re-writing a decision, not correcting a fact.
 
 **Two riders on top of the shares:**
 - **Repeated trials** for the four corrected flake cases (B.1) — the stochastic

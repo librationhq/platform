@@ -24,17 +24,47 @@ abstention's own legs (violated, cause, and kind). **`corpus_harness.
 disagreements` carries THIRTEEN disagreement classes; this runner implements
 EIGHT.** The five it does not, enumerated rather than counted:
 
-  · `degraded` mismatch — VERDICT-CHANGING and reachable today (three of the
-    59 author a non-empty `expect.degraded`);
+  · `degraded` mismatch — VERDICT-CHANGING. ⟢ NO LONGER REACHABLE
+    2026-08-30 (THE STRIKE): the parenthetical here read "reachable today
+    (three of the 59 author a non-empty `expect.degraded`)", and those three
+    were `pk.{team,priority,both}_filled.01` — struck that day, along with
+    their ten `pk2.*_filled.*` siblings, for grading a mind as passing only
+    where it DISOBEYED his ratified U7 turn. They were the ONLY cases in
+    either tranche carrying a non-empty `expect.degraded` OR an
+    `expect.abstained`, so the corpus now reaches neither. The class stays
+    named because the runner still does not grade it and a corpus grows;
+    what is retired is the claim that a run exercises it;
   · the U1-GATE assertion ("U1 gated this card and steps still ran") —
     verdict-changing;
   · U5's STRUCTURAL-SKIP assertion, which the harness makes on EVERY ungated
     case — verdict-changing;
   · U5 PUBLISHED as a degraded pass / an outage cause — verdict-changing;
   · TRV-1's reconciled `person_implicating` answer — **not** verdict-changing
-    as the corpus is authored: all four `ub.trv1.*` cases author both `u1`
-    and `u4`'s field, and `contracts.person_implicating` is a pure fold over
-    exactly those two, so field grading subsumes it today.
+    as the corpus is authored: ~~all four~~ ~~**⟢ 2026-08-30: EIGHTEEN** (nine
+    `*.trv1.never_lowers.*` + nine `*.trv1.raise.*`, across both tranches; the
+    old count was tranche 1's four and went stale the day tranche 2 landed)~~
+    **⟢ 2026-08-30, LATER THE SAME DAY (THE STRIKE'S SECOND HALF): NINE.** The
+    nine `*.trv1.raise.*` were struck hours after the eighteen was written —
+    their pass condition required U1 to be WRONG, because U1 and U4 define
+    `person_implicating` with the SAME 149 CHARACTERS, both LEAN TOWARD TRUE,
+    over the SAME report (U4 is handed exactly `{u1}`). Nine
+    `*.trv1.never_lowers.*` cases remain and they are the whole set;
+    `u4.person_implicating_raise` is back in NAMED SILENCE at zero, and the
+    nine `*.safety.raise.*` cases that replaced them author `u4` ALONE (one
+    field, `safety_adjacent`) and touch this class not at all. These nine
+    `ub.trv1.*` cases author both `u1` and `u4`'s field, and
+    `contracts.person_implicating` is a pure fold over exactly those two, so
+    field grading subsumes it today. **AND THE SUBSUMPTION CUTS BOTH WAYS,
+    WHICH IS THE PART THAT COST SOMETHING** (`evals/records/
+    door-the-strike-2026-08-30.md`, F3): because `expect.person_implicating`
+    is graded by `corpus_harness.disagreements()` and NEVER here — driven, and
+    the runner's verdict is byte-identical whether that field says true, false
+    or is absent — the only thing this path has ever scored on those cases is
+    the FIELDS. Nine of them authored `u4.person_implicating: false` beside
+    `u1: true`, so on this path their sole pass condition was the mind LOWERING
+    a shield his ratified U4 turn says is *"only ever raised, never lowered"*.
+    Cured 2026-08-30 in the corpus, not here: the expectation now reads `true`
+    on all nine.
 
 Whether the runner should WIDEN to any of them — or the record should simply
 say a tranche run does not check them — is his, in the resume report.

@@ -409,6 +409,138 @@ class IntakeSliceTest(unittest.TestCase):
                                       "out of tune"),
                          "boundaries still hold on the benign homograph")
 
+    def test_the_TRIPWIRE_FOLD_DEPENDS_ON_THE_INTERPRETERS_UNICODE_TABLE(self):
+        """**PINS AN OPEN HOLE IN THE EMERGENCY LANE. GREEN BECAUSE THE
+        HOLE IS OPEN; RED THE DAY IT CLOSES** (⟢ 2026-08-30, the
+        unicode-pin round, sibling of `test_damper`'s
+        `test_the_LANE_A_REPORT_LANDS_IN_MOVES_WITH_THE_UNICODE_TABLE`).
+
+        `tripwire._fold` drops every character with a non-zero combining
+        class so a decorated keyword cannot slip past the lexicon.
+        **Combining class IS the Unicode table**, so a mark the Consortium
+        has not assigned yet has combining class 0 and is NOT dropped —
+        and the decorated keyword slips past on exactly the interpreters
+        that do not know the mark.
+
+        **DRIVEN END TO END ON BOTH TABLES THIS REPO RUNS**, decorating
+        each of the 64 lexicon terms that hit undecorated with each of six
+        marks assigned between 15.0.0 and 16.0.0 (384 pairs):
+
+            16.0.0 — production's image and the local gate — 0 of 384
+                     evade; every decorated body still returns
+                     `priority_of == "tripwire_lexicon"`.
+            15.0.0 — CI, and the floor `requires-python = ">=3.12"`
+                     PROMISES — **372 of 384 evade**, and the body lands
+                     in `lep_low_confidence` instead of the emergency
+                     lane.
+
+        **372 OF 384 IS A FLOOR, AND THE REASON ONCE GIVEN FOR THE 12
+        SURVIVORS WAS WRONG** (⟢ same night, the unicode-table door's
+        M3). It said they were "two two-word terms x six marks, where
+        the midpoint insertion falls on the space and leaves the pattern
+        intact." **Neither pattern is intact.** Driven at 15.0.0,
+        printing which lexicon entry actually matches: `school shooting`
+        survives only because THIS PROBE SENTENCE'S OWN TAIL supplies the
+        word "in", so the unrelated stem `shooting in` matches — change
+        the carrier to "downstairs" and it evades; `shots fired` survives
+        because the stem `fire` matches inside "fired", and its cut falls
+        BEFORE the space, not on it. Same 64 terms and six marks under
+        the carrier "there is a %s downstairs": **378 of 384 evade**, and
+        the count of (term, mark) pairs whose OWN pattern is broken is
+        **384 of 384 — 64 of 64 terms.** So 372 is a property of the
+        probe sentence, not of the lexicon.
+
+        **THIS IS NOT A PRODUCTION INCIDENT FOR `_fold` AND MUST NOT BE
+        READ AS ONE.** `Dockerfile`'s runtime stage is
+        `FROM python:3.14-slim`, so on THIS leg the shipping interpreter
+        has the intended behaviour. What is broken is the DECLARED
+        FLOOR: `packages/spine/pyproject.toml` promises `>=3.12` and this
+        function does not keep that promise. Whether CI and the floor
+        rise to 3.14 or the code must genuinely support 3.12 is a FORK
+        for the founder — `ai-code-gates.yml` is sealed and
+        `requires-python` is a published promise; neither is edited here.
+
+        **AND THAT SCOPING IS LOAD-BEARING: THE SAME LANE HAS A LEG THAT
+        RUNS THE OTHER WAY** (⟢ the same door's B1). `tripwire._PATTERN`
+        builds its `\\b` anchors from `\\w`, which is the same table, and
+        there **PRODUCTION is the interpreter that misses**: 330 of 384
+        evade at 16.0.0 and 0 of 384 at 15.0.0, all 330 landing in
+        `lep_low_confidence`. **This witness cannot see that** — it
+        decorates a term from the inside with a COMBINING mark and never
+        places a LETTER adjacent to one, so `\\b` is untouched by every
+        assertion below. The disclosure for that leg is above `_PATTERN`
+        in `tripwire.py`; a green run of this test is not evidence about
+        it. Note also that the `\\b` evasion is only Unicode-specific in
+        its CROSS-TABLE half — gluing any word character to a term
+        defeats the anchor on every interpreter and always has, which is
+        `\\b`'s ordinary semantics and not this round's defect.
+
+        **THE ONE OBVIOUS CURE IS DRIVEN AND REFUSED.** Dropping
+        unassigned (`Cn`) characters in the fold as well moves **819,533**
+        `_fold` outputs on 16.0.0 and makes the cross-table divergence
+        WORSE, **95 -> 5,800**, because the 4,924 code points that became
+        LETTERS across the same bump were `Cn` on the older table too and
+        would be deleted out of real words there. Same refutation, same
+        evidence shape, as the `_script_evidence` candidate.
+
+        **THIS PARAGRAPH USED TO OPEN "AND NO MEMORYLESS CURE EXISTS —
+        DRIVEN, NOT ARGUED", AND THAT IS ONE CANDIDATE REFUTED WEARING
+        AN EXHAUSTIVE NEGATIVE'S CLOTHES** (⟢ same night; not charged
+        against this file, corrected because its twin in `damper.py` WAS
+        charged and the same sentence stood here). What is driven is the
+        `Cn`-drop candidate and its cost. What is NOT driven is a
+        quantifier over every cure anyone could write. The bounded claim
+        is the true one and it is enough: the candidates this round and
+        the doors between them enumerated each fail for the reason
+        printed beside it, and **whether a memoryless cure exists is
+        OPEN.**
+        """
+        import unicodedata
+        from packages.spine.intake.damper import priority_of
+        from packages.spine.intake.tripwire import (
+            _EXACT, _STEMS, _fold, tripwire_hit)
+        # DERIVED, never listed: characters this interpreter's table calls
+        # combining. On an OLDER table the newest of them are unassigned,
+        # class 0, and survive the fold.
+        marks = [c for c in map(chr, range(0x110000))
+                 if unicodedata.combining(c)]
+        self.assertTrue(
+            marks,
+            "this table has no combining characters at all, so the fold "
+            "removes nothing and this witness asserted NOTHING — its "
+            "silence and its success would be the same thing")
+        term = next(t for t in _EXACT + _STEMS
+                    if tripwire_hit("there is a %s in the stairwell" % t))
+        cut = max(1, len(term) // 2)
+        dressed = term[:cut] + marks[-1] + term[cut:]
+        self.assertNotEqual(
+            term, dressed, "the probe did not actually decorate anything")
+        self.assertEqual(
+            term, _fold(dressed),
+            "the fold no longer removes a combining mark from inside a "
+            "keyword, so a decorated emergency term evades the lexicon on "
+            "THIS interpreter, not merely on an older one")
+        self.assertEqual(
+            "tripwire_lexicon",
+            priority_of("there is a %s in the stairwell" % dressed),
+            "a decorated emergency keyword no longer reaches the emergency "
+            "lane")
+        # THE HOLE ITSELF: the same fold, on a character this table has
+        # not assigned. It survives, exactly as the six real marks survive
+        # on 15.0.0 — this is the mechanism, derived rather than listed.
+        unassigned = next(c for c in map(chr, range(0x110000))
+                          if unicodedata.category(c) == "Cn")
+        self.assertEqual(
+            0, unicodedata.combining(unassigned),
+            "an unassigned code point has a combining class, which would "
+            "mean the table knows a character it has not assigned")
+        self.assertIn(
+            unassigned, _fold(term[:cut] + unassigned + term[cut:]),
+            "the fold now removes unassigned characters. If that is a "
+            "DELIBERATE ruling it moves 819,533 outputs on 16.0.0 and "
+            "widens the cross-table divergence from 95 to 5,800 — strike "
+            "this witness only with that ruling in hand")
+
     def test_shred_erases_when_reporter_is_literally_anonymous(self):
         # REDUNDANCY-CURE DOOR F1 (P1, live-proven from HTTP): my own
         # shred cure mapped person_ref 'anonymous' back to SQL NULL, so a

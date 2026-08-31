@@ -21,8 +21,10 @@
 #     this module may raise or refuse on volume.
 import pathlib
 import sys
+import unicodedata
 import unittest
 import uuid
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -1847,6 +1849,137 @@ class DamperTest(unittest.TestCase):
             damper.priority_of(at_floor), "lep_low_confidence",
             "above the floor the ratio is not being read at all — the "
             "control proves nothing about what the floor suppresses")
+
+    def test_the_LANE_A_REPORT_LANDS_IN_MOVES_WITH_THE_UNICODE_TABLE(self):
+        """**PINS AN OPEN HOLE. IT IS GREEN BECAUSE THE HOLE IS OPEN, AND
+        IT GOES RED THE DAY ANYONE CLOSES IT** (⟢ 2026-08-30, the
+        unicode-pin door's closing finding).
+
+        `_script_evidence` strips characters whose general category starts
+        with `S` and treats everything else above U+024F as script
+        evidence. **Category membership is the Unicode Consortium's, and
+        it ships with the interpreter.** So a code point the Consortium
+        assigns as a symbol answers one way on a newer table and the
+        opposite way on an older one — and that answer runs through
+        `_looks_lep_or_low_confidence` into `priority_of`, which decides
+        whether a member's report is queued `lep_low_confidence` or
+        `normal`. **Measured across the two tables this repo actually
+        runs — CI's pinned 3.12 ships 15.0.0, the local gate's 3.14 ships
+        16.0.0 — 744 code points flip, every one of them in the same
+        direction, and `priority_of` returns a DIFFERENT LANE for all
+        744.** Nothing in this tree reds on that, which is why this
+        witness exists.
+
+        **WHY IT USES `ucd_3_2_0` AND NOT A HARDCODED LIST OF THE 744.**
+        A list of 744 code points is memory: it is correct on the day it
+        is written and its staleness is silent, which is the species this
+        campaign struck out of `corpus_harness.py` the same night. Every
+        CPython ships a SECOND, frozen table for IDNA — `ucd_3_2_0` — so
+        the comparison is derived from the interpreter and runs
+        IDENTICALLY on 3.12 and on 3.14. **All three assertions below
+        hold on both interpreters**, which is the twin question
+        answered: a witness that is green here and never runs there is
+        the hole this one is about.
+
+        **AND THIS WITNESS DOES NOT SEE THE `\\b` LEG** (⟢ same night,
+        the unicode-table door's B1). `tripwire._PATTERN` builds its word
+        boundaries from `\\w`, the same table, and there PRODUCTION is
+        the interpreter that misses. This test pins `_script_evidence`
+        and never places a letter beside a lexicon term, so a green run
+        of it says nothing about that leg. Its disclosure is above
+        `_PATTERN` in `tripwire.py`.
+
+        **WHAT IT DOES NOT DO.** It does not cure the divergence. Every
+        shape that closes it moves verdicts on 16.0.0 — stripping `Cn`
+        alongside `S` moves 819,533 of them and makes the cross-table
+        divergence WORSE (744 -> 5,068), because the 4,924 code points
+        that became LETTERS between the two tables were `Cn` on the older
+        one too.
+
+        **THIS PARAGRAPH ONCE ADDED "AND ARE INDISTINGUISHABLE FROM THE
+        744 THERE BY ANY PROPERTY `unicodedata` OR `str` EXPOSES". RUN,
+        THAT IS FALSE FOR 622 OF THEM** (⟢ 2026-08-30, the unicode-table
+        door's M1 against the twin of this sentence in `damper.py`;
+        driven here rather than assumed, because the same claim stood in
+        three files). Over a 42-slot property vector at 15.0.0 the
+        825,345 `Cn` split into TWO classes on `east_asian_width`:
+
+            the 744          eaw 'N' 744 · 'W' 0
+            the 4,924        eaw 'N' 4,302 · 'W' **622**
+
+        So `east_asian_width` — a predicate the disclosure's own list
+        names — separates 622 of the 4,924 from every one of the 744.
+        **The refusal survives and the reason is the 4,302 that remain**:
+        no memoryless rule separates THOSE from the 744, they are 5.8x
+        the 744 on their own, and a `Cn` strip silences them with it. An
+        exhaustive negative is only worth what its enumeration is worth,
+        and this one had not been enumerated.
+
+        Choosing what an unassigned code point MEANS to the LEP floor is
+        a policy ruling and it is the founder's. This witness makes the
+        hole a fact a reader meets instead of an accident CI discovers.
+        """
+        old = unicodedata.ucd_3_2_0
+        # DERIVED, never listed: the first code point that is a symbol at
+        # whatever table this interpreter ships and was UNASSIGNED at the
+        # frozen one — the exact shape of the 744. No `None` default any
+        # more: it existed only to feed the dead guard below, and an
+        # empty sweep should raise here rather than carry a None into an
+        # assertion.
+        newly_symbol = next(
+            chr(cp) for cp in range(0x110000)
+            if unicodedata.category(chr(cp)).startswith("S")
+            and not old.category(chr(cp)).startswith("S"))
+        # **THE GUARD THAT USED TO STAND HERE COULD NOT FIRE, AND THIS
+        # CAMPAIGN'S WHOLE SUBJECT IS GUARDS THAT CANNOT FIRE** (⟢
+        # 2026-08-30, the unicode-table door's m4, fixed rather than
+        # excused). It was `assertIsNotNone(newly_symbol, "…its silence
+        # and its success would be the same thing")`. `ucd_3_2_0` is
+        # FROZEN, so "a symbol at the live table that was not one at UCD
+        # 3.2.0" exists on every interpreter that ships both tables,
+        # forever: the assertion was unfalsifiable. It was also
+        # unnecessary — the two LANE `assertEqual`s below demand
+        # OPPOSITE answers for one body, so tables that agreed would red,
+        # not go silent. The vacuity it feared was impossible twice
+        # over.
+        #
+        # **WHAT CAN GO STALE IS THE SHAPE OF THE PICK, AND THAT IS WHAT
+        # THIS ASSERTS INSTEAD.** The docstring claims `newly_symbol` has
+        # "the exact shape of the 744": a symbol NOW that the older table
+        # did not know AT ALL. `next()` only requires "not a symbol
+        # then", which a character assigned as a letter in 3.2.0 and
+        # RECLASSIFIED to `S` since would also satisfy — a different
+        # mechanism wearing this witness's name. This guard reads the
+        # LIVE table, so a future release that reclassifies an assigned
+        # character into `S` below this pick reds it. (Assigned→assigned
+        # category churn is real: the 15.0.0→16.0.0 bump moved U+1171E
+        # `Mn`→`Mc`.) Driven red by making `old.category` answer `Lo`.
+        self.assertEqual(
+            "Cn", old.category(newly_symbol),
+            "the first symbol at this table that was not one at UCD 3.2.0 "
+            "is a RECLASSIFIED assigned character, not a newly-assigned "
+            "one — so this witness is no longer the shape of the 744 it "
+            "claims to stand for, and its docstring is describing a "
+            "different mechanism than the one it drives")
+        # Eight ordinary English words, so the stopword ratio and the
+        # six-word floor both decide `normal` on their own. The ONLY thing
+        # that can move this body's lane is the script-evidence leg.
+        body = "the lights are out on the third floor " + newly_symbol
+        self.assertEqual(
+            "normal", damper.priority_of(body),
+            "a symbol is not language evidence (door F7) — if this reds, "
+            "the strip stopped removing symbols and every emoji-carrying "
+            "English report is now diluting W5-P2's LEP lane")
+        # THE SAME FUNCTION, THE SAME BODY, AN OLDER TABLE. Not a copy of
+        # the logic — `damper`'s own `unicodedata` name is re-aimed, so
+        # this drives the production function and cannot drift from it.
+        with mock.patch.object(damper, "unicodedata", old):
+            self.assertEqual(
+                "lep_low_confidence", damper.priority_of(body),
+                "the lane no longer moves with the table. If this reds "
+                "because `_script_evidence` was made table-independent, "
+                "THAT IS THE CURE — strike this witness and the disclosure "
+                "above `_script_evidence` with it")
 
     # ═══ F2 — THE CHANNEL VOCABULARY'S FOUR HOMES (2026-08-14) ════════════
     # A live P1 found at tip with no mutation needed: `0078` ratified
