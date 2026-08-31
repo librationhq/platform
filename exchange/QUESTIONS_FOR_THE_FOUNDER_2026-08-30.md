@@ -408,3 +408,74 @@ choice**. It was not built.
 **NO RECOMMENDATION.** (i) and (iii) are both coherent and the difference between
 them is a house rule about how engineers may write a safety control — **which is
 yours and not this hand's.**
+
+---
+
+## ROUND 7 — ADDED 2026-09-01
+
+### Q13 ⓒ WHAT MAKES A PAST NUMBER CHECKABLE
+
+**Report-only. No option taken, nothing built.** This one is small to fix and it
+governs how every measurement this campaign has published ages.
+
+`crucible/check_census.py` carries a discipline it wrote for itself after losing
+a baseline to a scratchpad: *"a baseline in a scratchpad does not survive a
+session; **a sha here does**."* It has been followed. It does not work.
+
+**Driven over all 3,081 blobs in this repository's object database, with no
+filter.** The file names **eight** shas. **Two resolve. Six do not.** And the
+split is not luck:
+
+> **Every sha that resolves names a file that was COMMITTED. Every one that does
+> not names an uncommitted intermediate state.**
+
+The proof cell is the one that removes any doubt about filenames or paths:
+**`d66e69b5…` is a sha of *this very file*, and it resolves — because that state
+was committed.** A different state of the same file, at the same path, does not.
+It is committedness and nothing else.
+
+**So the promise was half-kept, and the wrong half.** The sha survives; the
+object it points at does not. **Naming a hash costs a line and returns nothing.
+Committing the artifact costs a commit and returns everything.** The remedy is
+not more hashes.
+
+**Two precisions, because they change what you would decide:**
+
+- The file's own state is **one committed *state*** — one distinct blob across
+  two commits, one of them on `main`. Not "one commit."
+- **`git add` alone already reaches the object database**, so a staged blob is
+  retrievable too. **Commit is the right remedy because it is the DURABLE one**,
+  not because it is the only one that works.
+
+**And a correction to a number of ours that may already have reached you.** An
+earlier door reported the count of returnable figures as **ZERO**. It is **two**.
+That door's sweep was silently scoped to blobs between 340 and 400 KB — it
+opened **17 of 3,081**, in a band where a 25,532-byte file could never appear —
+and its enumeration missed a sha its own paragraph had already hashed. **The
+correction matters more than the arithmetic: it changes the ask from "your
+evidence is unverifiable" to "your evidence is verifiable exactly where you
+committed it."**
+
+**The question:**
+
+> **Does a checkable past number require COMMITTING the artifact it was measured
+> on, rather than naming its hash?**
+
+- **A — yes, and it becomes a rule.** Every round that publishes a measurement
+  commits the artifact it measured. Cost: one commit per round, and repository
+  weight — this file alone is ~376 KB per state.
+- **B — no; a hash is enough, and the numbers that cannot be returned to are
+  accepted as testimony and marked as such.** Cost: nothing to build, and the
+  file stays honest by labelling rather than by proving.
+- **C — narrower: commit only the artifact behind a number a later round is
+  expected to CHECK**, and mark the rest as testimony. Cost: someone must judge
+  which is which, each round, and that judgement is exactly the kind this
+  campaign has repeatedly got wrong.
+
+**NO RECOMMENDATION.** What this hand will say is only what it measured: the
+discipline as written buys the *appearance* of checkability, and the appearance
+is what let it go unexamined for thirteen rounds.
+
+**And one thing not to do, on which every round agrees:** *do not delete the
+historical figures.* They are this campaign's evidence. The defect is that they
+are unattributed, not that they are present.
