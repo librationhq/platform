@@ -17121,3 +17121,87 @@ arc, which was committed as `7bba82d` and came back RED on CI — `shard 3 of 6`
 one constant, `UNICODE_TABLE` pinned against `unicodedata.unidata_version` on an
 interpreter CI does not run. That commit has been unwound to the working tree and
 re-lands with its cure. The banner stands as written; only its landing moved.
+
+---
+
+**THE CENSUS TOOTH — `crucible/check_census.py`, twelve maker rounds and twelve
+doors, landing 2026-08-31 at sha `d66e69b5…` (376,224 bytes / 6,004 lines,
+`--self-test` 189 pass / 0 fail).** The lane began as one finding and became
+twelve consecutive ways a *name* can be wrong about a secret. Nine were failures
+of REACH — the same bytes reachable by a path the stop did not hold (symlinked
+file, hard link, out-of-tree link, pruned-directory link, named path, glob, a
+`.env` directory, a case-variant on a case-insensitive volume, a symlinked
+directory). **F54 was a different class — different bytes under a name the
+declaration never held** (`.env.local`, because `SKIP_SUFFIXES` used `endswith`
+and so generalised left and not right). **F55 was the same class one axis over**
+(`.env~`, the editor backup: `SKIP_STEM in c.split('.')` needs `env` as a whole
+dot-component and `'.env~'.split('.')` is `['', 'env~']`). **F56 was that cure
+left half-finished** — `SKIP_NAMES` held two names and `SKIP_STEM` was a scalar,
+so the mark axis was repaired for both names and the dot axis for only `.env`,
+and `.envrc.local` walked through. In every one of the three, `--derive grep`
+was a live character-by-character prefix oracle at exit 0.
+
+**What shipped, and it is one line each.** The **un-derive** —
+`parts += [c.split(' ', 1)[0].strip('~#') for c in parts]` — which strips the
+derivation marks off a candidate and tests the *base name* against the
+declaration, `SKIP_NAMES` and `SKIP_STEM` byte-unchanged; and **`SKIP_STEMS =
+{n.lstrip('.') for n in SKIP_NAMES}`**, which makes the dot axis uniform over
+the declaration so a third declared name inherits both axes with no hand. The
+component separator is written down as **the dot alone**; `~ # space` are
+reclassified as *derivation marks*. Post-cure the oracle is refused at exit 1
+with the refusal byte-identical for a nonsense needle and a real key.
+
+**FINDINGS STILL OPEN AT LANDING, all graded non-FATAL by the twelfth door, and
+none of which touches a guard, a behaviour, or a reach claim:**
+
+**F61 (MODERATE) — four self-test totals minted this round are stale by exactly
+the one row this round added.** The artifact prints `.secrets` 188/0 and
+`.npmrc`/`id_rsa`/`credentials.json` 187/1; driven on the shipped sha in four
+isolated roots they are **189/0 · 188/1 · 188/1 · 188/1**, wrong-counts 0/1/4/6.
+They are the previous round's baseline numbers. **Nothing asserts them**, the
+maker's own record carries them correctly, and the sentence they support — *one
+choice in four passes* — is unaffected.
+
+**F62 (MODERATE) — the row that replaced the twelve-name list can go silent in
+its reported half, three lines above the row that names that species.** The
+`say(...)` asserts only that the shape equals its five fixture cells; the
+`os.walk(ROOT)` lives entirely in the `got=`. Three sabotages — a nonexistent
+root, dropping every file, descending nothing — each returned **189/0 and "0
+distinct names refused"** where a control on the same tree returned three names.
+**And the row reports `0 ordinary source files` on this repo, so the quantity the
+deleted 25 lines priced — 135 occurrences across 12 files in four roots — was
+DELETED, NOT CONVERTED**: the over-refusal cost lives outside `ROOT`. The
+mitigations are real and are stated at full strength in the file: the design is
+disclosed verbatim, the `got=` says *under ROOT*, the asserted half cannot go
+silent (driven red both ways), and a recomputed `got=` cannot go stale.
+
+**MINOR** — the artifact names one compare population `98` and then `99`
+twenty-three lines later (inherited, not minted; both shas derive 98) · *"only a
+prefix spelled entirely from the mark alphabet survives"* is a false universal
+with two counterexamples, **direction-safe because it understates its own
+guard** · and the founder ruling's *"three of the five"* is **five of five**.
+
+**OWED, and named by both the maker and the twelfth door: the 21-name path-site
+census table is the next site for a row.** It is the same species as the
+twelve-name list — a hand-typed inventory nothing asserts — but it is correct
+today, and the twelfth door's independent re-derivation *used* all 21 digits as
+its control, validating a fresh implementation and catching a labelling nit that
+the aggregate `57` could not have supported. The maker declined to cut it to
+meet its own stated prose standard and reported the miss instead: **prose +16
+where the charge was that it must fall.** The trend reversed — ratio
+1.7927→1.7765, share 62.53%→62.34%, gross churn out 70→106, marginal 7.0:1→0.57:1
+— **the level did not.**
+
+**MEASUREMENTS, NOT RULINGS, carried for the founder's desk:** a twelve-member
+prefix class; and **four separator conventions (`-`, `_`, `+`, `@`) that open on
+EVERY declared name, including both that ship.** Whether those spellings should
+be held is a declaration question and not a code one. Two forks reached the
+founder from this lane and **neither has been taken and neither has been built**:
+*is a hand allowed to write anything about a secret except the declaration
+itself?*, and the changed price on a longer list — a good buy now for **dotted,
+internally-undotted** names (an added name enters 10/10 shapes, 7/7 prefixes and
+both sides of the proof for one line), at a cost the lane finally measured:
+**133 ordinary source files refused for 2 genuine secrets**, and five of the five
+secrets this file names as unreachable still fail the preconditions — two on a
+typed list, one edit from declarable, and two on shape, repairable by no edit at
+all.
