@@ -172,6 +172,214 @@ _TYPOGRAPHIC = str.maketrans({
 })
 
 
+# **THIS FUNCTION'S ANSWER DEPENDS ON WHICH UNICODE TABLE THE
+# INTERPRETER SHIPS, AND THE TREE RUNS TWO OF THEM** (⟢ 2026-08-30, the
+# unicode-pin door's closing finding — an OPEN hole, disclosed here
+# rather than in a report, and NOT cured; see the ruling at the end).
+#
+# `unicodedata.category` is the Unicode Consortium's table, shipped with
+# CPython. `ai-code-gates.yml` pins python-version 3.12, which ships
+# **unidata 15.0.0**; the local gate runs 3.14, which ships **16.0.0**.
+#
+# **THIS IS NOT A PRODUCTION INCIDENT FOR THIS FUNCTION, AND SAYING SO
+# ACCURATELY MATTERS MORE THAN MAKING IT SOUND URGENT.** `Dockerfile`'s
+# runtime stage — the last `FROM`, the one carrying the `uvicorn` CMD —
+# is `FROM python:3.14-slim`, so on THIS leg the SHIPPING interpreter
+# is on 16.0.0 and already has the behaviour door F7 intended. CI is
+# the only environment on 15.0.0.
+#
+# **THAT SENTENCE IS TRUE OF `_script_evidence` AND WAS ONCE READ AS A
+# REASSURANCE ABOUT THE WHOLE INTAKE PATH** (⟢ same night, the
+# unicode-table door's B1). It is not one. `tripwire._PATTERN`'s `\b`
+# leg — the first branch of `priority_of` below, and the emergency
+# lane — runs the OTHER WAY: there PRODUCTION is the interpreter that
+# misses, for 5,026 code points, and CI cannot see it. Read the sweep
+# lower in this block before taking any sentence here as a statement
+# about the lane rather than about this function.
+#
+# **What the divergence below convicts is the
+# DECLARED SUPPORT FLOOR**: `packages/spine/pyproject.toml` promises
+# `requires-python = ">=3.12"`, and this function does not keep that
+# promise. Whether CI and the floor rise to 3.14 or the code must
+# genuinely support 3.12 is a FORK for the founder; `ai-code-gates.yml`
+# is sealed and `requires-python` is a published promise, so neither is
+# edited from here.
+#
+# Driven on both, over all 1,114,112 code points, through this function:
+#
+#     _script_evidence(c) is TRUE for  1,106,017 code points at 15.0.0
+#                                      1,105,273 code points at 16.0.0
+#     difference: 744, ALL in one direction (TRUE at 15.0.0, FALSE at
+#     16.0.0). Their category at 16.0.0: So 742 · Sm 2. Their category
+#     at 15.0.0: Cn 744 — every one UNASSIGNED. First few: U+2427-2429
+#     (SYMBOL FOR DELETE …), U+2FFC-2FFE (IDEOGRAPHIC DESCRIPTION …).
+#
+# An unassigned code point cannot be recognised as a symbol, so it is
+# not stripped, so `ord(c) > 0x24F` reads it as script evidence. That
+# runs through `_looks_lep_or_low_confidence` into `priority_of`:
+# **`priority_of("… " + c)` returns `normal` on 16.0.0 and
+# `lep_low_confidence` on 15.0.0 for all 744 of them.** A member's
+# report lands in a different lane depending on which Python ran the
+# intake, and nothing in this tree reds. `test_damper`'s
+# `test_the_LANE_A_REPORT_LANDS_IN_MOVES_WITH_THE_UNICODE_TABLE` is the
+# witness; it derives the comparison from `unicodedata.ucd_3_2_0`, the
+# frozen second table every CPython carries, so it runs identically on
+# both interpreters instead of being green on one and unrun on the other.
+#
+# **THE DIRECTION CONVICTS IT AGAINST DOOR F7's OWN INTENT** stated
+# above: an emoji "is NOT language evidence, and flooding the LEP lane
+# with ordinary mobile-typed English dilutes the very floor W5-P2
+# built." On CI's older table those 744 symbols do exactly that
+# dilution. **16.0.0's behaviour is the intended one; CI runs the other.**
+#
+# **THE RULING, AND WHY NOTHING WAS CHANGED HERE.** The obvious cure —
+# strip `Cn` alongside `S`, on the ground that an unassigned code point
+# is not language evidence either — was driven on both tables and it is
+# REFUSED, on two counts:
+#
+#   1. It moves **819,533** verdicts on 16.0.0, the blessed table. That
+#      is a policy change about what an unassigned code point MEANS to
+#      the LEP floor, and that ruling is the founder's.
+#   2. **It makes the defect worse at the very thing it targets.**
+#      Cross-table divergence, measured bare-character over the whole
+#      plane: current `strip S` **744** · `strip S + Cn` **5,068** ·
+#      `strip nothing` **0** (but that moves 8,487 verdicts on 16.0.0
+#      and undoes door F7 outright) · `allowlist letters+marks` **4,936**
+#      — where "letters+marks" is stated exactly, because it was once
+#      only a label: KEEP `c` iff `c.isalpha() or combining(c)`, drop
+#      everything else, then the same `combining or ord > 0x24F` test.
+#      That definition gives TRUE for 141,760 at 16.0.0 and 136,824 at
+#      15.0.0; **141,760 − 136,824 = 4,936.**
+#      The reason is that 4,924 code points became LETTERS across the
+#      same bump and were `Cn` on the older table too; stripping `Cn`
+#      silences those as well, and there are 6.6x more of them.
+#
+# **AND NO MEMORYLESS CURE WAS FOUND THAT CONVERGES THE OLDER TABLE
+# ONTO THE NEWER ONE — which is a smaller claim than "none exists", and
+# the smaller one is the one that was driven.** At 15.0.0 the 744 are
+# property-indistinguishable from the overwhelming majority of
+# unassigned code points, so any rule that catches them catches all
+# `Cn`; only a hardcoded list of 744 could do
+# better, and that is memory whose staleness is silent — the exact
+# species struck out of `corpus_harness.py` the same night. The class is
+# closed by ONE table running everywhere, not by a predicate here.
+#
+# **THIS PARAGRAPH ONCE SAID "DRIVEN, NOT ARGUED" AND THE ENUMERATION
+# IT DESCRIBED HAD NOT BEEN RUN** (⟢ same night, the unicode-table
+# door's M1). It claimed the 744 *"collapse into exactly ONE
+# property-class … shared with the other 824,601 unassigned code
+# points."* Run — a 42-slot vector over all 825,345 `Cn` at 15.0.0:
+# category, combining, bidirectional, east_asian_width, mirrored,
+# decomposition, name-exists, numeric/digit/decimal, the nine
+# `str.is*`, `isidentifier`, `isascii`, `swapcase`, whether each of
+# lower/upper/casefold/NFC/NFD/NFKC/NFKD is identity, the four
+# `is_normalized` forms, and the nine `ucd_3_2_0` predicates:
+#
+#     distinct property-classes among ALL 825,345 `Cn`: **TWO**
+#        764,241  first U+0378   |   61,104  first U+FA6E
+#     what separates them: **east_asian_width** ('N' vs 'W') — and its
+#        `ucd_3_2_0` twin. A predicate THIS FILE'S OWN LIST NAMES.
+#     the 744: all 744 in the U+0378 class, 0 in the other.
+#     **THE CLASS MINUS THE 744 = 763,497**, not 824,601. That figure
+#        was `825,345 − 744`, i.e. ALL other `Cn` — which is not the
+#        same thing as THE CLASS.
+#
+# **THE CONCLUSION SURVIVES AND THE SENTENCE DID NOT.** `east_asian_width`
+# isolates nothing here — it splits `Cn` into two blocks, and the 744
+# sit inside the larger one with 763,497 companions — so no memoryless
+# rule separates them and the refusal above is untouched. But an
+# enumeration is only a proof once it is run, and this one was written
+# as though it had been. It is an exhaustive negative, printed unhedged,
+# in the paragraph carrying this file's central refusal, and offered as
+# the part a reader would not re-derive. The round that wrote it had
+# retracted one exhaustive negative in another file the same night.
+#
+# **AND RUNNING IT COST A SECOND SENTENCE, IN A THIRD FILE.**
+# `test_damper`'s witness said the 4,924 newly-lettered code points
+# "are indistinguishable from the 744 there by any property
+# `unicodedata` or `str` exposes." At 15.0.0 the 744 are `eaw 'N'`
+# 744 / `'W'` 0, and the 4,924 are `'N'` 4,302 / **`'W'` 622** — so the
+# same predicate separates 622 of them. **The cost argument survives on
+# the 4,302 that it does not separate**, still 5.8x the 744 and still
+# silenced by any `Cn` strip. Corrected in that file, with the drive.
+#
+# **THE REST OF THE INTAKE PATH — AND THE FIRST SWEEP THAT PRODUCED
+# THIS LIST WAS THE WRONG SHAPE** (⟢ same night, the unicode-table
+# door's B1). It read *"SWEPT RATHER THAN ASSUMED — TWO CLEAN, TWO
+# NOT"*, over a list of five. **It asked which FUNCTIONS call
+# `unicodedata`. The question it needed was which EXPRESSIONS read the
+# table** — and `\b` is not a `unicodedata` call, so no sweep shaped
+# like a grep for the module's name could reach it. It missed a leg in
+# the emergency lane, in a file it had open in the same minute, whose
+# divergence is the very number it printed two functions below.
+#
+# **RE-SWEPT BY PREDICATE.** AST walk over every `str`/`bytes` literal
+# under `packages/spine/` outside `tests/`, matching the regex classes
+# that read this table (`\b \B \w \W \s \S \d \D`) — **10 literals in 4
+# files**. In a `bytes` pattern each is ASCII-only and table-independent;
+# in a `str` pattern each is not:
+#
+#     pii.py x4 (`rb"…"`)                    bytes  — table-INDEPENDENT
+#     proof/tsa.py `r"\s*[0-9a-fA-F]{4} - "`  str   — MEASURED, clean
+#     damper.py `_SPACE = r"\s+"`             str   — MEASURED, clean
+#     damper.py `_PUNCT_EDGE = r"^\W+|\W+$"`  str   — DIVERGES, 5,004
+#     tripwire.py `_PATTERN`'s `\b` x3        str   — DIVERGES, 5,026
+#
+#   `\s` is **29 code points on BOTH tables, sha-identical over the
+#   sorted set** — so the two `\s` legs are clean by measurement, not by
+#   assumption. `\w` is 142,940 at 16.0.0 against 137,936 at 15.0.0:
+#   **the 5,004.** `\d` is 760 against 680: the 80 newly-`Nd` inside it.
+#
+# **THE LIST, CORRECTED — EIGHT LEGS: THREE CLEAN, FOUR NOT, ONE
+# CONTINGENT.** The old header said *"TWO CLEAN, TWO NOT"* over a list
+# of five and the arithmetic never closed. Six bullets follow and two of
+# them carry two legs each; every leg is counted into exactly one of the
+# three words, so 3 + 4 + 1 = 8 and this header closes.
+#
+#   · `_ignorable` is table-INVARIANT across these two: **426** code
+#     points on both. Clean. (The 426 is the WHOLE function, not the
+#     `category(c) == "Cf"` leg the old parenthetical named — `Cf` is
+#     170 on both tables, and the other 256 are the variation selectors
+#     at U+FE00-FE0F and U+E0100-E01EF. One third of a definition was
+#     standing in for all of it.)
+#   · `_SPACE` and `proof/tsa.py`'s hexdump matcher read `\s`.
+#     **Clean, measured: 29 on both.**
+#   · **`tripwire_hit` HAS IT TWICE, AND ITS STAKES ARE THE HIGHEST HERE
+#     — it is the FIRST branch of `priority_of` below.**
+#     (a) `tripwire._fold` diverges for 95 code points; decorating a
+#     keyword from the INSIDE, **372 of 384 (term, mark) pairs evade at
+#     15.0.0 and 0 of 384 at 16.0.0** — and that 372 is a FLOOR of the
+#     probe sentence, 378 under another carrier.
+#     (b) **`_PATTERN`'s `\b`, WHICH THIS LIST ONCE MISSED, AND WHICH
+#     RUNS THE OTHER WAY: 330 of 384 evade at 16.0.0 — the interpreter
+#     that SHIPS — and 0 of 384 at 15.0.0**, all 330 landing in
+#     `lep_low_confidence`. Whole plane, 5,026. Both disclosed at
+#     `tripwire.py`, above `_fold` and above `_PATTERN` respectively.
+#   · `combining()` itself moved for 12 code points, all at U+0897 or
+#     above, every one masked by the `ord(c) > 0x24F` test beside it —
+#     so that masking is contingent, not structural.
+#   · **`content_key` BELOW HAS THE SAME DEFECT AND ITS OUTPUT IS
+#     PERSISTED.** See the note on that function: **5,030** code points
+#     produce a different digest on the two tables — of which 5,004 are
+#     that same `\w` class, the identical set, reached through `\W`.
+#   · **`reasons.has_visible_character` has it too, with the widest
+#     blast radius here**: it reads `str.isprintable()`, False for
+#     unassigned and True for an assigned symbol — TRUE for 154,809
+#     code points at 16.0.0 against 148,997 at 15.0.0, a **5,812**-code-
+#     point divergence, all in one direction. It gates `_validate` here
+#     and the rest of the tree: `has_visible_character(` appears **63**
+#     times outside its own `def`, **58** of them outside `tests/`,
+#     including `api/oidc`'s subject check
+#     (`if not isinstance(subject, str) or not has_visible_character(subject)`).
+#     The earlier note said *"~60 call sites"*, which was a true
+#     approximation of a countable thing. Named, measured, NOT cured
+#     here: different file, separable ruling.
+#
+# **WHAT THIS SWEEP STILL DOES NOT COVER**, said rather than implied:
+# it is a sweep of REGEX word classes. `locale`, `str.format`,
+# `encode('idna')`, collation and every other library that reads the
+# same table without naming it are outside it. The predicate list is
+# the right shape; this instance of it is not yet exhaustive.
 def _script_evidence(text: str) -> bool:
     t = text.translate(_TYPOGRAPHIC)
     t = "".join(c for c in t
@@ -380,6 +588,60 @@ def content_key(text: str) -> bytes:
     precisely why the structural rate limit exists alongside it. This
     clause is the cheap first line; the cap is the backstop.
     """
+    # **THIS DIGEST MOVES WITH THE UNICODE TABLE, AND UNLIKE THE LANE
+    # ABOVE IT IS WRITTEN TO THE DATABASE** (⟢ 2026-08-30, the
+    # unicode-pin door's closing finding, swept here; OPEN, not cured —
+    # the ruling is in the block above `_script_evidence`). Driven on
+    # both tables this repo runs, appending each of the 1,114,112 code
+    # points to one body: **5,030 produce a different key at 15.0.0
+    # (CI's pinned 3.12) than at 16.0.0 (the local gate's 3.14)**, and
+    # the divergence runs through TWO channels, not one:
+    #   · `_PUNCT_EDGE`'s `\W` class, which is `str`'s word-character
+    #     table: **5,004** code points change class between the two. An
+    #     unassigned trailing code point is stripped as punctuation;
+    #     the same code point, once assigned, is kept. The 5,004 are
+    #     **4,924 that became LETTERS plus 80 that became DIGITS
+    #     (`Nd`)** — `\w` is alphanumerics, so both halves move it.
+    #   · **NFKC alone, for 26 code points — NOT "casefold, for 26
+    #     newly-CASED letters"** (⟢ same night, the unicode-table door's
+    #     m1: the count was right, the noun was wrong, in a round about
+    #     letterhood). They are U+1CCD6-U+1CCEF, OUTLINED LATIN CAPITAL
+    #     LETTER A..Z, **category `So` at 16.0.0 — symbols, not letters
+    #     — and `Cn` at 15.0.0. NONE of them is cased on either table**
+    #     (`casefold(c) != c` holds for 0 of 26 at both). The channel is
+    #     NFKC on its own: `NFKC(U+1CCD6)` is `'A'` at 16.0.0 and the
+    #     unchanged code point at 15.0.0, so `.casefold()` downstream
+    #     meets an ASCII capital on one table and a symbol on the other.
+    #
+    # **THAT 5,004 IS THE SAME SET `tripwire._PATTERN`'s `\b` READS, AND
+    # THIS NOTE HELD IT FIRST** (⟢ the same door's B1). `\b` is the edge
+    # of `\w`; `\W` is its complement; one class, one flip set. Driven
+    # both ways, the sorted flip sets are byte-identical — sha256
+    # `3f940e4e…` for the `\w` class and for `\bgas\b` alike, and that
+    # 5,004 is a strict subset of this function's 5,030, the remainder
+    # being exactly the 26 above. **The measurement that convicted the
+    # emergency lane was printed here, against this function, and not
+    # carried one file over.** It is carried now, in both directions.
+    #
+    # **The consequence is not a wrong answer, it is a MISSED MATCH that
+    # persists**: a key written by one interpreter and looked up by
+    # another never collides, so the burst throttle silently stops
+    # counting a repeat across a Python upgrade. Nothing reds on it.
+    # **THE EXPOSURE IS OBSERVED, NOT REASONED, AND IT IS BOUNDED BY A
+    # CLOCK.** The digest is the primary key the burst count collides
+    # on: `0011_content_keys.sql` declares
+    # `PRIMARY KEY (tenant_id, source_channel, content_key)` and
+    # `record_content_key` below counts through `ON CONFLICT` on exactly
+    # that key. **The one bound this note used to leave unstated is the
+    # CLOCK**: `record_content_key` writes
+    # `expires_at = now() + make_interval(secs => BURST["window_seconds"])`
+    # and `window_seconds` is **60**, pushed out again on every hit. So a
+    # mixed-interpreter deployment loses burst collapse only for as long
+    # as the burst itself lives — at most 60 seconds of silence per key,
+    # not indefinitely. That narrows the blast radius without touching
+    # the mechanism, and it is a bound the earlier note reasoned toward
+    # and never stated.
+    #
     # CASEFOLD FIRST. `"İ".casefold()` is `i` + U+0307, a COMBINING
     # mark — so a strip that ran before casefold left casefold's own
     # output untouched and `İstanbul` never matched `istanbul`.

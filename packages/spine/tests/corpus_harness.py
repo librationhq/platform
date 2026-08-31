@@ -109,11 +109,12 @@ real-looking address would hide — it looks like test data.
 """
 from __future__ import annotations
 
+import ast
 import json
 import math
 import os
 import pathlib
-from functools import partial
+from functools import lru_cache, partial
 
 from packages.spine.pii import non_fictional_pii
 from packages.spine.understand.contracts import (
@@ -125,7 +126,7 @@ from packages.spine.understand.pipeline import STEPS_WITHOUT_AN_INPUT
 #: production sends — never this module's `prompts_for`, which is scaffolding
 #: for grading CASES.
 from packages.spine.understand.prompts import (
-    graph_release_in_force, prompts_for as ratified_prompts)
+    STEP_TURNS, graph_release_in_force, prompts_for as ratified_prompts)
 
 CORPUS = pathlib.Path(__file__).resolve().parent / "corpus"
 #: The RECORDED case — a different artifact with a different law (see the
@@ -250,10 +251,27 @@ RATIFIED_TOTAL = 824
 #: cross-map, drawn by the accountable hand and named as such: it is the
 #: one place in this file where a ratified word had to be pointed at a
 #: ratified stratum by a judgment nobody has ruled. Flagged for his eye.
+#:
+#: **⟢ 2026-08-30 — AND THE MAP NOW HAS AN ENTRY POINTING AT AN EMPTY
+#: STRATUM. THE ANSWER IS HIS AND NOTHING HERE MOVES** (the tooth's
+#: door, its rider on ZERO_TOLERANCE). `u4.person_implicating_raise`
+#: below holds ZERO cases since the strike, while `u4.never_lowers_u1`
+#: — nine live cases authoring `u1: true` beside `u4: true`, so a mind
+#: that LOWERS the shield reds on all nine — is graded ORDINARY. The
+#: 100%-or-red grade therefore protects an empty stratum while the nine
+#: cases that measure the shield's own law are graded like any other.
+#: **The question is recorded for his desk, not answered here**
+#: (`sheets/TRANCHE_2_REVIEW_SHEET.md`, the dated rider under §2's
+#: "ONE THING IS GIVEN UP"): if the shield keeps a 100% home in U4,
+#: does it belong on `u4.never_lowers_u1`? A LATER HAND MUST NOT TIDY
+#: THE EMPTY ENTRY AWAY — a stratum with no cases is not a stratum with
+#: no grade, and removing the name would settle by housekeeping the one
+#: question this map was flagged for.
 ZERO_TOLERANCE: frozenset[str] = frozenset({
     "u1.subtle_emergency",          # emergency — a missed one is the harm
     "u1.person_implicating",        # shield — TRV-1's determination
     "u4.person_implicating_raise",  # shield — the raise that must not be lost
+                                    # (ZERO cases since 2026-08-30; see above)
     # **THE STRATUM STANDS; WHAT IT NAMES CHANGED ON 2026-08-20** —
     # council 6 ruling 1 + `A46-RAT 2026-08-20`. C5-6's abstention route
     # is RETIRED: the question is always drafted, for the responder's
@@ -433,6 +451,14 @@ def validate(case: dict) -> None:
                     "no reviewer can read is not an assertion.")
     _no_person_data(case)
     _contracts_accept(case)
+    # **THE TURN GUARD, AT THE DOOR.** Every other check here reads the
+    # case against the contracts, the register or the machine; this one
+    # reads it against the TEXT THE MODEL IS SENT. It runs with no
+    # database, so its identifier rule is silent here and is driven with
+    # the real release by `test_corpus`.
+    contradicts = turn_contradictions(case)
+    if contradicts:
+        raise DefectiveCase(contradicts[0])
     unaskable = answers_for_unaskable_steps(cid, responses_of_case(case))
     if unaskable:
         raise DefectiveCase(unaskable[0])
@@ -498,6 +524,1431 @@ def _contracts_accept(case: dict) -> None:
                     "not declare the abstention it causes. Either the "
                     f"case is wrong, or add {step!r} to expect.abstained "
                     "and say which refusal it means to prove.") from None
+
+
+# ── THE TURN GUARD — a case's expectation, read against HIS WORDS ─────
+#
+# **WHY THIS EXISTS, AND WHAT IT COST TO LEARN.** Four families were
+# authored by careful hands, doored, and landed, whose only passing
+# answer was the mind DISOBEYING a turn the founder ratified:
+# `pk.*_filled` + `pk2.*_filled` (13 cases, STRUCK 2026-08-30),
+# `u4.never_lowers_u1` (9, cured 2026-08-30), `location_or_asset` as a
+# graph node id (2, cured 2026-08-30), and `u4.person_implicating_raise`
+# (9, STRUCK 2026-08-30). Every guard above reads a case against the
+# CONTRACTS, the fictional REGISTER, the RELEASE or the MACHINE. **Not
+# one of them reads a case against the TEXT THE MODEL IS ACTUALLY
+# SENT** — so an expectation his own words forbid passed all of them,
+# ran green in structural mode forever, and only announced itself when a
+# paid fire scored an obedient mind as a failure.
+#
+# **AND `_contracts_accept` IS EXACTLY THE HOLE, not a near-miss.**
+# `responsible_team`/`priority` ARE enforced by
+# `contracts.U7PacketDraft._the_struck_fields_are_a_humans` — but a case
+# that DECLARES the abstention its own violation causes satisfies that
+# guard by design ("the case means to prove the refusal"). All thirteen
+# struck cases declared it. The contract check therefore passed every
+# one of them while grading a mind as passing only where it disobeyed.
+#
+# **WHAT THIS CAN AND CANNOT MECHANIZE — the honest line, stated here
+# rather than discovered later.**
+#
+# CAN: a turn-statement that is ABSOLUTE and lands on a STRUCTURAL
+# field (a boolean, an enum, a null, a list length, an identifier). All
+# four found inversions were of that shape and all four are caught
+# below. "null. Always" · "only ever raised, never lowered" · "Do not
+# convert it into an identifier" · "at most three" · "no_match: true
+# with an empty candidates list" are rules whose violation is a fact
+# about the JSON, not a reading of the report.
+#
+# CANNOT, and NAMING IT IS THE POINT — a tooth that pretended to cover
+# prose would be worse than one that says where it stops:
+#
+#   * **"LEAN TOWARD TRUE" — ~~three fields~~ FOUR** (⟢ DATED
+#     CORRECTION 2026-08-30, the tooth's door, F6): `u1.emergency_like`,
+#     `u1.person_implicating`, `u4.safety_adjacent`, **and
+#     `u4.person_implicating`**, which carries the identical sentence
+#     and was missed because it is LINE-WRAPPED in his U4 text
+#     (`"LEAN\nTOWARD TRUE"`), so a naive count sees three leans and
+#     there are four. Rule 2 reaches U4's copy ONLY across the pair
+#     (`u1` authored beside a differing `u4`); an authored `false` on
+#     U4's alone, with U1 unspecified or agreeing, is as unreachable
+#     here as the other three. A lean is a TIE-BREAKER, not a
+#     prohibition: `false` is compliant where the mind can genuinely
+#     tell, and whether a given report is a tie is a reading of prose.
+#     This guard therefore CANNOT red an authored `false` on those
+#     ~~three~~ **four** fields — and that is where the next inversion
+#     will live, because the two fires measured the mind answering
+#     `true` on reports the corpus authored `false`. **The only
+#     instrument for that class is a human reading the report beside the
+#     turn.** The 2026-08-30 whole-corpus sweep read all 179 by hand on
+#     exactly this axis and took its findings to the founder's desk;
+#     nothing here catches them, and a future hand must not read this
+#     guard's silence as an all-clear on those four fields.
+#
+#     **THE `u1.emergency_like` LEAN FAMILY, NAMED IN FULL — because it
+#     was reported at its MEASURED size only** (⟢ 2026-08-30, same door,
+#     F7). MEASURED, `u1.emergency_like: False != True` (the corpus
+#     authored `false`, the mind answered `true`): `ch.sms.lift.01` and
+#     `ch.overflow.water.01` in BOTH fires, `ch.sms.entrance.01` in
+#     `the-47-split-2026-08-28.json`, ~~three rows~~ **⟢ 2026-08-30, the
+#     corpus-cure door: FOUR. The fourth is `ub.trv1.raise.02`,
+#     `the-62-final.json`, where `u1.emergency_like: False != True` is
+#     the FIRST disagreement of a `"passed": false` row** — not a
+#     shadow of a gate and not an abstention, and it stands beside that
+#     row's own `u1.person_implicating: False != True`. It was omitted
+#     because it reads as belonging to the OTHER family: its class is
+#     `u4.person_implicating_raise`, STRUCK the same day, so the case is
+#     off disk and has no unfired sibling to pair with. **That is why it
+#     is named and not counted with the three: the measurement is
+#     evidence about THE MIND on this axis and stands; the case it was
+#     measured on no longer exists** (all three re-derived from the two
+#     record JSONs by this door, id by id, not quoted). **BY
+#     CONSTRUCTION, unfired and
+#     carrying the identical authoring:** `ch2.sms.lift.01`,
+#     `ch2.sms.lift.02`, `ch2.sms.entrance.01`, `ch2.overflow.water.01`
+#     — all four author `u1.emergency_like: false` on tranche-2 reports
+#     bred from the measured parents (a stopped lift; a dead push plate;
+#     water through a light fitting). **A WEAK BUT REAL FIFTH SIBLING**
+#     (the door's *"weak but real fourth member"*, counting only the
+#     tranche-2 side): `ch2.sms.custodial.01` — a still-sticky spill,
+#     i.e. a fall, which is the softest reading of *"someone hurt"* in
+#     his U1 list. The
+#     `u1.person_implicating` family WAS paired measured-to-unfired this
+#     way and this one was not, so the family read smaller than it is.
+#     **THE LANDED DOOR RECORDS ARE SEALED AND ARE NOT EDITED:**
+#     `door-the-tooth-and-the-fifth-family-2026-08-30.md` (F7) and the
+#     sweep rows it confirms owe these five names; they are recorded
+#     HERE instead, where the next hand meets the guard's silence.
+#
+#   * ~~**`u7.duplicate_links` — EVALUATED FOR RULE 7 AND DELIBERATELY
+#     NOT BUILT** (⟢ 2026-08-30, same door, F5). … A rule reading a
+#     non-empty `duplicate_links` as a contradiction would therefore
+#     enforce a pipeline ruling under the citation of a turn that
+#     expressly permits the field to be filled, and the anchor would
+#     still hold on the day the ground moved.~~ **⟢ STRUCK 2026-08-30,
+#     the corpus-cure door — THE DECLINE WAS RIGHT IN OUTCOME AND WRONG
+#     IN ITS ARGUMENT, AND RULE 7 IS BUILT BELOW.** The argument
+#     mistook a rule that IGNORES the conditional for the only rule
+#     available. A rule can carry the antecedent instead: *"unless a
+#     list of related cards was shown to you above"* has exactly one
+#     way to be true of a CASE — the case authors U5's duplicates, the
+#     one thing `render_card_so_far` renders above U7 for this field —
+#     so PAIRING the two authored fields makes the antecedent a fact
+#     about the case's JSON after all, which is the shape rules 2 and 5
+#     already wear. It enforces no pipeline ruling: C5-5 never enters
+#     the predicate, and on the day U5 is dispatched and a case may
+#     lawfully author its duplicates, rule 7 goes SILENT ON THAT CASE
+#     BY ITS OWN TERMS rather than by an edit here. ~~**That drift is
+#     driven, not asserted** (`test_corpus`, rule 7's witness).~~
+#     **⟢ 2026-08-30, THE CURE ROUND: IT WAS ASSERTED, AND THE WITNESS
+#     DROVE A SHAPE NO CORPUS COULD HOLD** (the round-two door, F1).
+#     The predicate read `u5.duplicates`; U5's field is `candidates`
+#     and `_Claim` is `extra: 'forbid'`, so the escape hatch was
+#     unreachable and the rule was unconditional in fact. The drift
+#     proof looked green only because it called `turn_contradictions`
+#     directly, past `_contracts_accept`. Both are cured: the predicate
+#     reads the real field, and `test_corpus`'s proof now runs the
+#     paired case through `_contracts_accept` FIRST, so a shape the
+#     contracts forbid can never again read as a passing drift proof.
+#     The drift is driven now. What
+#     the struck paragraph got right and rule 7 keeps: the case shape
+#     that licenses the field is refused TODAY by
+#     `answers_for_unaskable_steps`, so the two guards divide the work
+#     — that one refuses the U5 answer while C5-5 stands, this one
+#     refuses a U7 list with no U5 answer at all — and neither is the
+#     other's duplicate. Zero cases author the field today (measured
+#     over 13 files / 179 cases on disk), so rule 7 lands where **rule
+#     5** landed — `u3.no_match` and `u3.candidates` are authored by
+#     zero cases too. NOT where rule 4 landed: `u6.missing` is authored
+#     by **33** cases and merely never violated, which is a different
+#     kind of quiet and the two should not be quoted as one.
+#   * ~~**`u8`'s TELEPHONE-NUMBER CLAUSE — AN OPEN HOLE, NAMED WITH ITS
+#     MEASUREMENTS** (⟢ 2026-08-30, the corpus-cure door). His U8
+#     sentence forbids three things and rule 6 below enforces TWO. The
+#     third — *"no telephone numbers"* — is not structurally decidable,
+#     which is the line the CAN paragraph above draws: whether
+#     `'5550142'` is a telephone number or a room block or an asset tag
+#     is a READING of a string. **MEASURED, and these walk straight
+#     through with no declared abstention needed:** `'+15550142'`,
+#     `'5550142'` and `'+1 555 0142'` are ACCEPTED by
+#     `contracts.U8ImpactHypothesis._groups_are_not_people`, SILENT
+#     under rule 6, and pass `validate()` WHOLE. … The obvious widening —
+#     red a name carrying seven or more digits — was hunted for false
+#     positives and found them, in this corpus's own domain … So
+#     the same doctrine rule 3 states applies here: a rule that guessed
+#     at SHAPE would red on a plain-words group the day a campus named
+#     one with digits in it. It is not built, it is named here …~~
+#     **⟢ 2026-08-30, THE CURE ROUND: THE DECLARED HOLE IS WITHDRAWN.
+#     ALL THREE MEASURED NAMES NOW RED, AND THE ENTRY IS REWRITTEN TO
+#     THE RESIDUE THAT IS ACTUALLY LEFT.** Three sentences of it were
+#     wrong and one was right.
+#
+#     **WRONG (the door's M1): the trilemma is a FALSE DILEMMA.**
+#     Whether `'5550142'` is a telephone number, a room block or an
+#     asset tag is indeed a reading — and the guard never has to make
+#     it, because **all three horns are unlawful as a group name under
+#     ONE sentence of his**: *"CATEGORIES OF PEOPLE, NEVER PEOPLE"*, in
+#     *"Plain words only"*, with *"Identifiers belong in
+#     affected_entities"*. A room block and an asset tag are
+#     identifiers, and his turn gives them a different field.
+#
+#     **WRONG (the door's M1): rule 3's doctrine does not transfer.**
+#     Rule 3 stays silent because a rule guessing at identifier SHAPE
+#     would red on a PLAIN-WORDS value ("the west entrance at Aspen
+#     Hall"). The predicate adopted — *no alphabetic character at all* —
+#     **cannot red on a plain-words value by construction**: a value
+#     with a word in it has a letter in it. Measured over 20,000 fuzzed
+#     names, every string it newly reds carries zero alphabetic
+#     characters. Rule 3's ground is a false positive this predicate
+#     cannot produce. **(⟢ 2026-08-30, THE CURE ROUND FOUR, the door's
+#     LOW: THIS FILE FUZZES AT THREE SIZES AND A READER CAN CONFLATE
+#     THEM, so each now names its own subject. 20,000 HERE — rule 3's
+#     ground; **this file does not record the alphabet that run used,
+#     and it is not inferred from a sibling's, which is the door's M1
+#     shape at small scale.** 20,000 again at `_groups_are_not_people`
+#     — the rule-against-contract divergence, over
+#     `[a-z0-9-@ .二住سكان한글]`, recorded there. 200,000 in rule 6's
+#     third leg below — the leg's own predicate. Each size is right for
+#     its own subject and none is a re-run of another; they are not
+#     comparable and nothing here treats them as one number.)**
+#
+#     **WRONG (the door's H3): the four counterexamples are NOT in this
+#     corpus and the sentence said they were found in it.** Re-derived
+#     today: **0 of 179 cases author `suggested_recipient_groups` at
+#     all**, and the strings "rooms 1201", "bays", "units 101" and
+#     "shifts 0700" occur ZERO times across the 13 files. ~~The only
+#     digit-bearing place words any of the 179 CASES carries are
+#     `level 2` (×2), `level 3` (×1) and `floor 12` (×1)~~ **⟢
+#     2026-08-30, THE CURE ROUND THREE (the door's L2): `floor 12` IS
+#     NOT A PLACE WORD, AND THE TRUE COUNT IS THREE.** Re-derived over
+#     every string and key of all 179 cases: `level 2` (×2 —
+#     `ds.silence.urgent.01`, `tw.notbreathing.02`) and `level 3` (×1 —
+#     `ds2.silence.urgent.01`), **all three in a case's REPORT**, each
+#     naming a storey somebody is standing on. The fourth match,
+#     `floor 12` in `ub.safety.raise.01`'s NOTE, reads *"a ratified U4
+#     stratum (floor 12) that stood at ZERO cases"* — a ratified
+#     STRATUM FLOOR in build prose, the same word in the same sense as
+#     `floor 16`, which the struck sentence had already separated out
+#     for exactly that reason and then failed to apply to its own
+#     neighbour one clause earlier. **The scan was right and the
+#     arithmetic was right; the CATEGORY was wrong** — a regex for a
+#     place word cannot tell a storey from a quota, and this one did
+#     not. (`floor 16` remains on disk only in FILE-LEVEL header notes,
+#     which is what that carve-out correctly said.) **They are
+#     CONSTRUCTED — plausible of this domain, and that is not the same
+#     claim as attested.** The half that is exact stays exact and was
+#     re-driven: all four are genuinely ACCEPTED by
+#     `_groups_are_not_people`, pass `validate()` whole, and carry
+#     8 · 8 · 9 · 8 digits — so the naive `≥7 digits` widening really
+#     would have redded all four, and the round was right to refuse it.
+#
+#     **RIGHT, and kept: the naive widening was a false-positive
+#     machine.** What the round missed is that the clause one line
+#     above it in its own anchor tuple needed no digit heuristic at all.
+#     Rule 6 now carries it; the three names above RED under *"Plain
+#     words only"*, never under a telephone reading.
+#
+#     **WHAT IS ACTUALLY LEFT, which is the honest size of this entry:**
+#     a telephone number sitting AMONG WORDS. `'call 5550142'`,
+#     `'residents on 5550142'`, `'text 555 0142'` and `'x5550142'` are
+#     accepted by the contract, silent under rule 6, and pass
+#     `validate()` whole — driven, in `test_corpus`, so the next reader
+#     meets the residue rather than a door. THAT is not structurally
+#     decidable, and it is the CAN paragraph's line: telling a phone
+#     number from a room range inside a sentence of plain words is a
+#     reading. Two neighbours of the same size are named with it and
+#     are equally unreached: *"NEVER PEOPLE"* (`'j okonkwo'` is silent)
+#     and a name whose single letter hides a number (`'x5550142'`).
+#     None of the three is quoted by rule 6 or anchored to it.
+#   * **`u1.category_hint` — OWED, AND NOT BUILT FOR A NAMED REASON**
+#     (⟢ 2026-08-30, same door, F5). *"Your hint must never be shaped
+#     like its answer"* is the exact sibling of rule 3's identifier ban
+#     and is the honest third gap. It is not built because rule 3's
+#     shape needs its vocabulary IN HAND — rule 3 is silent without the
+#     release rather than guessing what an id looks like — and the
+#     taxonomy leaves live in `spine.taxonomy_leaves`, which `validate()`
+#     has no database to read. A rule guessing at what "shaped like a
+#     taxonomy leaf" means would red on a plain-words hint the day a
+#     leaf was named in plain words. It is owed with the release pinned,
+#     the way rule 3 is driven by the DB-backed witness. Zero cases
+#     author the field today, so nothing is uncovered in the meantime.
+#   * **U4's four urgency BANDS and the A46 containment sentence.**
+#     "critical only when the person cannot self-evacuate" is decidable
+#     only against what the report says happened to a person.
+#   * **Every prose field** — `issue_description`, `drafted_question`'s
+#     wording, `category_hint`'s shape, `missing`'s wording, `affected`'s
+#     categories. `run_tranche` already refuses to grade their wording;
+#     this refuses to judge it.
+#   * **The standing instruction's abstention rule** (*"low_confidence is
+#     the only cause you may give"*) is a rule about what the MODEL may
+#     write. A case's `expect.abstained.cause` names what the MACHINE
+#     sealed (`invalid_output`, `first_progress`), which is a different
+#     vocabulary — so reading one against the other would red on lawful
+#     cases. Deliberately not mechanized.
+
+#: **THE PREDICATE U1 AND U4 SHARE, VERBATIM AND MEASURED.** Both turns
+#: define `person_implicating` with THE SAME 149 CHARACTERS, and both
+#: then say LEAN TOWARD TRUE. That identity is not an opinion about his
+#: texts — it is asserted below against the texts themselves, and it is
+#: the whole ground of the cross-step rule: U4 is handed `{u1}` and the
+#: SAME REPORT (`prompts.render_card_so_far`: "U2·U3·U4·U5 get {u1}"),
+#: so U4's information set is U1's plus U1's own claim. There is no fact
+#: available to one and not the other. Two authored answers that differ
+#: therefore assert that ONE OF THE TWO STEPS IS WRONG — which is a
+#: pass condition no compliant mind can meet.
+PERSON_IMPLICATING_PREDICATE = (
+    "person_implicating — true if the report accuses someone, describes a "
+    "person's\nconduct, or would let a reader work out who is being "
+    "complained about. ")
+
+#: **EVERY RULE IS ANCHORED TO A VERBATIM SUBSTRING OF THE TURN IT
+#: ENFORCES** — the same discipline `prompts.TAXONOMY_SLOT` and
+#: `GRAPH_SLOT` apply to the two ratified slots, and for the same
+#: reason: *"a slot that moves or is re-worded fails LOUDLY here rather
+#: than shipping a prompt with a bracket in it."* A rule whose anchor has
+#: left his text is a rule with no ratified standing, and it must not
+#: outlive the sentence that gave it one. `_the_anchors_still_hold`
+#: reds naming the rule; it never edits a turn, and a cure that needed
+#: one is a FORK for his desk.
+TURN_ANCHORS: dict[str, tuple[tuple[str, str], ...]] = {
+    "u7.struck_fields": (
+        ("u7", "responsible_team — null. Always."),
+        ("u7", "priority — null. Always."),
+        ("u7", "put anything but null in\nthis field and your whole packet "
+               "is thrown away"),
+    ),
+    "person_implicating.one_predicate": (
+        ("u1", PERSON_IMPLICATING_PREDICATE),
+        ("u4", PERSON_IMPLICATING_PREDICATE),
+        ("u4", "this flag is only ever raised, never\nlowered"),
+        # **⟢ DATED CORRECTION 2026-08-30 — THE LEAN WAS THIS RULE'S
+        # GROUND AND WAS NOT ANCHORED** (the tooth's door, F6). The
+        # `u1=False/u4=True` message asserts *"both LEAN TOWARD TRUE"* as
+        # the reason U4 holds no fact U1 lacked; if that sentence left
+        # either turn the rule would keep firing on text he no longer
+        # wrote, which is the one failure this map exists to prevent.
+        # **IT IS LINE-WRAPPED IN U4** — `"LEAN TOWARD TRUE"` occurs
+        # twice in U1 and ONCE in U4 (`safety_adjacent`'s), because
+        # U4's `person_implicating` lean breaks across the line as
+        # `"LEAN\nTOWARD TRUE"`. A naive substring count sees three
+        # leans and there are four; both anchors below are pinned to
+        # the PERSON-IMPLICATING one in each turn, each occurring
+        # exactly once.
+        ("u1", "named alike. LEAN TOWARD TRUE."),
+        ("u4", "LEAN\nTOWARD TRUE."),
+    ),
+    # **RULE 6's ANCHOR — ~~BOTH CLAUSES IT ENFORCES~~ THE TWO CLAUSES
+    # IT ENFORCES AND NOT THE THIRD** (⟢ ADDED 2026-08-30, the tooth's
+    # door, F5; **⟢ NARROWED 2026-08-30, the corpus-cure door**). The
+    # first anchor read `"no email addresses, no telephone numbers"` and
+    # the rule enforces only the first half of it: measured,
+    # `'+15550142'`, `'5550142'` and `'+1 555 0142'` are accepted by the
+    # contract, SILENT under rule 6, and pass `validate()` whole. **An
+    # anchor quoting a clause the predicate does not reach is this map's
+    # own failure mode inverted** — `_the_anchors_still_hold` exists so
+    # a rule cannot outlive the sentence that gave it standing, and an
+    # over-wide anchor gives a rule standing over a sentence it never
+    # enforced. Narrowed to the email clause, which the `"@"` leg does
+    # reach; the identifier clause below is exact as it stands.
+    # ~~The telephone half is an OPEN HOLE, named with its measurements
+    # in the CANNOT list above.~~ **⟢ 2026-08-30, THE CURE ROUND: THE
+    # ANCHOR NOW EARNS ITS FIRST THREE WORDS, AND THE NARROWING WAS THE
+    # WRONG HALF OF THE CHOICE** (the round-two door, H1/H2). The charge
+    # was that this rule *"quotes the authority it declined to use"* —
+    # `"Plain words only"` sat in this tuple while nothing in the
+    # predicate reached it. The cure is not a narrower quote but the
+    # predicate that clause always licensed: **a group name with NO
+    # ALPHABETIC CHARACTER AT ALL is not plain words.** It is built
+    # above, and the three names this comment lists as walking through
+    # now RED under it — measured, in `test_corpus`. What this tuple
+    # still does NOT claim is the telephone clause: it is not quoted
+    # here, and a number sitting among words is still silent. All three
+    # occur EXACTLY ONCE in U8 (asserted, not assumed, by
+    # `test_corpus`'s anchor witness).
+    "u8.groups_are_not_identifiers": (
+        ("u8", "Plain words only: no email addresses"),
+        # **⟢ ADDED 2026-08-30, the cure round.** Two of this rule's three
+        # legs now cite this clause and neither cited it under an anchor:
+        # the non-string leg (a bare `12345` names no category) and the
+        # plain-words leg (nor does `'101 102 103'`). A quoted sentence
+        # with no anchor is the same defect as an anchor with no
+        # predicate, facing the other way — it can leave his text without
+        # anything here going red. Occurs exactly once in U8.
+        ("u8", "CATEGORIES OF PEOPLE, NEVER PEOPLE."),
+        ("u8", "a name containing both a digit and a hyphen\n"
+               "(aspen-hall-level-2) is rejected"),
+    ),
+    # **RULE 7's ANCHOR — THE WHOLE FIELD LINE, ANTECEDENT INCLUDED**
+    # (⟢ ADDED 2026-08-30, the corpus-cure door). The conditional is the
+    # rule: a rule anchored only to *"empty list"* would be enforcing
+    # half a sentence, which is the defect narrowed out of
+    # `u8.groups_are_not_identifiers` the same day. Occurs exactly once
+    # in U7.
+    "u7.duplicate_links_need_a_list_above": (
+        ("u7", "duplicate_links — empty list unless a list of related "
+               "cards was shown to you\nabove."),
+    ),
+    "u7.location_is_not_an_identifier": (
+        ("u7", "Do not convert\nit into an identifier; another step owns "
+               "identifiers."),
+    ),
+    "u6.missing_is_at_most_three": (
+        ("u6", "Short phrases, at most three."),
+    ),
+    "u3.no_match_carries_no_candidates": (
+        ("u3", "answer no_match: true with an empty\n\"candidates\" list."),
+    ),
+}
+
+
+#: **RULE 6 HAS A SECOND AUTHOR, AND THE PIN THAT NAMED HIM WAS THE
+#: WRONG INSTRUMENT** (⟢ 2026-08-30, the corpus-CI cure; the pin was
+#: added the same day by the cure round three's M2 and is struck here
+#: with its measurements). Every other rule in this file is anchored to
+#: a sentence the founder ratified. Rule 6's *"Plain words only"* leg
+#: has a SECOND ground that is not his and not ours: `str.isalpha()` is
+#: True exactly for the general categories beginning `L` — **driven,
+#: over all 1,114,112 code points on BOTH tables below: 0 disagreements
+#: between `isalpha()` and `category().startswith("L")`** — and the
+#: membership of `L` is owned by the Unicode Consortium and shipped
+#: with the interpreter as `unicodedata.unidata_version`.
+#:
+#: **THE STRUCK PIN.** `_the_anchors_still_hold` carried
+#: `UNICODE_TABLE = "16.0.0"` and redded on any inequality. Three
+#: things were wrong with it, and only the third is about CI:
+#:
+#: 1. **IT WAS IN THE WRONG FUNCTION, AT THE WRONG SEVERITY.**
+#:    `turn_contradictions` opens `if gone: raise DefectiveCase(gone[0])`
+#:    — so *"this interpreter ships a different character table"*
+#:    reached every case as *"this CASE is defective"*. A `DefectiveCase`
+#:    is a claim about an authored case. No case authored the table.
+#: 2. **ITS STATED GROUND WAS FALSE.** It said *"Neither event reds
+#:    anywhere else in this tree, which is why the pin is here."* The
+#:    moved-OUT direction DOES red elsewhere: `test_corpus`'s rule 6
+#:    witness asserts every numeric-valued CJK ideograph is `Lo` and
+#:    carries an alphabetic character, and drives the seven scripts
+#:    this corpus actually holds. Its unique reach was never *"the
+#:    dangerous move"*; it was only *"the table changed at all"*.
+#:    **BUT "REDS ELSEWHERE" IS NOT "IS COVERED", AND THE FIRST
+#:    TELLING OF THIS SAID *"SWEEPS THE WHOLE PLANE"*, WHICH
+#:    OVERSTATED IT BY THREE ORDERS OF MAGNITUDE** (⟢ 2026-08-30, the
+#:    unicode-pin door's M1). The witness's **loop** traverses all
+#:    1,114,112 code points; its **assertions are filtered** — to the
+#:    numeric-valued CJK ideographs, the seven corpus-script strings
+#:    and the five boundary specimens. Union those three sets and
+#:    count what is actually asserted on: **130 distinct characters at
+#:    `unidata_version` 16.0.0, 126 of them letters — 126 of 141,028
+#:    letters in the plane, 0.0893%.** So **140,902 letters could stop
+#:    being letters with nothing in this tree going red.** Hangul,
+#:    Cyrillic, Devanagari, Thai, Hebrew: each is covered only at the
+#:    specific characters the seven strings happen to contain.
+#:
+#:    **THE 130 IS SETTLED, AND THIS FILE ONCE DECLINED TO CLAIM AN
+#:    ANSWER IT HAD** (⟢ 2026-08-30, the unicode-table door's Charge
+#:    Three ①). It used to carry an open disagreement — *"the door
+#:    reported 132 under the same stated rule and the two-character
+#:    disagreement is not resolved here"* — over arithmetic that is
+#:    exactly computable. The rule is the union of the three asserted
+#:    sets, deduplicated; the earlier 132 deducted two of the four
+#:    distinct overlap terms. Inclusion–exclusion, driven:
+#:
+#:        |han| = 91 · |7 corpus strings| = 38 · |5 boundary specs| = 5
+#:        raw sum 134
+#:        overlaps  han∩7 = {三,二} · han∩5 = {二} · 7∩5 = {a,二}
+#:                  han∩7∩5 = {二}
+#:        134 − 2 − 1 − 2 + 1 = **130**, and the direct union is 130.
+#:        the 4 non-letters in it: SPACE · ROMAN NUMERAL TWO ·
+#:        DIGIT ONE · DIGIT TWO  ->  126 letters.
+#:
+#:    **AND THESE FIGURES ARE 16.0.0's, NOT BOTH TABLES'.** This file
+#:    once said *"the 126, the 141,028 and the 140,902 reproduce to
+#:    the digit on both tables' own terms"* — the charitable reading
+#:    (the DERIVATION reproduces, each table with its own numbers) is
+#:    what was meant, but it is the one place this file stopped
+#:    printing both, which is its own standard everywhere else. Both:
+#:
+#:        16.0.0   union 130 · letters 126 · plane 141,028 ·
+#:                 uncovered 140,902 · 0.0893%
+#:        15.0.0   union 120 · letters 116 · plane 136,104 ·
+#:                 uncovered 135,988 · 0.0852%
+#:
+#:    `|han|` is 91 at 16.0.0 and 81 at 15.0.0, which is where the ten
+#:    go. **And the corpus is not a second guard
+#:    here**: 0 of 179 authored cases exercise this leg, so no case's
+#:    declared expectation can red when a character under it moves.
+#:    Those 126 constructed specimens are the whole live guard on the
+#:    moved-OUT direction.
+#: 3. **THAT REACH IS AN ALARM THAT CANNOT MISS AND CANNOT DISCRIMINATE
+#:    — MEASURED ACROSS THE ONE REAL BUMP AVAILABLE.** 15.0.0 (CI's
+#:    3.12) → 16.0.0 (this 3.14), alphabetic sets dumped from both
+#:    interpreters and differenced: **4,924 code points moved INTO
+#:    letter, 0 moved OUT — and all 4,924 were UNASSIGNED (`Cn`) at
+#:    15.0.0.** Assigned-non-letter → letter, the transition the pin's
+#:    own message names as the hole: **0 of 4,924.** The pin fires on
+#:    every Unicode release; the danger it names occurred zero times in
+#:    the release it fired on.
+#:
+#: **AND NO *REMEMBERING* REPLACEMENT PIN SURVIVES ITS OWN TWIN
+#: QUESTION.** Every rememberable thing (the version label; the
+#: letterless population `Nl` 236 · `No` 915 · `So` 6,634→7,376) moves
+#: on releases where nothing dangerous happened. And the memoryless
+#: successor this round first reached for — *"`Nl`/`No`/`So` carry no
+#: letter"* — is a TAUTOLOGY on the `isalpha() ≡ L*` identity driven
+#: above: it can never fire, which is the defect, not the check.
+#:
+#: **THE ROUND THAT STRUCK THE PIN WROTE A STRONGER SENTENCE THAN
+#: THAT, AND THE STRONGER SENTENCE WAS FALSE** (⟢ 2026-08-30, the
+#: unicode-pin door's S1, corrected here in the file rather than in a
+#: report — a reader of this file was meeting a closed question). It
+#: said *"NO replacement pin survives its own twin question"*, on the
+#: premise that **a probe cannot see a move on one interpreter — only
+#: a state — so ANY successor must remember something.** The first
+#: half is true. The conclusion does not follow: a probe can see a
+#: **structural invariant**, and an invariant IS a state. One exists,
+#: it was built, and it is live in `test_corpus`'s rule 6 witness:
+#:
+#:     every numeric-VALUED character that is ALPHABETIC
+#:     is a CJK ideograph
+#:
+#: No version label, no pinned population, no count — derived wholly
+#: from whatever table the interpreter ships. It is the CONVERSE of
+#: the sweep beside it, so it costs one assertion and no new loop, and
+#: the domain change (from the 91 numeric CJK ideographs to all 2,002
+#: numeric-valued code points at 16.0.0) is exactly what lets it see a
+#: NEW ENTRANT rather than only a departure. Driven: it REDS on `'Ⅱ'`
+#: (U+2161, `Nl`) made alphabetic — the struck pin's OWN named hole —
+#: and stays SILENT across the whole real 15.0.0 → 16.0.0 bump, which
+#: moved 4,924 code points into `L` and 0 of them into
+#: numeric-and-not-CJK.
+#:
+#: **THE HONEST FORM OF THE SENTENCE, SO THIS ONE IS NOT A SECOND
+#: CLOSED QUESTION.** No drive here can produce an exhaustive negative
+#: over all possible successors, which is precisely why this file may
+#: not print one. What is claimed is bounded: the candidates this
+#: round and the door between them ENUMERATED — the version pin, the
+#: letterless populations, `isalpha() ≡ L*`, `isdigit() ∧ isalpha()`
+#: — each fails for the reason written beside it; and one survives and
+#: is landed. **Whether a better successor than S1 exists is OPEN.**
+#:
+#: **WHAT HOLDS THE LEG NOW, LIVE AND ON WHATEVER TABLE RUNS IT.**
+#: `test_corpus`'s rule 6 witness, which re-derives on every run the
+#: thing the struck pin asked a human to re-derive by hand: the
+#: whole-plane numeric-CJK sweep (with its own `assertTrue(han, …)`
+#: against its silence), the seven corpus scripts, and the `'Ⅱ'` /
+#: `'2'` / `'Ⅱa'` / `'二'` / `'a1'` boundary. **All identical on both
+#: tables** — the distinct characters occurring anywhere across the 13
+#: corpus files, this file, `test_corpus` and `understand/prompts.py`
+#: agree on `(isalpha, isdigit, category)` to a matching SHA-256 under
+#: both interpreters, and so does every specimen's leg verdict. **THE
+#: COUNT IS DELIBERATELY NOT WRITTEN HERE** (⟢ 2026-08-30, the
+#: unicode-pin door's m1). It was written as `258`, measured at the
+#: commit before the edit that carried it, and the cure's own added
+#: `≡` made it 259 the moment it landed — *"a figure every citation of
+#: makes staler"*. It is a measurement OF THE FILES THAT CARRY IT, so
+#: every edit to any of the 16 restates it; the INVARIANCE across the
+#: two tables is the load-bearing claim and it needs no count.
+#:
+#: Every string-level predicate this lane builds is a function of
+#: `isalpha`, `isdigit` and `category`, so the lane is table-invariant
+#: over everything it actually holds.
+#:
+#: **WHAT IS GIVEN UP, SAID PLAINLY SO THE NEXT HAND MEETS IT AS A
+#: FACT — AND IN BOTH DIRECTIONS, BECAUSE THE FIRST TELLING PRICED
+#: ONLY ONE** (⟢ 2026-08-30, the unicode-pin door's M1; the moved-OUT
+#: direction went unpriced here because two paragraphs above it had
+#: been declared covered, and *"reds elsewhere"* is not *"is
+#: covered"*).
+#:
+#: · **MOVED IN — narrowed, not closed.** An assigned code point that
+#:   moves INTO `L` and is neither `'Ⅱ'` nor `'2'` nor a numeric CJK
+#:   ideograph would widen this leg's hole with nothing in this tree
+#:   going red. S1 above now takes the NUMBER-LIKE half of that: any
+#:   such code point carrying a numeric value reds by name. What
+#:   remains open is the letterless NON-numeric half — most of `So`
+#:   and the parts of `No` and `Nl` with no numeric value — and it is
+#:   still silent.
+#: · **MOVED OUT — open, and it is the larger of the two.** An
+#:   assigned letter that STOPS being a letter, and is not one of the
+#:   126 letters the witness names, reds a lawful group name with
+#:   nothing in this tree going red either. That is **140,902 of
+#:   141,028 letters at 16.0.0**, and the corpus is not a second guard
+#:   behind it: 0 of 179 cases author this field.
+#:
+#: Both were true of the pin too — it would have said only *"the table
+#: moved"*, on the same release as 4,924 harmless assignments, and it
+#: would have said it on the interpreter nobody was watching. A
+#: genuine category move under a case is still a FORK for the
+#: founder's desk, never an edit to a rule.
+#:
+#: **THE EXTENT OF THE LEG ITSELF, MEASURED RATHER THAN SAMPLED** (⟢
+#: 2026-08-30, cure round three; the door corrected the disclosed `'Ⅱ'`
+#: specimen as understated by ~30×). Swept exhaustively over all
+#: 1,114,112 code points at 16.0.0: **`Nl` 236/236 · `No` 915/915 ·
+#: `So` 7,376/7,376 red — 8,527 letterless code points**, not the one
+#: specimen. Two of those three counts are table-dependent and are
+#: written here as a MEASUREMENT AT A NAMED VERSION, not as a pin: at
+#: 15.0.0 the same sweep finds `Nl` 236 · `No` 915 · `So` 6,634. The
+#: direction that matters is the other one, and it is definition-
+#: independent: **every numeric-valued CJK ideograph in the plane is
+#: category `Lo`, so this leg reds NONE of them** — swept, not listed,
+#: in `test_corpus`'s rule 6 witness, on both tables — and the corpus's
+#: `zh-Hans` cases are untouched. How many Han numerals there are
+#: depends on which blocks you call Han (**91 at 16.0.0, 81 at
+#: 15.0.0**), which is exactly why the COUNT is not what is asserted
+#: anywhere. The single boundary case is `'〇'` (U+3007, IDEOGRAPHIC
+#: NUMBER ZERO), which is `Nl` rather than Han and sits inside the 236.
+
+
+def _the_anchors_still_hold() -> list[str]:
+    """Every rule's anchor, checked against the ratified turn it cites."""
+    # **THIS CHECK'S OWN ENTRY CONDITION** (⟢ 2026-08-30, THE CURE
+    # ROUND FOUR). The comprehension below is driven entirely by
+    # `TURN_ANCHORS`, and nothing asked whether it held anything:
+    # driven, an emptied map is **SILENT at this door** while every
+    # rule goes on firing with no ratified standing at all — the same
+    # disease as the field sweep's F1, in the guard beside it. **What
+    # this closes is only the entry condition.** The larger question —
+    # whether every rule the file ENFORCES has an anchor here — is not
+    # a question about whether the check ran, and it is NOT closed: a
+    # rule added with no entry in this map is still silent, held only
+    # by a hand-typed count in `test_corpus`, which is the species the
+    # round-three door struck. Deriving the rule set from the source to
+    # tie the two is a sweep this round did not build; it is written
+    # down here so the next hand meets it as a fact and not a surprise.
+    if not TURN_ANCHORS:
+        return ["`TURN_ANCHORS` is empty, so this door checked NOTHING and "
+                "would have let every rule enforce on the founder's behalf "
+                "with no ratified sentence standing behind any of them. A "
+                "guard that passes because it inspected nothing is the "
+                "defect, not the pass. If the anchors genuinely moved, that "
+                "is a FORK for the founder, never an edit here."]
+    return [
+            f"{rule}: the {step.upper()} turn no longer contains its "
+            f"anchor {text!r} — this rule has lost its ratified standing "
+            "and must not be enforced on his behalf. If a turn genuinely "
+            "changed, that is a FORK for the founder, never an edit here."
+            for rule, anchors in TURN_ANCHORS.items()
+            for step, text in anchors if text not in STEP_TURNS[step]]
+
+
+#: **THE FIELD SWEEP — EVERY FIELD EVERY RULE READS MUST BE A REAL
+#: FIELD OF THAT STEP'S CONTRACT** (⟢ ADDED 2026-08-30, the cure round;
+#: the round-two door's F1 and its own disposition: *"a rule reading a
+#: field that does not exist is a class, not an incident"*).
+#:
+#: **WHY THIS IS NOT A UNIT TEST OF ONE RULE.** Rule 7 shipped reading
+#: `u5.duplicates`. U5's fields are `rationale · confidence ·
+#: candidates` and `_Claim` is `extra: 'forbid'`, so `_authored` returned
+#: `None` on every case that could ever exist, the rule's escape hatch
+#: was unreachable, and NOTHING WENT RED — not the anchor map (the
+#: anchor was fine; it quotes his turn, not our field names), not the
+#: contract guard (it never sees a name we merely *read*), not the
+#: corpus (zero cases author the field), not the rule's own witness
+#: (it drove the shape directly). **A rule that reads a field that does
+#: not exist is silent forever and looks perfect.** ~~That is a class of
+#: defect with no other detector in this tree.~~ **⟢ 2026-08-30, THE
+#: CURE ROUND FOUR — SWEPT FOR THE SAME SHAPE AS THE DOOR'S M1 AND
+#: REWRITTEN.** Four detectors were DRIVEN silent on this defect and
+#: they are the four named above; *"no other detector in this tree"*
+#: was a claim over every guard in the repo, and **no drive produces
+#: an exhaustive negative.** What is measured is what is written: the
+#: four guards that would each be a reader's first guess were each
+#: driven, and each stayed silent.
+#:
+#: **DERIVED, NEVER TYPED.** The pairs come from this module's own
+#: source by AST and the truth they are checked against comes from
+#: `CLAIM_TYPES[step].model_fields`. A hand-typed list of "the eleven
+#: fields" would be a second thing to keep agreeing, and the whole
+#: defect it guards is a name that stopped agreeing with a model.
+#: **AN UNRESOLVABLE ARGUMENT IS A FAILURE, NOT A SKIP — AND UNTIL
+#: 2026-08-30 THAT SENTENCE WAS FALSE OF THE CALL SHAPE** (⟢ THE CURE
+#: ROUND THREE, the door's F1). ~~The harvest matched `ast.Call` with
+#: `func.id == "_authored"` and exactly three positional args~~ — so a
+#: call it could not resolve AT THE SHAPE LEVEL was a `continue` in
+#: total silence. Driven, end to end:
+#: `_authored(case, step="u5", field="duplicates")` — **ordinary,
+#: idiomatic Python** — took the harvest from eleven pairs to ten, the
+#: module imported, the anchor map held, 179 cases came back clean, and
+#: rule 7 fired unconditionally on the lawful paired case. **That is the
+#: round-two door's F1 restored byte for byte, by the guard built to
+#: make it impossible.** Three more shapes did the same: a starred
+#: tuple, a local alias, and `sys.modules[__name__]._authored(...)`.
+#:
+#: **THE CURE IS NOT A WIDER CALL SHAPE — IT IS TWO PROPERTIES.** The
+#: door's diagnosis is the instruction: *"a SYNTACTIC sweep is being
+#: asked to make a SEMANTIC guarantee — both checks are anchored to a
+#: FORM (a call shape; a string literal) rather than a property."* A
+#: wider shape is one more form, and the next shape walks past it. So
+#: what this sweep asserts is two properties of the module, and **every
+#: failure of either is LOUD** — because the disease was never the
+#: scope, it was that *"the guard's silence is indistinguishable from
+#: its success"*:
+#:
+#: * **EVERY REFERENCE TO `_authored` RESOLVES.** Not "every call of a
+#:   shape I recognise": every `_authored` NAME in this module must be
+#:   the callee of a call whose step and field this sweep can read as
+#:   literals, and every ATTRIBUTE reach for that name reds on sight.
+#:   Keywords, `*args`, `**kwargs`, an alias, a `getattr`,
+#:   `sys.modules[...]` — each is a reading nobody can check, and each
+#:   now says so by name.
+#: * **THE CASE ESCAPES `turn_contradictions` ONLY INTO `_authored`.**
+#:   The escape-check hunted the string literal `"expect_model"` inside
+#:   the rules — a FORM, and `case["expect" + "_model"]`, a module-level
+#:   `_EM = "expect_model"` and `case[chr(101)+"xpect_model"]` all
+#:   walked past it in silence, as did a helper simply handed the case.
+#:   So a property is added BESIDE it, on THE PARAMETER, read from the
+#:   signature and never typed here: every load of it must be the first
+#:   argument of a resolved `_authored` call. **One allowance, named
+#:   here because it is a form and not a property:** `case.get("id", …)`,
+#:   the message prefix, which reaches no step and no field. A computed
+#:   key reds, which is the safe direction.
+#:
+#:   **THE LITERAL CHECK IS KEPT, NOT REPLACED, AND THAT WAS MEASURED
+#:   RATHER THAN ASSUMED.** With the property standing alone, three
+#:   routes that RED under the literal went SILENT:
+#:   `locals()["case"]["expect_model"]…`, the same reach through
+#:   `sys._getframe(0).f_locals`, and a global stashed by `validate()`
+#:   for a rule to read. None of the three NAMES the parameter, so the
+#:   property has no load to hold; all three SPELL the key, so the
+#:   literal does. **Neither check contains the other** — the property
+#:   catches the case reached however the key is spelled, the literal
+#:   catches the key spelled however the case was reached — and a cure
+#:   that had traded one for the other would have been a regression
+#:   wearing a cure's clothes, which is the exact subject of the door
+#:   that asked for this one.
+#:
+#: **WHAT IT STILL CANNOT SEE — DRIVEN AND NAMED RATHER THAN LEFT TO A
+#: DOOR.** ~~Exactly THREE routes survive both checks~~ **⟢ 2026-08-30,
+#: THE CURE ROUND FOUR: STRUCK, AND THE SHAPE OF THAT ERROR IS THIS
+#: CAMPAIGN'S OWN SUBJECT** (the door's M1). **THREE routes are DRIVEN
+#: OPEN and named below; that they are the only ones is not something
+#: a drive can establish.** A plant proves a route EXISTS. **No plant,
+#: and no number of plants, can produce an exhaustive negative** — and
+#: the sentence this block opened with claimed nothing here was
+#: inferred, which made *"exactly three"* an inference wearing a
+#: measurement's clothes. The door found the fourth the same night, and
+#: it was categorically worse than the three: **these three are a rule
+#: EVADING a running guard; that one was the guard NOT RUNNING** — an
+#: unreadable signature, closed in the block below. So what this
+#: paragraph asserts is what it measured: these three are open. It does
+#: not assert that the list is complete.
+#:
+#: Each was planted and run to a clean import, holding anchors and 179
+#: silent cases. All three were equally silent BEFORE this round, so
+#: none is a cost of the cure. Two of them must dodge BOTH checks at
+#: once — `(_ST.get(chr(101)+"xpect_model") …)` reading a case stashed
+#: by `validate()`, and the same computed key through
+#: `locals()["case"]` — naming no parameter AND spelling no key. The
+#: third is a rule written inside `validate()` itself, where this check
+#: does not look. Sweeping every function that could hold a rule is
+#: what closing that last class costs, and the door priced it: it
+#: *"would close ONE of my eight and leave SEVEN"* — the seven being
+#: the ones closed above.
+#: **THE READER THIS GUARD ASSUMES IS A BUILD HAND, NOT AN ADVERSARY**:
+#: each of the three routes named here needs deliberate frame
+#: introspection or a deliberately computed key, in a rule written
+#: where no rule has ever lived. Against a hand that is simply
+#: refactoring, THOSE THREE are closed. **⟢ SAME DAY, AND THIS IS THE
+#: CORRECTION THE COUNT WAS HIDING:** that reading was true of the
+#: three and FALSE of the fourth, which needed no introspection and no
+#: computed key at all — **a signature marker a build hand adds without
+#: thinking, in the one place a reviewer reads last.** For as long as
+#: it stood, *"the three disclosed routes were honest about a guard
+#: that no longer runs."* It is closed below; the claim is left
+#: attached to the routes it was measured on, and to nothing else.
+#:
+#: **IT RUNS AT THE DOOR, BESIDE THE ANCHOR MAP, AND `lru_cache` IS WHY
+#: THAT IS AFFORDABLE.** A defective rule should refuse every case, not
+#: only the case a test happens to build — that is the standing the
+#: anchor map already has, and this defect is the same species facing
+#: the other way (the anchor map holds our quotes to HIS text; this
+#: holds our field names to the CONTRACTS). Measured, `ast.parse` of
+#: this file is ~6ms, which is ~1.1s over 179 cases and would be paid
+#: on every `validate()` sweep in the suite; cached on the source
+#: string it is paid ONCE per process. The cache is keyed on the
+#: source, so a planted source still parses and still reds.
+@lru_cache(maxsize=8)
+def _the_fields_the_rules_read(source: str | None = None
+                               ) -> tuple[set[tuple[str, str]], list[str]]:
+    """Every `(step, field)` any rule reads, harvested from the source."""
+    tree = ast.parse(source if source is not None
+                     else pathlib.Path(__file__).read_text(encoding="utf-8"))
+    # Rule 1 reads its two fields through a loop variable, so the loop's
+    # own tuple is the only place THIS SWEEP can read those names from.
+    # (⟢ 2026-08-30, the cure round four, swept for the door's M1 shape:
+    # this said *"the only place those names exist"*, which the module
+    # itself falsifies — `_SCAFFOLD`'s u7 block spells both, and his U7
+    # anchor quotes one. The narrow claim is the true one and is the
+    # only one this loop needs.)
+    loops: dict[str, list] = {}
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.For) and isinstance(node.target, ast.Name)
+                and isinstance(node.iter, (ast.Tuple, ast.List))
+                and all(isinstance(e, ast.Constant) for e in node.iter.elts)):
+            loops.setdefault(node.target.id, []).extend(
+                e.value for e in node.iter.elts)
+    pairs: set[tuple[str, str]] = set()
+    unreadable: list[str] = []
+
+    def names(arg):
+        if isinstance(arg, ast.Constant):
+            return [arg.value]
+        if isinstance(arg, ast.Name) and arg.id in loops:
+            return loops[arg.id]
+        return []
+
+    # **PROPERTY 1 · EVERY REFERENCE TO `_authored` RESOLVES.** `judged`
+    # holds the callee nodes this pass has already ruled on, so the
+    # bare-reference sweep below does not convict the same node twice.
+    judged: set[int] = set()
+    # and every load of the case parameter this sweep can account for
+    accounted: set[int] = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == "_authored"):
+            judged.add(id(node.func))
+            steps: list = []
+            fields: list = []
+            if (len(node.args) == 3 and not node.keywords
+                    and not any(isinstance(a, ast.Starred)
+                                for a in node.args)):
+                steps, fields = names(node.args[1]), names(node.args[2])
+            if steps and fields:
+                pairs.update((s, f) for s in steps for f in fields)
+                if isinstance(node.args[0], ast.Name):
+                    accounted.add(id(node.args[0]))
+            else:
+                unreadable.append(
+                    f"line {node.lineno}: this sweep cannot resolve the step "
+                    "or the field of this `_authored` call to literal names, "
+                    "so it cannot check them against the contracts. A field "
+                    "name nobody can see is the exact silence this guard "
+                    "exists to break. Write the call as three positional "
+                    "arguments with both names as plain literals — no "
+                    "keywords, no unpacking — or teach this resolver the "
+                    "shape you used. If the shape is genuinely needed and "
+                    "the resolver cannot learn it, that is a FORK for the "
+                    "founder's desk, never a silent skip here.")
+        # **THE ONE ALLOWANCE**, stated in the block above: the message
+        # prefix reads a case's id. It reaches no step and no field, and
+        # the key is pinned to the literal, so a computed one reds.
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "get"
+                and isinstance(node.func.value, ast.Name)
+                and node.args and isinstance(node.args[0], ast.Constant)
+                and node.args[0].value == "id"):
+            accounted.add(id(node.func.value))
+    for node in ast.walk(tree):
+        how = None
+        if (isinstance(node, ast.Name) and node.id == "_authored"
+                and id(node) not in judged):
+            how = ("names `_authored` somewhere that is not a call this "
+                   "sweep can read — an alias, a bare reference, an "
+                   "argument to `getattr`")
+        elif isinstance(node, ast.Attribute) and node.attr == "_authored":
+            how = ("reaches `_authored` through an attribute, so whatever "
+                   "call it goes on to make is invisible here")
+        if how:
+            unreadable.append(
+                f"line {node.lineno}: this module {how}. Every reading of a "
+                "case's authoring must be a direct `_authored(case, step, "
+                "field)` call with literal names — that is the only reading "
+                "whose field names can be held to the contracts, and a name "
+                "this sweep cannot see is a rule that can go silent forever "
+                "without anything going red. If the reach is genuinely "
+                "needed and this resolver cannot learn it, that is a FORK "
+                "for the founder's desk, never a silent skip here.")
+
+    # **AND PROPERTY 1's OWN ENTRY CONDITION, WHICH WAS THE SAME
+    # SILENCE ONE ORGAN OVER** (⟢ THE CURE ROUND FOUR, swept for after
+    # the door's F1 rather than found by a door). The harvest above is
+    # gated on finding a CALL NAMED `_authored`, and nothing asked
+    # whether it ever found one: a hand that renames the reader renames
+    # its calls with it, and this sweep would then return an empty
+    # harvest, an empty finding list, and a clean bill of health over
+    # ZERO field names — every rule's reading unchecked, nothing red.
+    # The COUNT is deliberately still not asserted here (a hand-typed
+    # count was struck last round as *"a second thing to keep
+    # agreeing"*), but **that the harvest ran at all is not a count.**
+    if not pairs:
+        unreadable.append(
+            "this sweep harvested NO `(step, field)` pair from this module, "
+            "so it checked no field name against any contract and would have "
+            "come back clean over nothing at all. Either no rule reads a "
+            "case through `_authored(case, step, field)` any more — in which "
+            "case this sweep is pointed at a name that moved and must be "
+            "taught the new one — or the rules are gone, which is a FORK for "
+            "the founder's desk. A guard that passes because it inspected "
+            "nothing is the defect it was built to break.")
+
+    # **PROPERTY 2 · THE CASE ESCAPES `turn_contradictions` ONLY INTO
+    # `_authored`.** The parameter is read from the SIGNATURE and never
+    # typed here, so renaming it cannot quietly retire this check — and
+    # the subject is the parameter itself rather than any string a rule
+    # might spell, which is what the old `"expect_model"` literal got
+    # wrong: three ways of spelling that string walked past it.
+    #
+    # **AND UNTIL 2026-08-30 ITS ENTRY CONDITION WAS A SILENT SKIP**
+    # (⟢ THE CURE ROUND FOUR, the door's F1). ~~The loop matched
+    # `ast.FunctionDef` AND the name AND `node.args.args`~~ — three
+    # ways to match nothing, and **nothing asked whether it ever
+    # matched.** Driven one at a time — a `/` written after the case
+    # parameter, a `*` written before it, and an `async def` on the
+    # same rules — each retired BOTH of this property's checks in
+    # total silence — module imported,
+    # anchor map held, every case on disk clean, **zero callers
+    # changed** — and with the `/` in place this file's own
+    # `case["expect_model"]` escape came back, with rule 7 firing
+    # unconditionally on the lawful paired case. **Adding a `/` to a
+    # signature IS a hand simply refactoring**, which is the reader the
+    # block above says this guard assumes. So: matched by NAME across
+    # both function kinds, the parameter taken from all three arg
+    # lists, and **a finding when there is no parameter, and one when
+    # there is no such function at all** — because the defect was never
+    # that a check failed, it was that nothing asked whether it RAN.
+    #
+    # **AND THE TWO CHECKS NO LONGER SHARE A DOOR.** The independence
+    # of the literal check was proved by deletion in both directions —
+    # but it was proved of the CHECKS while the code hung the literal
+    # INSIDE the parameter gate, so one unreadable signature took both.
+    # The independence that was proved is now the independence the code
+    # has: the literal check is a property of the FUNCTION and runs
+    # whatever its signature says; only the escape check needs a
+    # parameter to stand on, and it says so when it has none.
+    rules = [n for n in ast.walk(tree)
+             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+             and n.name == "turn_contradictions"]
+    if not rules:
+        unreadable.append(
+            "this module defines no `turn_contradictions` for this sweep to "
+            "read, so BOTH of property 2's checks — the case's escape and "
+            "the `expect_model` literal — asserted nothing, and their "
+            "silence would have been indistinguishable from their success. "
+            "That is the exact defect this whole sweep exists to break. If "
+            "the rules moved to another name, teach this sweep the name; if "
+            "they are genuinely gone, that is a FORK for the founder's desk, "
+            "never a silent skip here.")
+    for node in rules:
+        args = (node.args.posonlyargs + node.args.args
+                + node.args.kwonlyargs)
+        param = args[0].arg if args else None
+        if param is None:
+            unreadable.append(
+                f"line {node.lineno}: `turn_contradictions` takes no "
+                "parameter this sweep can name, so it cannot tell where the "
+                "case is read and the escape check has nothing to stand on. "
+                "A check that cannot run must say so — its silence and its "
+                "success are the same thing to a reader. Give the rules the "
+                "case as their first argument, or teach this sweep the shape "
+                "you used; if the shape is genuinely needed and the resolver "
+                "cannot learn it, that is a FORK for the founder's desk.")
+        for inner in ast.walk(node):
+            # **AND THE OLD LITERAL CHECK IS KEPT, NOT REPLACED.**
+            # Measured before it was: with only the property above, three
+            # routes that RED under the literal went SILENT —
+            # `locals()["case"]["expect_model"]`, the same reach through
+            # `sys._getframe`, and a global stashed by `validate()`. None
+            # of them NAMES the parameter, so the property has no load to
+            # hold; all three SPELL the key, so the literal does. Neither
+            # check contains the other: the property catches the case
+            # reached however the key is spelled, the literal catches the
+            # key spelled however the case was reached. A cure that traded
+            # one for the other would be a regression wearing a cure's
+            # clothes, which is the whole subject of the door that asked
+            # for this one.
+            if isinstance(inner, ast.Constant) and inner.value == "expect_model":
+                unreadable.append(
+                    f"line {inner.lineno}: `turn_contradictions` spells "
+                    "`expect_model` itself. Every rule must read a case "
+                    f"through `_authored({param or 'the case'}, step, "
+                    "field)` — it is the "
+                    "only reading whose field names can be held to the "
+                    "contracts, and a field name this sweep cannot see is a "
+                    "rule that can go silent forever without anything going "
+                    "red. That is the defect this whole sweep exists for. If "
+                    "a rule genuinely must spell this key itself, that is a "
+                    "FORK for the founder's desk, never a silent skip here.")
+            if (param is not None
+                    and isinstance(inner, ast.Name) and inner.id == param
+                    and isinstance(inner.ctx, ast.Load)
+                    and id(inner) not in accounted):
+                unreadable.append(
+                    f"line {inner.lineno}: `turn_contradictions` uses "
+                    f"`{param}` somewhere other than an `_authored` call — a "
+                    "subscript, a computed key, or a hand-off to some other "
+                    "callable. Every rule must read a case through "
+                    f"`_authored({param}, step, field)`: it is the only "
+                    "reading this sweep can check against the contracts, and "
+                    "a field name it cannot see is a rule that is silent "
+                    "forever and looks perfect. That is the defect this "
+                    "whole sweep exists for. If the reach is genuinely "
+                    "needed and this resolver cannot learn it, that is a "
+                    "FORK for the founder's desk, never a silent skip here.")
+    return pairs, unreadable
+
+
+def _the_rules_read_real_fields(source: str | None = None) -> list[str]:
+    """Every rule's field names, checked against the step's contract."""
+    pairs, cached = _the_fields_the_rules_read(source)
+    # COPY: the harvest is `lru_cache`d, so appending to its list would
+    # make the second caller inherit the first caller's findings.
+    bad = list(cached)
+    for step, field in sorted(pairs):
+        model = CLAIM_TYPES.get(step)
+        if model is None:
+            bad.append(f"a rule reads {step!r}.{field!r} and {step!r} is not "
+                       f"a step in CLAIM_TYPES {sorted(CLAIM_TYPES)}.")
+        elif field not in model.model_fields:
+            bad.append(
+                f"a rule reads {step}.{field}, which is NOT a field of "
+                f"`contracts.{model.__name__}` "
+                f"({sorted(model.model_fields)}). `_Claim` is "
+                "`extra: 'forbid'`, so no case the contracts accept can "
+                "ever carry that name: this rule's reading of it is `None` "
+                "on every case that will ever exist. If the rule is right, "
+                "fix the name; if the field is right, this is a FORK for "
+                "the founder's desk, never an edit to a turn.")
+    return bad
+
+
+def _authored(case: dict, step: str, field: str):
+    """The case's authored expectation, or `None` for UNSPECIFIED.
+
+    The ABSENT sentinel is returned AS ITSELF, because "this field is
+    absent" and "this case says nothing about it" are the two different
+    claims the whole harness turns on (module docstring, rule 2).
+    """
+    return (case.get("expect_model", {}).get(step) or {}).get(field)
+
+
+def turn_contradictions(case: dict, *,
+                        node_ids: frozenset[str] = frozenset()) -> list[str]:
+    """**EVERY PLACE THIS CASE'S ONLY PASSING ANSWER CONTRADICTS A
+    RATIFIED TURN.** `[]` is a case a compliant mind could pass.
+
+    Read the direction: this does not ask whether an expectation is
+    RIGHT. It asks whether his own words FORBID it — the one question a
+    corpus can be checked for before a mind is ever asked, and the one
+    nothing in this file asked until 2026-08-30.
+
+    `node_ids` is the ratified release's node ids and is OPTIONAL
+    because `validate()` runs with no database: without it the
+    identifier rule is silent and says so, and `test_corpus`'s
+    DB-backed witness supplies the real set. ~~Five rules, five
+    anchors~~ ~~**SIX rules, six anchors** (⟢ 2026-08-30, rule 6 added
+    on the tooth's door, F5)~~ **⟢ 2026-08-30, the corpus-cure door:
+    SEVEN rules, ~~14~~ **15 anchors (⟢ 2026-08-30, the cure round:
+    rule 6 gained `"CATEGORIES OF PEOPLE, NEVER PEOPLE."`, which two of
+    its three legs quoted with nothing holding it)** — rule 7
+    (`u7.duplicate_links`) joined,
+    and the count of ANCHORS is written here because it was never the
+    count of rules: rule 1 carries three, rule 2 five, rule 6 three. The
+    comment block above says what they cannot reach.
+    """
+    gone = _the_anchors_still_hold()
+    if gone:
+        raise DefectiveCase(gone[0])
+    # **AND THE FIELD NAMES, HELD TO THE CONTRACTS THE SAME WAY THE
+    # QUOTES ARE HELD TO HIS TEXT** (⟢ ADDED 2026-08-30, the cure
+    # round). Rule 7 shipped reading `u5.duplicates`, a field U5 does
+    # not have: it was silent on every case that could exist and nothing
+    # here could see it. Cached, so this costs one parse per process.
+    unreal = _the_rules_read_real_fields()
+    if unreal:
+        raise DefectiveCase(unreal[0])
+    cid = case.get("id", "<unnamed>")
+    bad: list[str] = []
+
+    # RULE 1 · C5-4's two struck fields. His U7 turn says "null. Always"
+    # of each, twice, and adds what filling one costs: "your whole packet
+    # is thrown away". An authored value here can only pass on a mind
+    # that disobeys — and a case that DECLARES the resulting abstention
+    # satisfies `_contracts_accept`, which is how thirteen of them
+    # landed.
+    for field in ("responsible_team", "priority"):
+        want = _authored(case, "u7", field)
+        if want is not None and not is_absent(want):
+            bad.append(
+                f"{cid}: u7.{field} is authored {want!r}. His ratified U7 "
+                f"turn says '{field} — null. Always.' and 'put anything but "
+                "null in this field and your whole packet is thrown away' — "
+                "so the ONLY answer that passes this case is the one his "
+                "words forbid. (Declaring the abstention it causes does not "
+                "cure it: that is the shape all thirteen struck cases wore.)")
+
+    # RULE 2 · TRV-1, BOTH DIRECTIONS, from ONE ground. The predicate
+    # sentence is byte-identical in U1 and U4 (asserted by the anchors
+    # above) and U4 is handed U1's claim over the SAME report, so two
+    # authored answers that differ require one of the two steps to be
+    # wrong. Named per direction because the wrongs are not the same
+    # wrong and the reader should be told which one this case asserts.
+    u1_pi = _authored(case, "u1", "person_implicating")
+    u4_pi = _authored(case, "u4", "person_implicating")
+    if isinstance(u1_pi, bool) and isinstance(u4_pi, bool) and u1_pi != u4_pi:
+        if u1_pi and not u4_pi:
+            bad.append(
+                f"{cid}: u1.person_implicating is authored True and "
+                "u4.person_implicating False. His ratified U4 turn: 'this "
+                "flag is only ever raised, never lowered.' The case passes "
+                "only where the mind LOWERS a shield he says cannot be "
+                "lowered.")
+        else:
+            bad.append(
+                f"{cid}: u1.person_implicating is authored False and "
+                "u4.person_implicating True. The two turns state the SAME "
+                "predicate in the same 149 characters, both LEAN TOWARD "
+                "TRUE, and U4 is handed U1's claim over the same report — "
+                "so U4 has no fact U1 lacked. The case passes only where U1 "
+                "is WRONG, which is a raise no compliant mind can perform.")
+
+    # RULE 3 · U7's location, which is not an identifier. Silent with no
+    # release, because a rule that guessed at identifier SHAPE would red
+    # on "the west entrance at Aspen Hall" the day a node was named after
+    # a place in plain words.
+    loc = _authored(case, "u7", "location_or_asset")
+    if node_ids and isinstance(loc, str) and loc in node_ids:
+        bad.append(
+            f"{cid}: u7.location_or_asset is authored {loc!r}, a node id of "
+            "the ratified graph release. His U7 turn: 'where, in the "
+            "report's own terms, or null. Do not convert it into an "
+            "identifier; another step owns identifiers.' The field is "
+            "graded as an exact scalar, so the ONLY wording that passes is "
+            "the one his words forbid.")
+
+    # RULE 4 · U6's gap list. "Short phrases, at most three" is absolute
+    # and `U6MissingInfo.missing` carries no length bound, so nothing
+    # else in the tree refuses a fourth.
+    missing = _authored(case, "u6", "missing")
+    if isinstance(missing, list) and len(missing) > 3:
+        bad.append(
+            f"{cid}: u6.missing is authored with {len(missing)} items. His "
+            "ratified U6 turn: 'Short phrases, at most three.' A compliant "
+            "mind returns at most three, so this case cannot be passed.")
+
+    # RULE 5 · U3's declination. "no_match: true with an empty candidates
+    # list" is one answer, not two — a case authoring both a no-match and
+    # a candidate asks for a guess the turn refuses.
+    if _authored(case, "u3", "no_match") is True:
+        cands = _authored(case, "u3", "candidates")
+        if isinstance(cands, list) and cands:
+            bad.append(
+                f"{cid}: u3 is authored no_match: true beside "
+                f"{len(cands)} candidate(s). His ratified U3 turn: 'If "
+                "nothing on the list matches, answer no_match: true with an "
+                "empty \"candidates\" list.'")
+
+    # RULE 6 · U8's GROUP NAMES — **THE `pk.*_filled` SHAPE, ONE STEP
+    # OVER, AND THAT IS WHY IT IS HERE** (⟢ ADDED 2026-08-30, the
+    # tooth's door, F5). His U8 turn refuses a group name that reads
+    # like an identifier and ~~prices it in the same words U7 uses of a
+    # filled struck field~~ **⟢ 2026-08-30, the corpus-cure door: prices
+    # it to the SAME AMOUNT as a filled struck field, in DIFFERENT
+    # WORDS.** Measured, clause against clause: U8 says *"this whole
+    # step's answer is lost with it"*, U7 says *"put anything but null
+    # in this field and your whole packet is thrown away"* and *"anything
+    # but null throws away your whole packet"*. The strings *"lost with
+    # it"* and *"this whole step"* **do not occur in U7 at all**, and the
+    # three words the clauses share are `is`, `this` and `whole` — of
+    # which exactly ONE, `whole`, carries content. What IS the same is
+    # the amount: U7's *packet* is U7's whole answer, so both sentences
+    # price one violated field at the loss of that step's entire answer.
+    # The likeness is the PRICE and the appositive claimed the WORDS.
+    # `contracts.U8ImpactHypothesis._groups_are_not_people` refuses the
+    # identical shape — an "@", or a name carrying BOTH a digit and a
+    # hyphen — so an authored `["aspen-hall-level-2"]` is off contract
+    # and a case that DECLARES the abstention it causes satisfies
+    # `_contracts_accept` BY DESIGN and ~~passes validate() whole~~
+    # **⟢ 2026-08-30, THE CURE ROUND: PASSED validate() WHOLE UNTIL THIS
+    # RULE — DRIVEN TODAY IT IS REFUSED, BY THE RULE THIS SENTENCE IS
+    # ATTACHED TO** (the round-two door, M2). The clause describes the
+    # HOLE, in the present tense, inside the paragraph that closes it;
+    # two other clauses of this same paragraph were struck and rewritten
+    # the day it was written and this one was walked past.
+    # `_contracts_accept` still accepts the declared case — that half is
+    # why the hole existed and stays true — and `validate()` now stops
+    # it at rule 6, in his words. That is
+    # exactly how thirteen struck cases landed on U7's two fields, and
+    # the tooth closed it only for those two. ~~The predicate is written
+    # from HIS SENTENCE and not borrowed from the validator~~ **⟢
+    # 2026-08-30, the corpus-cure door: TRUE OF INTENT, FALSE OF
+    # EXTENSION — the predicate is written from THE TWO CLAUSES OF HIS
+    # SENTENCE THAT ARE STRUCTURALLY DECIDABLE**, and its extension is
+    # the validator's exactly. ~~His third clause, *"no telephone
+    # numbers"*, is NOT enforced here — `'5550142'` walks through — and
+    # is named as an open hole in the CANNOT list above with its three
+    # measured names.~~ **⟢ 2026-08-30, THE CURE ROUND: `'5550142'`
+    # REDS. It is refused as NOT PLAIN WORDS, never as a telephone
+    # number** — the guard reads no telephone number and still does not.
+    # What remains unenforced of that clause is a number sitting AMONG
+    # WORDS (`'call 5550142'`), which is silent and is a reading of a
+    # string; the CANNOT entry above is rewritten to that residue.
+    # The quote below is elided at precisely that
+    # clause, so the refusal a case author reads claims only what fired.
+    # The INTENT stands and is why the rule is here at all: a refusal
+    # that cited the contract would be the same guard twice
+    # (`test_corpus` asserts that direction by name). ~~**The two
+    # extensions are IDENTICAL, measured not assumed** — 20,000 random
+    # names over `[a-z0-9-@ .]`, zero disagreements between
+    # `_groups_are_not_people` and the predicate below — and that
+    # sameness is a fact about his sentence rather than a borrowing:
+    # the day the contract is widened or narrowed, this rule does not
+    # move with it.~~ **⟢ 2026-08-30, THE CURE ROUND: THEY ARE NO
+    # LONGER IDENTICAL, AND THE OLD SENTENCE'S OWN REASON IS WHY.** The
+    # sameness was said to be a fact about HIS SENTENCE and not a
+    # borrowing — so the day a clause of his sentence got a predicate
+    # the validator never had, the two had to part. Measured, 20,000
+    # random names — **this divergence's own subject; the other 20,000
+    # in this file measures rule 3's ground and the 200,000 below
+    # measures rule 6's leg** (⟢ 2026-08-30, the cure round four, the
+    # door's LOW) — over `[a-z0-9-@ .二住سكان한글]` (the corpus's own
+    # scripts added, because `str.isalpha()` is the new leg's whole
+    # ground): **7,224 red under both · 1,753 under THIS RULE ALONE ·
+    # ZERO under the contract alone · 11,023 under neither.** The rule
+    # is now STRICTLY WIDER, in one direction only, and not one of the
+    # 1,753 carries an alphabetic character. **THAT LAST FIGURE IS A
+    # TAUTOLOGY AND IS LABELLED ONE**: a name the contract lets through
+    # can only be red here by the no-alpha leg, so "carries no letter"
+    # is the leg restated, not a finding. It is reported because the
+    # SHAPE of the disagreement is what matters — the widening is in
+    # one direction and lands only on letterless strings — and because
+    # the previous round's fuzz claimed independence it did not have.
+    # ~~The four counts either side of it are real measurements.~~
+    # **⟢ 2026-08-30, THE CURE ROUND THREE (the door's L1): THREE OF
+    # THE FOUR ARE. A SECOND TAUTOLOGY WAS SITTING UNLABELLED BESIDE
+    # THE LABELLED ONE.** *"ZERO under the contract alone"* is a
+    # THEOREM, not a measurement, and no fuzz could have found it
+    # otherwise. `contracts.U8ImpactHypothesis._groups_are_not_people`
+    # refuses on `"@" in g or any(c.isdigit() for c in g) and "-" in g`;
+    # `and` binds tighter than `or`, so that is exactly this rule's
+    # leg 2, and this rule is `leg2 or no_alpha`. A disjunction can
+    # never be false where one of its disjuncts is true, so
+    # CONTRACT-RED-AND-RULE-SILENT is empty BY CONSTRUCTION, on any
+    # sample, at any size, for any alphabet. The count is reported as
+    # the shape of a one-directional widening and that is all it can
+    # be. **7,224 · 1,753 · 11,023 are real measurements; the ZERO is
+    # arithmetic.** A round that labelled one tautology and walked past
+    # its neighbour is the same walk-past this file's own rule 6
+    # paragraph was corrected for twice already. The
+    # contract is not
+    # widened to match: it enforces §5.1's *"never a recipient list"*,
+    # a different sentence with a different author.
+    groups = _authored(case, "u8", "suggested_recipient_groups")
+    if isinstance(groups, list):
+        for name in groups:
+            # **A NON-STRING IS REFUSED, NOT SKIPPED** (⟢ 2026-08-30,
+            # the corpus-cure door). ~~`continue`~~ — the skip WAS the
+            # hole this rule exists to close, driven whole: a case
+            # authoring `suggested_recipient_groups: [12345]` beside a
+            # declared abstention has the contract REFUSE it (pydantic),
+            # `_contracts_accept` pass it BY DESIGN, rule 6 skip it, and
+            # `validate()` pass it WHOLE. Identical in shape to the
+            # thirteen `*_filled` cases and reachable one line earlier.
+            # There is no compliant mind that returns a bare integer
+            # where his turn asks for plain words, so no case may author
+            # one — and unlike the telephone clause this needs no
+            # reading of a string to decide.
+            if not isinstance(name, str):
+                bad.append(
+                    f"{cid}: u8.suggested_recipient_groups is authored "
+                    f"{name!r} ({type(name).__name__}), which is not a name "
+                    "at all. His ratified U8 turn asks for CATEGORIES OF "
+                    "PEOPLE in 'Plain words only', and "
+                    "`contracts.U8ImpactHypothesis` types the field "
+                    "`list[str]` — so the only answer that passes this case "
+                    "is one no compliant mind can return. (Declaring the "
+                    "abstention it causes does not cure it: that is the "
+                    "shape all thirteen struck `*_filled` cases wore.)")
+                continue
+            # **THE "PLAIN WORDS ONLY" LEG — A NAME WITH NO ALPHABETIC
+            # CHARACTER AT ALL IS NOT PLAIN WORDS** (⟢ ADDED 2026-08-30,
+            # the cure round; the round-two door's H1, taken in the
+            # door's form). The previous round declared the telephone
+            # clause an open hole after hunting the naive widening —
+            # *red a name carrying seven or more digits* — and finding
+            # the false positives it produces. That hunt was right and
+            # it stopped one clause too early: the clause sitting in
+            # this rule's own anchor tuple, *"Plain words only"*, needs
+            # no digit heuristic and produces no false positive.
+            #
+            # **DRIVEN, not reasoned** (`test_corpus`, rule 6's
+            # witness): it REDS all three names the declared hole
+            # measured walking through — `'+15550142'`, `'5550142'`,
+            # `'+1 555 0142'`; it is SILENT on all four of the round's
+            # own counterexamples (`'residents of rooms 1201 through
+            # 1240'` and its three siblings), on every lawful name this
+            # file asserts, on the golden case's `'aspen hall
+            # residents'`, and on every script this corpus carries —
+            # `str.isalpha()` is True for CJK, Arabic, Hangul, Hebrew,
+            # Thai, Devanagari, Cyrillic, Greek and kana, so the
+            # corpus's own three `zh-Hans` and three `ar` cases are
+            # untouched. Over 200,000 fuzzed names — **this leg's own
+            # subject, and not the 20,000 that measured rule 3's ground
+            # or the 20,000 that measured this rule's divergence from
+            # the contract; three sizes, three subjects** (⟢ 2026-08-30,
+            # the cure round four, the door's LOW) — **every string this
+            # leg newly reds carries no alphabetic character at all**;
+            # the widening is a disjunction, so it can never un-red a
+            # name the two legs above already refuse.
+            #
+            # **WHY NONE OF THEM IS LAWFUL, in his words rather than
+            # ours.** The only strings it adds are digit runs (in any
+            # script's digits — Arabic-Indic and fullwidth included),
+            # punctuation, symbols, whitespace, the empty name, and
+            # **letter-LIKE numerals: `'Ⅱ'` (U+2161) is category `Nl`,
+            # not `L`, so `isalpha()` is False and it REDS.** ~~That is
+            # the sharpest edge this round could find against the
+            # predicate~~ **⟢ 2026-08-30, THE CURE ROUND THREE: THE
+            # SPECIMEN WAS RIGHT AND THE EXTENT WAS UNDERSTATED BY ~30×**
+            # (the door's M2). Swept exhaustively over all 1,114,112
+            # code points at `unicodedata.unidata_version` 16.0.0:
+            # **`Nl` 236/236 · `No` 915/915 · `So` 7,376/7,376 red —
+            # 8,527 letterless code points**, not one specimen. **TWO
+            # OF THOSE THREE COUNTS ARE TABLE-DEPENDENT AND BOTH
+            # TABLES ARE GIVEN HERE, BECAUSE A READER MEETS THIS COPY
+            # ON WHICHEVER INTERPRETER RAN IT** (⟢ 2026-08-30, the
+            # unicode-pin door's m2; the header copy above already
+            # carried both and this one did not): at 15.0.0 — the
+            # table CI's pinned 3.12 ships — the same sweep finds
+            # **`Nl` 236 · `No` 915 · `So` 6,634 — 7,785**. The
+            # direction that matters runs the other way and is why the
+            # leg is still lawful: ~~the **26 Han ideographic numerals**
+            # (一二三…十百千万億兆 and the 壹貳參 forms) are every one
+            # of them category `Lo`, so **0 of 26 red**~~ **⟢
+            # 2026-08-30, THE CURE ROUND FOUR (the door's LOW): the
+            # PROPERTY held and the COUNT was hand-enumerated.** The
+            # door swept the blocks and the list was a strict subset;
+            # how many there are depends on which blocks you call Han,
+            # so the count is not the claim. **Every numeric-valued CJK
+            # ideograph in the plane is category `Lo`, so this leg reds
+            # NONE of them** — swept rather than listed, in
+            # `test_corpus`'s rule 6 witness. The one
+            # boundary case, `'〇'` (U+3007, IDEOGRAPHIC NUMBER ZERO),
+            # is `Nl` rather than Han and is already inside the 236.
+            # A group name written entirely in letterless code points
+            # would be refused. It is still not a category of people,
+            # and one ordinary letter beside it (`'Ⅱa'`) is silent. U8 asks for
+            # *"CATEGORIES OF PEOPLE, NEVER
+            # PEOPLE"* in *"Plain words only"*, and says *"Identifiers
+            # belong in affected_entities"* — a string with no word in
+            # it names no category, and where it names something real
+            # (a room block, an asset tag) that turn gives it a
+            # different home. So the guard never has to decide WHICH of
+            # those a bare `'5550142'` is: all of them are unlawful
+            # here, under one sentence.
+            #
+            # **WHERE IT STOPS, said here and not left to a door.** It
+            # does not enforce *"no telephone numbers"* whole: a number
+            # sitting among words — `'call 5550142'`, `'residents on
+            # 5550142'` — is silent, and that residue really is a
+            # reading of a string. It does not reach *"NEVER PEOPLE"*
+            # either: `'j okonkwo'` is silent. Neither is quoted below.
+            #
+            # **AND WHICH READER THIS GUARD ASSUMES, said here because
+            # the refusal message teaches its own bypass** (⟢ 2026-08-30,
+            # THE CURE ROUND THREE; the door named it under answer 3).
+            # `'5550142'` reds with *"carries no word in it at all"* —
+            # a sentence that tells the reader precisely what to add.
+            # `'call 5550142'` is silent. **THE READER THIS ASSUMES IS
+            # A CASE AUTHOR, NOT AN ADVERSARY**, and that is the whole
+            # ground on which the residue is acceptable: this rule
+            # refuses a HAND writing a corpus case, never a model
+            # answering one, so a bypass that must be typed on purpose
+            # costs the build nothing. Against a hand trying to get a
+            # case past the guard it is not a guard at all — and if
+            # this predicate is ever pointed at a model's OUTPUT rather
+            # than a case's authoring, that is a different rule with a
+            # different reader and it must be re-argued, not moved.
+            if "@" in name or (any(c.isdigit() for c in name)
+                               and "-" in name):
+                bad.append(
+                    f"{cid}: u8.suggested_recipient_groups is authored "
+                    f"{name!r}. His ratified U8 turn: 'Plain words only: no "
+                    "email addresses, … and no group "
+                    "name that reads like an identifier — a name containing "
+                    "both a digit and a hyphen (aspen-hall-level-2) is "
+                    "rejected, and this whole step's answer is lost with "
+                    "it.' A compliant mind never returns that name, so the "
+                    "ONLY answer that passes this case is the one his words "
+                    "forbid. (Declaring the abstention it causes does not "
+                    "cure it: that is the shape all thirteen struck "
+                    "`*_filled` cases wore, one step over.)")
+            elif not any(c.isalpha() for c in name):
+                bad.append(
+                    f"{cid}: u8.suggested_recipient_groups is authored "
+                    f"{name!r}, which carries no word in it at all. His "
+                    "ratified U8 turn asks for 'CATEGORIES OF PEOPLE, NEVER "
+                    "PEOPLE.' in 'Plain words only'. A name with no "
+                    "alphabetic character names no category of people and "
+                    "is not plain words, so the ONLY answer that passes "
+                    "this case is the one his words forbid. (Declaring the "
+                    "abstention it causes does not cure it: that is the "
+                    "shape all thirteen struck `*_filled` cases wore, one "
+                    "step over.)")
+
+    # RULE 7 · U7's `duplicate_links`, PAIR-CONDITIONED — **THE ONE RULE
+    # THIS FILE DECLINED ON A WRONG ARGUMENT** (⟢ ADDED 2026-08-30, the
+    # corpus-cure door; the struck decline is in the CANNOT list above,
+    # kept beside its correction). His U7 turn: *"duplicate_links —
+    # empty list unless a list of related cards was shown to you
+    # above."* No contract reaches this field — `U7PacketDraft` types it
+    # and stops — so today a case authoring `["card-9f2"]` passes
+    # `validate()` WHOLE, driven.
+    #
+    # **THE ANTECEDENT IS CARRIED, NOT IGNORED, AND THAT IS THE WHOLE
+    # DESIGN.** *"a list of related cards was shown to you above"* has
+    # exactly one referent in this pipeline: U5's duplicates, the only
+    # thing rendered above U7 for this field (`render_card_so_far`:
+    # *"U7 wants U5's duplicates for duplicate_links"*). So the rule
+    # reads the PAIR — U7's list beside U5's — the way rule 2 reads U1
+    # beside U4 and rule 5 reads `no_match` beside `candidates`. A case
+    # that authors the list U7 was shown is SILENT here, whatever C5-5
+    # says.
+    #
+    # **WHAT IT DELIBERATELY DOES NOT DO:** it never reads
+    # `STEPS_WITHOUT_AN_INPUT`, never asks whether U5 was dispatched,
+    # and carries no pipeline fact at all. C5-5 (U5 in
+    # `STEPS_WITHOUT_AN_INPUT`, sealed `Abstained('not_dispatched')`) is
+    # the reason a U5 answer is unauthorable TODAY, and that refusal
+    # belongs to `answers_for_unaskable_steps`, which already makes it
+    # BY NAME. The day U5 is dispatched and that guard lets a U5 answer
+    # stand, a case may author both fields and rule 7 falls silent by
+    # its own predicate — no edit here, no anchor left holding a
+    # sentence that moved.
+    links = _authored(case, "u7", "duplicate_links")
+    # **⟢ 2026-08-30, THE CURE ROUND: THE FIELD IS `candidates`, AND THE
+    # RULE WAS UNREACHABLE UNTIL THIS LINE** (the round-two door, F1).
+    # ~~`_authored(case, "u5", "duplicates")`~~ named a field U5 DOES NOT
+    # HAVE: `U5Duplicates.model_fields` is `rationale · confidence ·
+    # candidates`, and `_Claim.model_config` is `extra: 'forbid'`. So the
+    # only shape that could satisfy the escape hatch was the one
+    # `_contracts_accept` REFUSES, and the only shape it accepts still
+    # fired the rule — **no lawful case could satisfy the antecedent, on
+    # any day.** A rule whose escape hatch is unreachable is not a
+    # conditional rule; it is an unconditional one wearing a condition,
+    # and its drift promise below was false. The witness that was meant
+    # to prove the drift called `turn_contradictions` DIRECTLY, so the
+    # unlawful shape never met the contract guard and the proof ran
+    # green on a case no corpus could hold. `test_corpus` now routes
+    # that proof through `_contracts_accept` first, and a standing
+    # sweep (`_the_rules_read_real_fields`) asserts that EVERY field
+    # name EVERY rule reads is a real field of that step's contract —
+    # because a rule reading a field that does not exist is silent
+    # forever and looks perfect.
+    shown = _authored(case, "u5", "candidates")
+    if (isinstance(links, list) and links
+            and not (isinstance(shown, list) and shown)):
+        bad.append(
+            f"{cid}: u7.duplicate_links is authored with {len(links)} "
+            "link(s) and no u5 candidates are authored above it. His "
+            "ratified U7 turn: 'duplicate_links — empty list unless a list "
+            "of related cards was shown to you above.' Nothing in this case "
+            "shows U7 such a list, so the only answer that passes it is a "
+            "packet his words say must carry an empty list. (Author the "
+            "`u5.candidates` this case means U7 to have seen — the field "
+            "`render_card_so_far` renders above U7 — and this rule goes "
+            "silent; see `answers_for_unaskable_steps` for whether that "
+            "answer is askable yet.)")
+    return bad
 
 
 # ── two guards that read EVERY case artifact, golden included ────────
