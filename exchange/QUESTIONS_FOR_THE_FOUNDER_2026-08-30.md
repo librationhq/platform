@@ -327,3 +327,84 @@ and not the other.
 **NO RECOMMENDATION.** It is a floor question about a safety net, and **the cost
 of B is borne by the operators who read the queue** — which is your call and not
 this hand's.
+
+---
+
+## ROUND 6 — ADDED 2026-08-31, AFTER THE REASON-GUARD LANE
+
+### Q12 ⓕ THE CONSOLE'S REASON GATE CERTIFIES ITS OWN NEGATION
+
+**Nothing here has been taken and nothing built. The shipped code is byte-identical
+to where the lane found it** — `ast.dump` of before and after is identical, and the
+only change is comment text.
+
+`packages/spine/tests/test_reason_visible.py` is the witness that a console control
+is only live while a human-visible reason is on screen. It reads the JSX and treats
+**anything inside brackets as an opaque atom**, refusing only atoms that spell a
+`|`. The file discloses this ceiling exemplarily and names it as a class, not a
+list: *"any expression that can go truthy WITHOUT the gate, written inside brackets
+`_parse` does not look into, spelling no `|` while it does it… that is not a list
+anybody can finish."*
+
+**Two of the shapes it publishes arm precisely while the reason is INVISIBLE** —
+`Boolean(!gate)` and `useMemo(() => !gate, [reason])` — **and the guard certifies
+them as gated.** This lane added a **fourteenth**: `useCallback(() => gate, deps)`
+returns a *function*, which is always truthy, so the control is **armed always**.
+Verified from React's own source. **None of the fifteen is live today** — all three
+gate-bearing atoms in the tree are the bare call, and the escapes occur zero times.
+
+**A REAL PARSE CLOSES THE CLASS. IT CANNOT RUN HERE.** `@babel/parser` is present
+in `web/node_modules`, and a rule built on it closes every disclosed escape while
+redding nothing lawful. But the Python shard that runs this witness has **no
+`setup-node` and no `npm ci`**, `web/node_modules` is gitignored with **zero
+tracked files**, and the runtime image says in its own comment that *"no node
+process exists in the deployed image."* **A skip-if-absent fallback would be the
+silent-guard species this campaign convicts.**
+
+**So the ceiling is a ruling, not an engineering problem, and it is yours:**
+
+- **(i) DECLARE THE HOUSE RULE — let the guard fail closed.** Refuse to certify any
+  atom it cannot read. **Cost on this tree today: zero** — all three gate-bearing
+  atoms are bare, and every shape it would refuse occurs **zero times** across the
+  28 tracked `.ts`/`.tsx` files. **It buys 11 of the 15 disclosed escapes.** Its
+  price is future-tense and real: it forbids about **five of eleven** idiomatic
+  wrapped spellings a React engineer might reasonably write — including
+  `useMemo(() => hasVisibleCharacter(reason) && !sending, [reason])`, which is the
+  file's own named standard — **and on a genuinely-gated control it would print an
+  accusation that is false.** The class it refuses is **structural, not textual**:
+  `!!gate`, for instance, still passes.
+- **(ii) PUT NODE INTO THE PYTHON SHARD.** This is **not merely a sealed-file
+  edit — the job is an `EXECUTABLE` block in `3_Engineering.md`, so moving it is
+  yours alone.** It takes the job from five steps to seven and runs `npm ci`
+  **six times per CI run** on a six-wide matrix. It buys every escape at a cost of
+  about one lawful shape — **but it does not close shadowing**, where 28 of 28
+  honest references in the tree are module imports.
+- **(iii) ACCEPT THE CEILING, DISCLOSED.** What ships today. Live cost **zero**;
+  eleven of fifteen shapes stay certified, **including one armed always and two
+  armed precisely while the reason is invisible.**
+- **(iv) MOVE THE CHECK TO THE JS JOB — raised, and refuted twice.** `web-tests`
+  already carries node 22, `npm ci` and a parser, and breaks no seal. But `vitest`,
+  `npm` and `node` appear **zero times** in both `run_evals.py` and `loop.sh`, so
+  **the local oracle would never run it**, against the workflow's own one-oracle
+  commitment; and `ACT_PANELS`/`acting_panels` appear **zero times** under `web/`,
+  so **a JavaScript check cannot see the Python act census at all** and would need
+  a second declaration of the same truth — the exact drift the file forbids by
+  name.
+
+**ONE THING A MAKER TRIED, AND WHY IT WAS TAKEN BACK.** A middle was built — a row
+asserting *"no act certifies on an atom this guard cannot read"* — and removed by
+ruling. It **went silent** on several ways its own inputs could go blind, because
+it copied the inner half of an idiom and left the floor behind; and it **blocked
+strictly more than option (i)**, which puts it past the end of this menu rather
+than inside it. The governing sentence, which is worth more than the row:
+**an `assertEqual` in a required shard row certifies the build, so "it only
+reports, it does not certify" is not a defence.**
+
+**A genuine middle does exist in the RULE** — one that separates from (i) only
+where a single conjunction carries **two or more gate atoms**. **That shape occurs
+zero times in this tree**, so the middle exists in the rule and **not in the
+choice**. It was not built.
+
+**NO RECOMMENDATION.** (i) and (iii) are both coherent and the difference between
+them is a house rule about how engineers may write a safety control — **which is
+yours and not this hand's.**

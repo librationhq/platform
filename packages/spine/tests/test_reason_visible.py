@@ -593,35 +593,33 @@ def arming_edges(src: str, block: str) -> list[str]:
 #: subject — the control is live precisely while the reason is invisible —
 #: and the guard certifies them as gated.
 #:
+#: **AND A FOURTEENTH, FOUND 2026-08-31, WORSE THAN BOTH OF THOSE:**
+#: `useCallback(() => hasVisibleCharacter(reason), [reason])`. From React's
+#: own source — `mountCallback`/`updateCallback` each `return callback`
+#: where `mountMemo` returns `nextCreate()` — the binding is a FUNCTION,
+#: always truthy, `!ready` always false, **the control ARMED ALWAYS**, and
+#: the `|` rule GREENS it. No `useCallback` in `web/src` is a gate today.
+#:
 #: **SO THE CEILING IS A CLASS AND IS NAMED AS ONE: any expression that can
-#: go truthy WITHOUT the gate, written inside brackets `_parse` does not
-#: look into, spelling no `|` while it does it.** That is not a list anybody
-#: can finish — it is everything JavaScript can do between a bracket and its
-#: partner. `_OPAQUE_ALT` removes exactly ONE spelling from that class, the
-#: disjunction, because a disjunction is the one member recognisable without
-#: reading the atom. The class closes when the atoms stop being opaque —
-#: the JavaScript parser `blocks()` already records as owed — and nothing
-#: short of it narrows the CLASS rather than the LIST.
+#: go truthy WITHOUT the gate, inside brackets `_parse` does not look into,
+#: spelling no `|` while it does it** — not a list anybody can finish.
+#: `_OPAQUE_ALT` removes exactly ONE spelling from it, the disjunction, the
+#: one member recognisable without reading the atom. **AND IT DOES NOT CLOSE
+#: BY WIDENING THE PATTERN:** `,` reds every lawful `useMemo`, whose deps
+#: array puts one in each. DNF is syntactic too, so a contradictory disjunct
+#: (`!draft && draft`) reads as ungated — neither shape exists in this repo.
 #:
-#: **AND IT DOES NOT CLOSE BY WIDENING THE PATTERN.** Banning `,` inside a
-#: gate atom reds the ordinary `useMemo`, whose deps array puts a comma in
-#: every lawful one; `?` and `!` red more still. **A guard that reds the
-#: lawful idiom gets weakened by whoever meets it next — that is the trade,
-#: stated rather than glossed, and it is why this class is DISCLOSED here
-#: rather than chased.** The belt for the one such shape this repo has
-#: actually produced is `test_no_panel_gates_on_trim`.
-#:
-#: The second ceiling is unchanged: DNF is syntactic, so a disjunct that is
-#: a contradiction (`!draft && draft`, reachable from a ternary whose
-#: branches agree) counts as ungated and would red a lawful-but-pointless
-#: shape. It does not exist in this repo and is cheaper than the defect it
-#: replaces.
+#: **AND THE PARSER THAT WOULD CLOSE IT CANNOT RUN HERE**, on ONE leg: the
+#: `gates` job's five steps carry no `setup-node` and no `npm ci`,
+#: `web/.gitignore:1` is `node_modules/`, and `git ls-files web/node_modules`
+#: returns 0 — so no parser, babel or the DECLARED `typescript`, is on disk
+#: when this shard runs. **A guard that cannot fire in CI is an ABSENT one**,
+#: and skip-if-absent is F62 by this repo's own ruling — `test_section22_seal`
+#: T6, *"a skip that always skips is the silent pass this whole repair exists
+#: to kill."* The debt `blocks()` records stays owed; node lives in vitest.
 
 #: Atom text carrying a DISJUNCTION `_parse` could not see into — ONE
-#: SPELLING OUT OF AN OPEN CLASS, not the ceiling itself. A ternary or a
-#: negation inside the same brackets is neither a disjunction nor caught
-#: here, and both are driven above. See the ceiling note for the class, and
-#: for why widening this pattern is the wrong move.
+#: SPELLING out of the open class the ceiling note names, not the ceiling.
 _OPAQUE_ALT = re.compile(r"\|")
 _TERNARY_SAFE = ("?.", "??")
 
