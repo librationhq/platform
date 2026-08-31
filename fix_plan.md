@@ -17492,3 +17492,89 @@ materially closer than the framing suggested.
 digest list published in **decimal** cannot pass this repository's own fictional
 register — **four ten-digit values trip the bare-NANP phone rule. Hex is not a
 convention here; it is the only format the guard admits.**
+
+---
+
+**AUDIT OF THIS LEDGER, 2026-09-01 — and it convicts the record-keeping, not the
+code.** Nothing was cured and nothing was built. Full table in
+`evals/records/audit-the-ledger-2026-09-01.md`.
+
+**FIRST, A SUPERSESSION, because append-only forbids editing the sentence that
+needs it.** The banner near this file's *"FINDINGS STILL OPEN AT LANDING"* line
+for the census tooth lists **F61 and F62** as open. **They are closed** — the
+floor and the ban shipped in round thirteen and are re-verified in round
+fourteen's door record. **Read those two as CLOSED, and treat the earlier line as
+superseded by this one.** The audit's finding is that nothing pointed from the
+one to the other, and that a ledger whose supersessions are invisible will keep
+handing phantoms to the next hand.
+
+**THE ENUMERATION.** This file has **two ledgers and only one is
+machine-checkable.** By its own header rule (*"top unchecked item = next pass's
+work"*), unchecked boxes number **48**; prose designations in the append-only
+tail (`OPEN AT LANDING`, `OWED`, `NOT CURED`) number **24, of which 3 are
+superseded and 21 live.** **No unchecked box carries a date later than
+2026-08-13, while 114 commits and 110 records have landed since.** The
+machine-readable half is three weeks dead; the live half is prose no tool can
+read.
+
+**THE VERDICT ON THE ITEMS THIS CAMPAIGN HAS BEEN CARRYING.** Of twenty-one
+carried items, **seventeen carry a material error**: four are real, open and
+correctly stated; **three are real but mis-stated**; **seven are real and already
+settled, refused or driven**; **five are false as stated**; and **two are
+phantoms with zero occurrences.**
+
+**AND THE DIAGNOSIS IS NOT ARITHMETIC.** Every number tested re-derived to the
+digit — 5,812 · 63 · 58 · 217 · 212 · 145/68/67/66 · 80 · 27 · 22. **The failure
+is numbers travelling without the sentence that gave them meaning.** Three
+instances worth naming, because each is a different way to be wrong while being
+accurate:
+
+- **`reasons::has_visible_character` "5,812 across 63 sites" welds two unrelated
+  measurements.** 5,812 is a Unicode-table divergence over **code points**
+  (154,809 at 16.0.0 against 148,997 at 15.0.0, one-directional, driven on both
+  interpreters); 63 is a **call-site count**, AST-confirmed at 63 calls in 21
+  files, 58 outside `tests/`. Neither is stale. The sentence joining them was
+  never true. **And it falsified its own stated method by existing:** a grep now
+  returns **65**, the two extra hits being the comment lines that publish the
+  number 63 — 63 at `ef5c919`, 65 at the commit that wrote the record.
+- **`contracts::isdigit`'s 80 and `criteria/people`'s 27 are the same number
+  pair**, `('Cn','Nd'):80` and `('Cn','Lu'):27` — **adjacent lines of one printed
+  churn dict** in a Unicode record, harvested and re-attached to two unrelated
+  symbols. `contracts` appears in neither Unicode record; no 27 exists anywhere
+  near `criteria/people`. **Both are phantoms.**
+- **The "F9 mis-attribution" is last round's failure repeating exactly.** The real
+  finding is in a door record, not here, **and it is already cured** in the test
+  file it concerns.
+
+**ALSO CORRECTED, AND NOT TO BE CARRIED FORWARD:** the binding-form walker's
+*"17 instances across 212 files, four of the five forms"* **re-derives to 3
+instances in 2 files, two of the five.** `evals/check_pins.py::CANONICAL`'s
+*"REPORT, never move"* has **zero occurrences.** Gate A's *"three migrate-path
+rulings"* is false as stated. **D-078 is two acts behind, not one — re-derive its
+sha before using it rather than copying the one written here.**
+
+**TWO ONE-CHARACTER DEFECTS THE LEDGER MISSED WHILE FINDING PHANTOMS:** the
+`98`/`99` compare-population contradiction inside `crucible/check_census.py`
+(already carried as MINOR), and **the founder docket's own header, which read
+*"Eleven questions in five rounds"* when there were fourteen in eight.** Corrected
+this landing.
+
+**WHAT IS ACTUALLY NEXT, judged by this campaign's two test questions rather than
+by ease. MEDIUM-1's two `_CLOSES` rows** in `packages/spine/tests/test_fictional_register.py`.
+Driven twice independently: **stripping the `cases` arm of `_module_scope` reds
+0 of 13 rows; capping the recursion at depth 1 reds 0 of 13.** Controls bite —
+stripping `handlers` alone reds 1, stripping descent entirely reds 4 — so the
+table is otherwise sharp. **Two walker capabilities are claimed by a docstring,
+listed in a manifest that admits only "four arms" to a five-arm walker, and
+checked by nothing.** Not founder-blocked, not sealed, not stale; the cure is two
+rows.
+
+**Runner-up, same shape and smaller radius:** `assertIn("EIGHT", self.doc)` in
+`test_tranche_stop_law.py` — **falsify the live sentence and the row still
+passes, because "EIGHT" survives inside "EIGHTEEN" in struck-through history.**
+
+**AND ONE CLOCK THAT WAS LIVE AND WRITTEN ONLY WHERE A MACHINE WOULD LOOK:**
+this file's *"STILL HIS"* ledger carries **sitting ③ due 09-02**, with ①② recorded
+as substantively discharged. **It has been surfaced to the founder docket**, where
+he would actually read it. Nothing of his has been touched: `sheets/` is
+untouched, no mark of his moved, no blank filled.

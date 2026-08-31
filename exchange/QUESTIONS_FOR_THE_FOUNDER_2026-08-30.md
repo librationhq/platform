@@ -1,7 +1,7 @@
 # QUESTIONS FOR THE FOUNDER — the night of 2026-08-30
 
-**REPORT-ONLY. BUILD_AUTHORED, NOT CANON.** Eleven questions in five rounds,
-raised across one autonomous campaign under THE HANDOFF. **No option below has
+**REPORT-ONLY. BUILD_AUTHORED, NOT CANON.** **Fourteen questions in eight
+rounds**, raised across one autonomous campaign under THE HANDOFF. **No option below has
 been taken and none has been built.** Where this hand has a view it is marked as
 a view; where both answers are coherent it says so and stops.
 
@@ -13,6 +13,41 @@ and the campaign's own measurements. **Rounds 1–3 (Q1–Q7) are reconstructed 
 summary fidelity — their full framing was written before a context boundary and
 the wording is not recoverable. Rounds 4 and 5 (Q8–Q11) are complete, because
 they were raised after it and every figure in them was driven.**
+
+---
+
+## ⏱ BEFORE THE QUESTIONS — WHAT IS ON YOUR CLOCK, NOT THIS HAND'S
+
+**Surfaced 2026-09-01 by an audit of this campaign's own ledger, because it was
+not written anywhere you would look.** `fix_plan.md` carries a list headed
+**"STILL HIS, the ledger of the recovery prompt."** Nothing on it is a build item
+and none of it has moved. One of them has a date on it:
+
+> **SITTING ③ IS DUE 09-02 — the stop-rule's live clock. ①② are recorded there as
+> substantively discharged.** As of this writing it is **09-01** and the sitting
+> is unheld.
+
+The rest of that same list, unmoved and reported without restating figures this
+audit found unreliable:
+
+- **The RIDER's two facts** — `tenant_id` and the on-call **name**.
+- **The D-078 row.** `fix_plan.md` names a current sha for it and notes an earlier
+  one went stale when cure edits moved the file. **The audit finds that row is now
+  two acts behind rather than one**, so the sha written there should be
+  re-derived before it is used, not copied.
+- **The vault amendment** — Law 1's *"ever"*.
+- **The master mirror's one-re-seal re-mirror.**
+- **Your 25 minutes on the sentences sheet.** Nothing in `sheets/` has been
+  touched; no mark of yours has been added, moved, or filled.
+
+**This hand cannot discharge any of these and has not tried.** It is here only
+because a ledger audit found that the clock existed, was live, and was recorded
+in a file written for machines rather than in the one written for you.
+
+**And one correction to this document itself:** its header read *"Eleven
+questions in five rounds"* until today. There are **fourteen in eight**. The
+sentence was true when written and nothing re-derived it — which is, precisely,
+the defect Q13 asks you about.
 
 ---
 
