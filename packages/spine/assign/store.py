@@ -360,9 +360,25 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
     assigns on any non-terminal base), or already past `owner_assigned`
     (unreachable through this store today: `reassign` refuses an
     acknowledged row, driven, so no second ack exists — the branch
-    guards a future writer of `resolve_start`+, none of which has a
-    caller) — has no `owner_assigned → acknowledged` edge to take, so
-    the ack lands as before and the tuple is honestly left alone.
+    guards a future writer of `resolve_start`+, ~~none of which has a
+    caller~~ **`resolve_start` has two since arc 2, 2026-09-02:
+    `workorder/store.py::record_poll` and the paragraph below**) — has
+    no `owner_assigned → acknowledged` edge to take, so the ack lands
+    as before and the tuple is honestly left alone.
+
+    **AND THE SECOND EDGE, WHEN THE WORK ORDER GOT THERE FIRST (arc 2,
+    2026-09-02).** `resolve_start` (`acknowledged → in_progress`) is
+    fired by `record_poll` when a foreign `in_progress` is recorded for
+    an acknowledged card — but a work order can cross and be polled
+    BEFORE the owner acknowledges (the push happens around routing; the
+    ack is a human act, later), and that status will not re-fire. So
+    this ack looks, under the same lock and in the same transaction,
+    for the card's live work order at `status_synced` — the only state
+    a recorded foreign `in_progress` lands (the closed vocabulary:
+    every non-divergent, non-closed status IS `in_progress`) — and
+    takes the second edge too. `linked` does not count: nothing has
+    recorded a status for it, and inferring one would mint a foreign
+    fact.
 
     **THE CARD LOCK IS TAKEN ONCE, FIRST, FOR UPDATE** — by
     `_refuse_a_terminal_card` as this transaction's opening act, before
@@ -405,6 +421,20 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
             commit_action(conn, tenant_id, card_id, "resolve_ack", None,
                           expect_base="active",
                           expect_resolve="owner_assigned")
+            # the status-first ordering: their `in_progress` was
+            # recorded before this ack (the live work order is
+            # `status_synced`), so the edge it could not take then is
+            # taken now, in the same transaction, under the same lock.
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT 1 FROM spine.work_orders WHERE tenant_id = %s "
+                    "AND card_id = %s AND state = 'status_synced'",
+                    (tenant_id, card_id))
+                started = cur.fetchone() is not None
+            if started:
+                commit_action(conn, tenant_id, card_id, "resolve_start",
+                              None, expect_base="active",
+                              expect_resolve="acknowledged")
 
 
 def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,

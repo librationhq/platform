@@ -91,13 +91,18 @@ has no caller either, so the CONCLUSION survives; the count did not.
 AND protect = 'protect_complete')` — which makes `resolved`
 **CONDITIONALLY** reachable, not unreachable. What actually makes it
 unreachable is that **~~no production writer ever advances `cards.resolve` or
-`cards.protect`~~ no production writer advances `cards.protect`, and exactly
-ONE advances `cards.resolve`, by exactly ONE edge** (amended 2026-09-01, the
+`cards.protect`~~ no production writer advances `cards.protect`, and ~~exactly
+ONE advances `cards.resolve`, by exactly ONE edge~~ **two advance
+`cards.resolve`, by two edges** (amended 2026-09-01, the
 G-18 ③ arc, per this header's own F8/F9 convention — old words kept:
 `assign/store.py::acknowledge` fires `resolve_ack`, `owner_assigned →
 acknowledged`, through `commit_action`'s one-axis `expect_resolve=`;
-`resolve_start`, `resolve_work_done` and `resolve_verified` still have no
-caller, so the CONCLUSION survives — `resolved` stays unreachable): the
+~~`resolve_start`, `resolve_work_done` and `resolve_verified` still have no
+caller~~ **re-amended 2026-09-02, arc 2: `resolve_start` (`acknowledged →
+in_progress`) is fired by `workorder/store.py::record_poll` on a recorded
+foreign `in_progress`, and by `acknowledge` when that status came first;
+`resolve_work_done` and `resolve_verified` still have no caller**, so the
+CONCLUSION survives — `resolved` stays unreachable): the
 ~~only two writers of those columns~~ **writers of those columns — still
 those two** (`route/apply.py::commit_action` and `walk.py`) both write
 `after.resolve.value` / `after.protect.value` recomputed from

@@ -17,12 +17,13 @@ import threading
 import pathlib
 import sys
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine.assign.store import acknowledge, assign_card  # noqa: E402
 from packages.spine.route.apply import route_card  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.workorder.contract import (  # noqa: E402
@@ -1482,8 +1483,12 @@ class WorkOrderTest(unittest.TestCase):
         `cards.resolve` inside `_seal_conflict` and the whole module
         stayed green — the branch that exists BECAUSE a foreign system
         disagrees with us was the branch where the resolve-track guard
-        could not fire, and resolve-track advances are declared
-        NOT-LANDING in this slice's scope."""
+        could not fire, and resolve-track advances ~~are declared
+        NOT-LANDING in this slice's scope~~ **landed 2026-09-02 (arc 2)
+        on exactly one branch — the sync of a foreign `in_progress` for
+        an ACKNOWLEDGED card, witnessed in its own test below. Every
+        card here sits at `owner_assigned`, so every branch, that one
+        included, leaves it alone.**"""
         for result_of in ("canceled", "merged", "reassigned"):
             card, wo, ref = self._linked()
             before = self._card_tracks(card)
@@ -1795,13 +1800,18 @@ class WorkOrderTest(unittest.TestCase):
         self.assertNotIn("closed", POLLABLE_STATES,
                          "closed is terminal — §5.3 names no arc out")
 
-    def test_a_POLL_syncs_the_PROJECTION_and_never_the_CARD(self):
+    def test_a_POLL_syncs_the_PROJECTION_not_an_UNACKNOWLEDGED_card(self):
         """§5.3's poll-to-track, as far as Phase 1 honestly reaches:
         their record wins WORK-ORDER fields, the card owns its own
-        tracks. A foreign status moves the projection and must not
-        touch `spine.cards` — §5.4 lets a CMMS `closed` advance the
-        resolve track to `work_done` ONLY, and resolve-track advances
-        ride the assignment slice."""
+        tracks. A foreign status moves the projection and ~~must not
+        touch `spine.cards`~~ **moves the card's resolve axis by exactly
+        one edge, `acknowledged → in_progress` (arc 2, 2026-09-02, the
+        test below) — so a card nobody has acknowledged, which is what
+        `_routed_card` lands, has no edge to take and stays where it
+        is: this is that twin**. §5.4 lets a CMMS `closed` advance the
+        resolve track to `work_done` ONLY, and that edge still has no
+        caller: a foreign close moves the projection and not the
+        card."""
         card, wo, ref = self._linked()
         before = self._card_tracks(card)
         self.assertEqual(
@@ -1816,9 +1826,9 @@ class WorkOrderTest(unittest.TestCase):
         self.assertEqual(lit, "workorder.status_changed")
         self.assertEqual(payload["their_status"], "in_progress")
         self.assertEqual(self._card_tracks(card), before,
-                         "a foreign status moved the CARD — their "
-                         "record wins work-order fields, not the "
-                         "card's tracks")
+                         "a foreign status moved an UNACKNOWLEDGED card "
+                         "— the only edge a status may take is "
+                         "acknowledged → in_progress")
         # …and a foreign close closes the PROJECTION, still not the card.
         self.assertEqual(
             record_poll(self.conn, tenant_id=T1, wo_id=wo,
@@ -1826,6 +1836,92 @@ class WorkOrderTest(unittest.TestCase):
             "closed")
         self.assertEqual(self._seals(card)[-1][0], "workorder.closed")
         self.assertEqual(self._card_tracks(card), before)
+
+    def _acknowledged(self, card, seat="seat-locksmith-day"):
+        """The owner's own ack through the REAL path (arc 1): the seat
+        must exist (validate-at-assign), a dispatcher assigns, the
+        assignee acknowledges — `resolve_ack` rides that."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s, %s, %s, "
+                "crypt('meridian-sandbox', gen_salt('bf'))) "
+                "ON CONFLICT DO NOTHING", (T1, seat, seat))
+        assign_card(self.conn, tenant_id=T1, card_id=card,
+                    assignee_ref=seat, assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=card,
+                    now=NOW + timedelta(minutes=4))
+
+    def test_a_FOREIGN_in_progress_STARTS_the_resolve_track_in_EITHER_ORDER(
+            self):
+        """§5.9's SECOND resolve transition, `resolve_start`
+        (`acknowledged → in_progress`), driven end to end through both
+        of its production callers (arc 2 of the back half). Their
+        `in_progress`, recorded for an acknowledged card, IS the card's
+        `in_progress` — §5.4's `closed → work_done` mechanism, one edge
+        earlier. Both orderings, because a work order can be polled
+        before the owner acknowledges and the status will not re-fire:
+
+          * ack, THEN status — `record_poll` fires the edge in the same
+            transaction as its `workorder.status_changed` seal and
+            mints no second literal (`resolve_start` is INTERNAL);
+          * status, THEN ack — the poll leaves the unacknowledged card
+            alone (the twin), and the owner's ack then carries BOTH
+            edges under one lock, sealing only `assign.acknowledged`.
+
+        A merely `linked` work order (crossed, never polled) starts
+        nothing on ack: no status was recorded, and inferring one would
+        mint a foreign fact."""
+        # ── ack, then status ──────────────────────────────────────────
+        card, wo, ref = self._linked()
+        self._acknowledged(card)
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "acknowledged", "impact_assessing"),
+                         "a crossed-but-unpolled work order must not "
+                         "start the track on ack")
+        before = [lit for lit, _ in self._seals(card)]
+        self.assertEqual(
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref,
+                                          status="in_progress")),
+            "status_synced")
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "in_progress", "impact_assessing"),
+                         "their in_progress was recorded for an "
+                         "acknowledged card and the resolve axis did not "
+                         "follow — §5.9's acknowledged → in_progress is "
+                         "the edge this status IS")
+        self.assertEqual([lit for lit, _ in self._seals(card)],
+                         before + ["workorder.status_changed"],
+                         "the axis move must ride the projection's own "
+                         "seal, never mint a word beside it")
+        # ── status, then ack ──────────────────────────────────────────
+        card, wo, ref = self._linked()
+        self.assertEqual(
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref,
+                                          status="in_progress")),
+            "status_synced")
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "owner_assigned", "impact_assessing"),
+                         "a card nobody has acknowledged has no "
+                         "acknowledged → in_progress edge to take")
+        self._acknowledged(card)
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "in_progress", "impact_assessing"),
+                         "the status came first and the ack did not "
+                         "carry the second edge — the card would sit at "
+                         "acknowledged while the work is in hand")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT literal FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal LIKE "
+                        "'assign.%%' ORDER BY created_at, staging_seq",
+                        (T1, card))
+            self.assertEqual([r[0] for r in cur.fetchall()],
+                             ["assign.assigned", "assign.acknowledged"],
+                             "the ack's second edge must ride the ack's "
+                             "own seal, never mint a word beside it")
 
     def test_DIVERGENCE_seals_a_conflict_and_syncs_NOTHING(self):
         """§5.3: canceled/merged/reassigned "raises an operator task,

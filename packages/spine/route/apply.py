@@ -245,12 +245,20 @@ def commit_action(conn, tenant_id, card_id, action_name, payload, expect_base,
                             "tenant_id = %s AND card_id = %s",
                             (tenant_id, card_id))
                 row = cur.fetchone()
-                found = tuple(row) if row else None
+                # The sentence names only the axes the caller ASSERTED:
+                # a legacy (base-only) call reads exactly as it did
+                # before `expect_resolve` existed — `'triaged'` and
+                # `'active'`, never `('triaged', None)` — and a
+                # resolve-expecting call names both halves.
+                if expect_resolve is None:
+                    expected, found = expect_base, (row[0] if row else None)
+                else:
+                    expected = (expect_base, expect_resolve)
+                    found = tuple(row) if row else None
                 raise ValueError(
-                    f"{action_name!r} expected the card in "
-                    f"{(expect_base, expect_resolve)!r} and found {found!r}: "
-                    "something else has moved it, and routing must not "
-                    "write over whatever that was")
+                    f"{action_name!r} expected the card in {expected!r} "
+                    f"and found {found!r}: something else has moved it, and "
+                    "routing must not write over whatever that was")
             if literal is not None:
                 cur.execute(
                     "INSERT INTO spine.event_staging (tenant_id, card_id, "
