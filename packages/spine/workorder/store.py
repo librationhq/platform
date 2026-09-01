@@ -293,8 +293,9 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
 
     **THEIR RECORD WINS WORK-ORDER FIELDS; THE CARD OWNS ITS OWN
     TRACKS** (`CONFLICT_MATRIX`). So a foreign status moves the
-    PROJECTION ~~and never the card~~ **and, by exactly ONE edge, the
-    card's resolve track (arc 2 of the back half, 2026-09-02)**: §5.4
+    PROJECTION ~~and never the card~~ **and, by ~~exactly ONE edge~~
+    the resolve track's own edges (arcs 2 and 3 of the back half,
+    2026-09-02), the card's resolve track**: §5.4
     lets a CMMS `closed` advance the resolve track to `work_done` ONLY
     — and one edge before it, by the same mechanism, a foreign
     `in_progress` recorded for a card at `('active', 'acknowledged')`
@@ -307,10 +308,24 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
     arrives after this status did. **The card lock is taken ONCE, FOR
     UPDATE, as the transaction's first act** (arc 1's lock law; a
     later, stronger read is a lock upgrade and a door drove that shape
-    into a deadlock). A foreign `closed` still moves the projection
+    into a deadlock). ~~A foreign `closed` still moves the projection
     only — `resolve_work_done` has no caller, and this path does not
     walk a card through `in_progress` on the way to it; that is the
-    next arc's question, named here. ~~This function does not touch
+    next arc's question, named here.~~ **A foreign `closed` (arc 3)
+    recorded for a card at `('active', 'in_progress')` fires
+    `resolve_work_done` (`in_progress → work_done`) in the same
+    transaction as the `workorder.closed` seal — `work_done` ONLY,
+    never `verified_resolved`: verification is the card's own, and
+    `resolve_verified` has no caller. Recorded for a card at
+    `('active', 'acknowledged')` — a fast job that closed between
+    polls, no `in_progress` ever polled — it walks through:
+    `resolve_start`, then `resolve_work_done`, each guard holding in
+    sequence, both INTERNAL; a closed projection over a card left at
+    `acknowledged` would be a promise the code does not keep. At
+    `owner_assigned` (nobody acknowledged) or off an active base the
+    projection closes and the track does not move. Our OWN close
+    (`close_work_order`) fires nothing — determined, not defaulted;
+    its docstring says why.** ~~This function does not touch
     `spine.cards`, and a witness asserts that.~~ Impact, notification
     and verification stay the card's own, and a witness asserts that.
 
@@ -446,6 +461,19 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
             commit_action(conn, tenant_id, card_id, "resolve_start", None,
                           expect_base="active",
                           expect_resolve="acknowledged")
+        # §5.4's named edge rides THIS seal: their `closed`, recorded for
+        # a card whose work is in hand, IS the card's `work_done` — and
+        # nothing past it. A card still at `acknowledged` (the job closed
+        # before any poll saw it start) takes the track's own edge first;
+        # each CAS re-asserts the tuple the previous one wrote.
+        if result.status == "closed" and tracks in (("active", "acknowledged"),
+                                                    ("active", "in_progress")):
+            if tracks[1] == "acknowledged":
+                commit_action(conn, tenant_id, card_id, "resolve_start", None,
+                              expect_base="active",
+                              expect_resolve="acknowledged")
+            commit_action(conn, tenant_id, card_id, "resolve_work_done", None,
+                          expect_base="active", expect_resolve="in_progress")
     return to
 
 
@@ -632,7 +660,27 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str,
     not-landing)" — three lines above the comment announcing that they
     had arrived. A rider found the docstring saying the opposite of its
     own code, which is why the sentence now names what the code
-    admits rather than what was true when it was written."""
+    admits rather than what was true when it was written.
+
+    **AND THE CARD'S RESOLVE TRACK DOES NOT MOVE HERE — determined, not
+    defaulted (arc 3, 2026-09-02).** §5.4's `closed → work_done` edge
+    rides `record_poll`'s `workorder.closed` seal because it is a rule
+    about THEIR record ("their record wins on close", §5.3). This close
+    is OURS — a `system_job` with a reason string, admitted from
+    `status_synced` precisely for a CMMS that went quiet: a lease
+    release, not a foreign status — and the row cannot tell that close
+    from a finished one (0042's `abandoned` marks only a release that
+    never crossed; both rows read `('closed', false)`, driven). The
+    resolve track has no backward edge, so a `work_done` written on a
+    lease release could never be taken back. The cost, stated: on a
+    no-CMMS campus this IS the only close (`record_poll` refuses a
+    closed row, and the own store's poll reads this same row), so that
+    campus's card reaches `work_done` only when the act that closes by
+    hand — the console close, AC-7 debt; this function has zero
+    production callers today — fires the edges itself under arc 1's
+    lock law as `assign/store.py::acknowledge` does, or this store
+    grows a typed cause. Which is the founder's fork; the build takes
+    neither."""
     with conn.cursor() as cur:
         cur.execute("SELECT card_id FROM spine.work_orders WHERE "
                     "tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))

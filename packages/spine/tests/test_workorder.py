@@ -1485,9 +1485,11 @@ class WorkOrderTest(unittest.TestCase):
         disagrees with us was the branch where the resolve-track guard
         could not fire, and resolve-track advances ~~are declared
         NOT-LANDING in this slice's scope~~ **landed 2026-09-02 (arc 2)
-        on exactly one branch — the sync of a foreign `in_progress` for
-        an ACKNOWLEDGED card, witnessed in its own test below. Every
-        card here sits at `owner_assigned`, so every branch, that one
+        on ~~exactly one branch~~ two branches (arc 3, the same day) —
+        the sync of a foreign `in_progress` for an ACKNOWLEDGED card,
+        and the close of a foreign `closed` for an acknowledged or
+        in-progress one, each witnessed in its own test below. Every
+        card here sits at `owner_assigned`, so every branch, those two
         included, leaves it alone.**"""
         for result_of in ("canceled", "merged", "reassigned"):
             card, wo, ref = self._linked()
@@ -1809,9 +1811,12 @@ class WorkOrderTest(unittest.TestCase):
         test below) — so a card nobody has acknowledged, which is what
         `_routed_card` lands, has no edge to take and stays where it
         is: this is that twin**. §5.4 lets a CMMS `closed` advance the
-        resolve track to `work_done` ONLY, and that edge still has no
+        resolve track to `work_done` ONLY, and ~~that edge still has no
         caller: a foreign close moves the projection and not the
-        card."""
+        card~~ **that edge, too, has no `owner_assigned` source (arc 3,
+        2026-09-02): a foreign close over a card nobody acknowledged
+        moves the projection and not the card — the twin of the two
+        closed witnesses below**."""
         card, wo, ref = self._linked()
         before = self._card_tracks(card)
         self.assertEqual(
@@ -1829,7 +1834,7 @@ class WorkOrderTest(unittest.TestCase):
                          "a foreign status moved an UNACKNOWLEDGED card "
                          "— the only edge a status may take is "
                          "acknowledged → in_progress")
-        # …and a foreign close closes the PROJECTION, still not the card.
+        # …and a foreign close closes the PROJECTION, still not THIS card.
         self.assertEqual(
             record_poll(self.conn, tenant_id=T1, wo_id=wo,
                         result=PollResult(their_ref=ref, status="closed")),
@@ -1922,6 +1927,92 @@ class WorkOrderTest(unittest.TestCase):
                              ["assign.assigned", "assign.acknowledged"],
                              "the ack's second edge must ride the ack's "
                              "own seal, never mint a word beside it")
+
+    def test_a_FOREIGN_closed_FINISHES_the_resolve_track_from_in_progress(
+            self):
+        """§5.4's named edge, `resolve_work_done` (`in_progress →
+        work_done`), driven through its production caller (arc 3 of the
+        back half): their `closed`, recorded for a card whose work is in
+        hand, IS the card's `work_done` — and nothing past it. The move
+        rides the `workorder.closed` seal (INTERNAL: no second literal),
+        the projection closes, and the lease releases."""
+        card, wo, ref = self._linked()
+        self._acknowledged(card)
+        record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                    result=PollResult(their_ref=ref, status="in_progress"))
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "in_progress", "impact_assessing"))
+        before = [lit for lit, _ in self._seals(card)]
+        self.assertEqual(
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref, status="closed")),
+            "closed")
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "work_done", "impact_assessing"),
+                         "their closed was recorded for a card in progress "
+                         "and the resolve axis did not follow — §5.4's "
+                         "closed → work_done is the edge this status IS")
+        self.assertEqual([lit for lit, _ in self._seals(card)],
+                         before + ["workorder.closed"],
+                         "the axis move must ride the projection's own "
+                         "seal, never mint a word beside it")
+        self.assertEqual(self._wo_row(wo)[0], "closed")
+        wo2, out2 = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                     port=OwnStore(self.conn, T1))
+        self.assertIsInstance(out2, Created, "the lease did not release")
+        self.assertTrue(self._wo_row(wo2)[2].endswith(":g1"))
+
+    def test_a_FOREIGN_closed_at_acknowledged_WALKS_THROUGH_in_progress(
+            self):
+        """A fast job: the owner acknowledged, the work order closed
+        before any poll saw it start, so no `in_progress` was ever
+        recorded and the card still reads `acknowledged`. The close
+        walks the track's own edges in sequence — `resolve_start`, then
+        `resolve_work_done` — in the one transaction the seal lands in.
+        Leaving the card at `acknowledged` under a closed projection
+        would be a promise the code does not keep."""
+        card, wo, ref = self._linked()
+        self._acknowledged(card)
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "acknowledged", "impact_assessing"))
+        before = [lit for lit, _ in self._seals(card)]
+        self.assertEqual(
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref, status="closed")),
+            "closed")
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "work_done", "impact_assessing"),
+                         "their closed was recorded for an acknowledged "
+                         "card and the track did not walk through "
+                         "in_progress to work_done")
+        self.assertEqual([lit for lit, _ in self._seals(card)],
+                         before + ["workorder.closed"],
+                         "two INTERNAL edges must still mint no word: the "
+                         "projection's seal and its clock are the record")
+        self.assertEqual(self._wo_row(wo)[0], "closed")
+
+    def test_a_FOREIGN_closed_over_an_UNACKNOWLEDGED_card_closes_the_PROJECTION_only(
+            self):
+        """The twin: nobody acknowledged, so there is no edge to take —
+        the projection closes, `workorder.closed` seals, the lease
+        releases, and the tuple stays exactly where routing left it."""
+        card, wo, ref = self._linked()
+        before = self._card_tracks(card)
+        self.assertEqual(before[1], "owner_assigned")
+        seals_before = [lit for lit, _ in self._seals(card)]
+        self.assertEqual(
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref, status="closed")),
+            "closed")
+        self.assertEqual(self._card_tracks(card), before,
+                         "a foreign close moved a card nobody acknowledged")
+        self.assertEqual([lit for lit, _ in self._seals(card)],
+                         seals_before + ["workorder.closed"])
+        self.assertEqual(self._wo_row(wo)[0], "closed")
+        wo2, out2 = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                     port=OwnStore(self.conn, T1))
+        self.assertIsInstance(out2, Created, "the lease did not release")
+        self.assertTrue(self._wo_row(wo2)[2].endswith(":g1"))
 
     def test_DIVERGENCE_seals_a_conflict_and_syncs_NOTHING(self):
         """§5.3: canceled/merged/reassigned "raises an operator task,

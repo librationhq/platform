@@ -728,7 +728,10 @@ INTERNAL_ACTIONS = frozenset({
     "resolve_pending_proof",   # the gate predicate; seals ride the tracks
     "stale_resolved",          # the waiting-task closes; no table literal
     "resolve_ack", "resolve_start", "resolve_work_done",  # workorder.*/assign.*
-                               # seals ride the CMMS projection (out of scope)
+                               # seals ride the CMMS projection ~~(out of scope)~~
+                               # **(fed since arcs 1–3, 2026-09-01/02: assign/
+                               # store.py::acknowledge, workorder/store.py::
+                               # record_poll)**
     "guide",                   # guidance begins; each notice seals itself
     "protect_complete",        # the predicate; serve/discharge seals landed
     "notice_submit_",          # internal workflow step; approved/rejected seal
