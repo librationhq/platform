@@ -8,7 +8,7 @@ recommendation (first + second) with its why and a confidence. **The founder
 decides every fork; this pass decides none.** Rulings are recorded beneath the
 fork, dated, and are final.*
 
-**Open forks: 0 · Ruled: 6 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states)**
+**Open forks: 1 (F-007, opened 2026-09-01) · Ruled: 6 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states)**
 
 ---
 
@@ -265,3 +265,64 @@ them.
   values are yours, with counsel (items 11/14/15 bear on all four faces).
 
 **Ruling (2026-07-20, the founder, final).** **(c) — asymmetric: harm suspends minimization.** Any card that ever dispatched guidance keeps its audience reach-refs at CARD-LIFETIME (the people who might be owed a confession stay reachable as long as the duty could surface); the confession timer, exit accounting, and the departed-member door's window take founder-ratified Registry bounds with sealed accounting (`correction.reach_expired` / `retention.exit_accounting` / `record-expired`). The named costs are accepted with eyes open: two retention regimes, and the larger E10.4 subpoena surface on guidance-bearing cards. Counsel items 11/14/15 verify the mechanics. Recorded in D-046.
+
+---
+
+## F-007 · Does a proxy acknowledgment open the resolve track? — OPEN — opened 2026-09-01 (the G-18 ③ arc's door; surfaced the moment `resolve_ack` gained its caller)
+
+**The fork.** ARCHITECTURE.md §5.9 makes the resolve track's `acknowledged`
+the accountable OWNER's act — the track opens at `owner_assigned` once §5.2
+has resolved the owner, and its first transition (`resolve_ack`,
+`owner_assigned → acknowledged`) is that person saying "I have it." As of
+2026-09-01 `assign/store.py::acknowledge` — the assignee's OWN act — fires
+that transition in the same transaction as its `assign.acknowledged` seal.
+Migration 0122's header ratified a SECOND way an ack obligation closes:
+`assign.acknowledged_on_behalf`, "the dispatcher's OWN act, naming
+themselves AND the absent assignee plus a typed reason — never dressed as
+the assignee's statement." Whether THAT close moves the card's resolve
+axis is a collision between two of your own rulings — the track's
+`acknowledged` is the owner's word (§5.9) and the on-behalf close is
+explicitly NOT the owner's word (0122) — and it is yours alone.
+
+**What the build does today, driven (the door, 2026-09-01), and why it
+forces the ruling:** after an `acknowledge_on_behalf` the assignment row
+reads `assignee_acknowledged` and the card tuple reads `owner_assigned`
+— FOREVER. A second `assign_card` is refused (a live acknowledged row),
+`reassign` is refused (it will not take work off an acknowledged row, its
+own ruled restraint), and the assignee's own later `acknowledge` is
+refused (the row is already acknowledged). The stale clock has ALSO
+stopped: `escalation.py`'s arm keys on `assigned` rows, and this row is
+not one. Nothing built can move the card. The build implements NEITHER
+option below — it is stuck, on purpose, until you rule.
+
+**Options.**
+- **(A) A proxy acknowledgment OPENS the resolve track.** The on-behalf
+  close fires `resolve_ack` exactly as the assignee's own ack does; the
+  card moves to `acknowledged`; attribution stays the DISPATCHER's per
+  0122 (the seal is `assign.acknowledged_on_behalf` {for, by, reason},
+  the human actor is the dispatcher; nothing mints the absent person's
+  words). Buys: the card is never stuck; the dispatcher's ruled door has
+  a whole effect; ~5 lines (the same guarded call `acknowledge` makes).
+  Costs: §5.9's sentence — the track's `acknowledged` IS the owner's act
+  — takes a proxy's word for it; the tuple can no longer be read as "the
+  accountable person has said so," only "someone answered for them,"
+  and the seal is the only place that difference lives.
+- **(B) A proxy acknowledgment LEAVES `owner_assigned`.** The row closes
+  as 0122 ratified, but the track waits for the assignee's OWN word and
+  the clock keeps running against the owner. Buys: §5.9 read at full
+  strength — the card advances only on the accountable person's
+  statement. Costs: machinery that does not exist — a door for the
+  assignee's own ack on a row already closed on their behalf (today
+  refused), and a clock that survives the row's closure (today the row's
+  clock is the only clock and it stops); plus the row/tuple disagreement
+  becomes a designed state the console must explain.
+
+**Recommendation.** First: **(A)** — the covenant's weight is on the
+RECORD being honest (0122 built the on-behalf seal so the record says who
+actually answered), not on the tuple withholding motion; a card that
+cannot move is the quiet-veto shape §5.4 forbids, and (A) removes it with
+the attribution already ruled. Second: **(B)** if you read §5.9's owner's-
+act sentence as load-bearing for what `acknowledged` may ever mean —
+then it needs the second door and the surviving clock priced above, as
+their own build. Confidence: low-moderate — this is your reading of your
+own two sentences; the build takes neither until you do.

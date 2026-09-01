@@ -66,6 +66,7 @@ from dataclasses import dataclass, fields
 import psycopg
 
 from packages.spine.reasons import has_visible_character
+from packages.spine.route.apply import commit_action
 from packages.spine.tenancy import assert_session_tenant
 from datetime import datetime
 
@@ -74,9 +75,14 @@ from packages.spine.statespec.model import TERMINALS
 #: §5.9 confines the assignment sub-machine to the resolve track's
 #: `acknowledged → in_progress` segment. **THAT CANNOT BE ENFORCED IN
 #: FULL TODAY** and saying so is the point: `resolve_ack` — the edge that
-#: puts a card in `acknowledged` — is an INTERNAL_ACTION nobody builds,
+#: puts a card in `acknowledged` — ~~is an INTERNAL_ACTION nobody builds,
 #: which is Q-18's territory, so NO card can currently reach the segment
-#: at all. A guard demanding it would refuse every lawful call.
+#: at all~~ **is fired by `acknowledge` below (2026-09-01, G-18 ③): the
+#: ack that completes the sub-machine's first leg IS the track's entry
+#: into `acknowledged`, one instant, so the segment is reached by the
+#: act it confines — while the first assignment still lawfully lands at
+#: `owner_assigned`, before it**. A guard demanding it would refuse every
+#: lawful call.
 #:
 #: So this enforces the half that is airtight and needs no reading of
 #: prose: **a terminal card takes no assignment.** A door measured the
@@ -100,10 +106,18 @@ class Stale:
     ack_deadline: datetime
 
 
-def _refuse_a_terminal_card(cur, tenant_id: str, card_id: str, act: str) -> None:
-    """§5.9's containment, in the half that can be enforced today."""
-    cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s AND "
-                "card_id = %s FOR SHARE", (tenant_id, card_id))
+def _refuse_a_terminal_card(cur, tenant_id: str, card_id: str, act: str,
+                            *, lock: str = "FOR SHARE") -> tuple[str, str]:
+    """§5.9's containment, in the half that can be enforced today.
+
+    Returns the card's `(base, resolve)` as read under `lock`, so a
+    caller that goes on to move the tuple takes its lock ONCE, FIRST,
+    and as the strongest it will need (`acknowledge` asks `FOR UPDATE`)
+    — a second, stronger read later in the same transaction is a lock
+    UPGRADE, and a door drove that shape into a deadlock (2026-09-01)."""
+    assert lock in ("FOR SHARE", "FOR UPDATE"), lock
+    cur.execute("SELECT base, resolve FROM spine.cards WHERE tenant_id = %s "
+                f"AND card_id = %s {lock}", (tenant_id, card_id))
     row = cur.fetchone()
     if row is None:
         raise ValueError(
@@ -115,6 +129,7 @@ def _refuse_a_terminal_card(cur, tenant_id: str, card_id: str, act: str) -> None
             "`acknowledged → in_progress` segment, and live work cannot "
             "be handed to a card that has closed — the escalation would "
             "page a backup owner and a manager about it")
+    return row[0], row[1]
 
 
 def _require_operator_exists(cur, tenant_id: str, ref: str) -> None:
@@ -327,12 +342,45 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
     The schema refuses the state without the time, the time without the
     state, and (0122) either without the closer, so this cannot
     half-land.
+
+    **AND THE CARD'S OWN RESOLVE AXIS MOVES WITH IT (G-18 ③, built
+    2026-09-01; Q-18's unbuilt edge, built).** §5.9's resolve track
+    opens at `owner_assigned` and its first transition — `resolve_ack`,
+    `owner_assigned → acknowledged` — had ZERO production callers, so
+    the acknowledgment landed here in the side table while the card
+    tuple read `owner_assigned` forever. Now: an ack on a card ACTIVE at
+    `owner_assigned` fires `resolve_ack` through the statespec's own
+    engine (`route/apply.py::commit_action`, savepoint-nested in THIS
+    transaction — the row, the seal and the axis land together or not
+    at all). The seal stays this module's ratified `assign.acknowledged`
+    with the human's own name (`resolve_ack` is an INTERNAL action: it
+    seals nothing itself, by the model's law), and the clock stays this
+    row's own `assigned_at`/`ack_deadline`/`acknowledged_at`. A card
+    anywhere else in the tuple space — pre-track (this store lawfully
+    assigns on any non-terminal base), or already past `owner_assigned`
+    (unreachable through this store today: `reassign` refuses an
+    acknowledged row, driven, so no second ack exists — the branch
+    guards a future writer of `resolve_start`+, none of which has a
+    caller) — has no `owner_assigned → acknowledged` edge to take, so
+    the ack lands as before and the tuple is honestly left alone.
+
+    **THE CARD LOCK IS TAKEN ONCE, FIRST, FOR UPDATE** — by
+    `_refuse_a_terminal_card` as this transaction's opening act, before
+    the assignment row, and never upgraded. The first build took it FOR
+    SHARE there and re-read FOR UPDATE after the seal; a door drove two
+    real callers against that (this ack paused after its seal; a second
+    ack, an on-behalf close, or a reassign arriving behind it) and every
+    interleaving deadlocked THIS act — the assignee's own — while the
+    sibling won, where HEAD refused the sibling cleanly. Lock once,
+    strongest, first: the sibling now waits at ITS opening read until
+    this commits, then meets the moved row and refuses exactly as on
+    HEAD. The engine's CAS still re-asserts both axes at the write.
     """
     _require_an_instant(now, "acknowledge's clock")
     with conn.transaction():
         with conn.cursor() as cur:
-            _refuse_a_terminal_card(cur, tenant_id, card_id,
-                                    "acknowledgment")
+            base_now, resolve_now = _refuse_a_terminal_card(
+                cur, tenant_id, card_id, "acknowledgment", lock="FOR UPDATE")
             cur.execute(
                 "UPDATE spine.assignment_states "
                 "SET state = 'assignee_acknowledged', acknowledged_at = %s, "
@@ -349,6 +397,14 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
             _stage(cur, tenant_id, card_id, "assign.acknowledged", {
                 "by": acked[0],
                 "_actor": {"type": "human", "ref": acked[0]}})
+        # §5.9's first resolve transition, in the same breath: the
+        # acknowledgment that just sealed is the act that opens the
+        # resolve work, so the card's resolve axis moves with it — read
+        # under the FOR UPDATE lock this transaction opened with.
+        if base_now == "active" and resolve_now == "owner_assigned":
+            commit_action(conn, tenant_id, card_id, "resolve_ack", None,
+                          expect_base="active",
+                          expect_resolve="owner_assigned")
 
 
 def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,
