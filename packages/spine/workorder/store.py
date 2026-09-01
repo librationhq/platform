@@ -15,7 +15,7 @@ from dataclasses import asdict
 
 import psycopg
 
-from packages.spine.route.apply import _actor, _card_is_elevated
+from packages.spine.route.apply import _actor, _card_is_elevated, commit_action
 from packages.spine.workorder.contract import (
     CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
     DIVERGENT_STATUS, FOREIGN_STATUS, POLLABLE_STATES, Refused,
@@ -293,10 +293,26 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
 
     **THEIR RECORD WINS WORK-ORDER FIELDS; THE CARD OWNS ITS OWN
     TRACKS** (`CONFLICT_MATRIX`). So a foreign status moves the
-    PROJECTION and never the card: §5.4 lets a CMMS `closed` advance
-    the resolve track to `work_done` ONLY, and resolve-track advances
-    ride the assignment slice per the statespec's own note. This
-    function does not touch `spine.cards`, and a witness asserts that.
+    PROJECTION ~~and never the card~~ **and, by exactly ONE edge, the
+    card's resolve track (arc 2 of the back half, 2026-09-02)**: §5.4
+    lets a CMMS `closed` advance the resolve track to `work_done` ONLY
+    — and one edge before it, by the same mechanism, a foreign
+    `in_progress` recorded for a card at `('active', 'acknowledged')`
+    fires §5.9's `resolve_start` (`acknowledged → in_progress`) through
+    the statespec's engine (`route/apply.py::commit_action`), in the
+    SAME transaction as the `workorder.status_changed` seal it rides —
+    `resolve_start` is INTERNAL and seals nothing itself. Any other
+    tuple is left alone: a card nobody has acknowledged has no edge to
+    take, and `assign/store.py::acknowledge` takes it when the ack
+    arrives after this status did. **The card lock is taken ONCE, FOR
+    UPDATE, as the transaction's first act** (arc 1's lock law; a
+    later, stronger read is a lock upgrade and a door drove that shape
+    into a deadlock). A foreign `closed` still moves the projection
+    only — `resolve_work_done` has no caller, and this path does not
+    walk a card through `in_progress` on the way to it; that is the
+    next arc's question, named here. ~~This function does not touch
+    `spine.cards`, and a witness asserts that.~~ Impact, notification
+    and verification stay the card's own, and a witness asserts that.
 
     Divergence — canceled, merged, reassigned — does not sync at all.
     It seals `workorder.conflict_detected` and leaves the projection
@@ -411,8 +427,25 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
     # CANNOT METABOLISE**, and I wrote one because a sabotage that
     # "survived" felt like evidence of equivalence when it was only
     # evidence that my witnesses could not tell two forms apart.
-    _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
-          expect=(state,), to=to, literal=literal, payload=payload)
+    with conn.transaction():
+        # arc 1's lock law: the card lock, ONCE, FOR UPDATE, first —
+        # before the projection's own row moves — and never upgraded.
+        with conn.cursor() as cur:
+            cur.execute("SELECT base, resolve FROM spine.cards WHERE "
+                        "tenant_id = %s AND card_id = %s FOR UPDATE",
+                        (tenant_id, card_id))
+            tracks = cur.fetchone()
+        _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
+              expect=(state,), to=to, literal=literal, payload=payload)
+        # §5.9's second resolve transition rides THIS seal: their
+        # `in_progress`, recorded for an acknowledged card, IS the
+        # card's `in_progress` — one edge before the `closed →
+        # work_done` edge §5.4 names, by the same mechanism.
+        if result.status == "in_progress" and tracks == ("active",
+                                                          "acknowledged"):
+            commit_action(conn, tenant_id, card_id, "resolve_start", None,
+                          expect_base="active",
+                          expect_resolve="acknowledged")
     return to
 
 
