@@ -8,7 +8,7 @@ recommendation (first + second) with its why and a confidence. **The founder
 decides every fork; this pass decides none.** Rulings are recorded beneath the
 fork, dated, and are final.*
 
-**Open forks: 1 (F-007, opened 2026-09-01) · Ruled: 6 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states)**
+**Open forks: 2 (F-007, opened 2026-09-01; F-008, opened 2026-09-02) · Ruled: 6 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states)**
 
 ---
 
@@ -326,3 +326,63 @@ act sentence as load-bearing for what `acknowledged` may ever mean —
 then it needs the second door and the surviving clock priced above, as
 their own build. Confidence: low-moderate — this is your reading of your
 own two sentences; the build takes neither until you do.
+## F-008 · On a campus with no CMMS, does our own store's `close` finish the work? — OPEN — opened 2026-09-02 (arc 3's maker; surfaced the moment `resolve_work_done` gained its caller)
+
+**The fork.** ARCHITECTURE.md §5.3's conflict matrix says *their record
+wins on work-order fields (status, assignee, close/cancel)* and that *a
+CMMS `closed` advances the resolve track to `work_done` only — never to
+`verified_resolved`*. As of 2026-09-02 `workorder/store.py::record_poll`
+fires that edge (`resolve_work_done`, and the walk-through from
+`acknowledged`) when a FOREIGN status is recorded as `closed`. Our own
+store's `close_work_order` is a different act: a `system_job` with a
+free-text reason, admitted from `status_synced` precisely for a CMMS that
+went quiet — a lease release (0040: `closed` is the only state that
+releases the lease), not a foreign status — and the row cannot tell that
+close from a finished one (0042's `abandoned` marks only a release that
+never crossed; both rows read `('closed', false)`, driven). §5.3 also
+says a campus with no CMMS *uses our own work-order store — same
+projection interface*. So on THAT campus our close is the only close
+there will ever be, and whether it counts as "their record" — whether
+`closed` in our own store MEANS the work is finished — is a collision
+between two of your own rulings, and it is yours alone.
+
+**What the build does today, driven (arc 3's maker, 2026-09-02), and why
+it forces the ruling:** `close_work_order` fires no resolve edge. After
+our close, the own store's `poll` answers `closed` and `record_poll`
+refuses it ("not a state a poll may depart from"); the card tuple stays
+`('active','in_progress')` or `('active','acknowledged')` with a closed
+projection. The resolve track has no backward edge, so a `work_done`
+written on a lease release could never be taken back — which is why the
+build did not guess. `close_work_order` has zero production callers
+today (the console close that would call it is AC-7 debt). The build
+implements NEITHER option below.
+
+**Options.**
+- **(A) Our own close FINISHES the work — with a typed cause.** The store
+  grows a cause on `close_work_order` (finished vs released), and a
+  `finished` close fires `resolve_work_done` (and the walk-through) in the
+  same transaction as its `workorder.closed` seal, under arc 1's lock law.
+  A released close fires nothing. Cost: a new column or payload field on
+  the projection (0040's CHECK vocabulary is closed; a cause is additive,
+  not a state), one caller, and the console close (AC-7) must carry the
+  cause. Buys: a no-CMMS campus's cards can reach `work_done` through the
+  same projection path as a CMMS campus — the "same projection interface"
+  promise kept.
+- **(B) Our own close is only a lease release; the card waits for a human.**
+  `close_work_order` never moves the track. A no-CMMS campus's card
+  reaches `work_done` only when the console close (AC-7 debt) fires the
+  edges itself as a named human's act, the way `acknowledge` does. Cost:
+  until AC-7 lands, no-CMMS cards stop at `in_progress` with a closed
+  projection — a promise the code does not keep on exactly the campuses
+  the own store exists for. Buys: `work_done` is never minted by an
+  untyped system act.
+
+**Recommendation.** First: **(A)** — the own store is the projection on a
+no-CMMS campus by §5.3's own words, so its close IS that campus's record
+of close; the typed cause is the smallest thing that keeps a lease
+release from lying. Second: **(B)** if you read `work_done` as something
+only a foreign system or a named human may assert. Confidence: moderate —
+(A) rests on reading "same projection interface" as "same authority",
+which is a reading of your sentence, not a fact. The build takes neither
+until you rule.
+

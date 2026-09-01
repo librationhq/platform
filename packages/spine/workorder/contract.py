@@ -240,8 +240,9 @@ class PollResult:
     """Poll-to-track's answer shape. THEIR record wins work-order
     fields; the CARD owns impact, notification and verification —
     `CONFLICT_MATRIX` is that law as data, and a foreign `closed`
-    advances the resolve track to `work_done` ONLY (§5.4), in the
-    assignment slice, not here."""
+    advances the resolve track to `work_done` ONLY (§5.4), ~~in the
+    assignment slice, not here~~ **through `store.record_poll`, riding
+    the `workorder.closed` seal (arc 3, 2026-09-02)**."""
     their_ref: str
     status: str
     assignee: str | None = None
