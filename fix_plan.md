@@ -16,6 +16,33 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-01 · THE BLIND INVESTIGATION CLOSED; THE LOOP'S NEXT WORK IS THE
+> BACK HALF.** A Fable-5 blind fleet (11 investigators + 11 doors + synthesis),
+> a full comparison against the prior record, and three driven adjudications
+> settled the shape of the whole loop. Full cold-boot record:
+> **`exchange/THE_BLIND_INVESTIGATION_2026-09-01.md`** (+ its
+> `blind-investigation-2026-09-01/` companions). **FOUNDER RULINGS (2026-09-01):**
+> ① build the **back half of the human loop** next — performers for the
+> ratified-but-dead actions from acknowledgment through the reporter's return
+> (confirmed by a third hand: no production caller carries a card past ACTIVE to
+> any terminal); his pick fixes the deploy horizon as **not imminent**.
+> ② **correct Book V §7, then freeze** — its #1-ranked row ("CI fails open on a
+> missing gate") is driven FALSE at HEAD, and ~a third of its quoted cites point
+> at moved code; do not stamp `CRUCIBLE_TIP` over it. ③ **preserve the proof
+> anchor** — DONE: git tag `anchor/fix_plan-d8dcadd7` rescued the unreachable
+> 998,782-byte blob whose sha256 `d8dcadd7…` is the externally-timestamped ledger
+> state (was one `git gc --prune=now` from erasure). **THE GATE-A COUPLING (finding,
+> clear cure, belongs in the Gate-A bundle):** tenant isolation binds only on the
+> `postgres`→`spine_app` connection swap, and that swap *breaks the intake drain*
+> (missing `DELETE` grant → a non-empty overflow queue bricks the channel and kills
+> the worker) — the access-matrix test asserts the missing grant as correct law.
+> **STILL ON HIS DESK, nothing built on any:** Q9 (now sharpened — the CI-3.12 vs
+> prod-3.14 oracle split inverts a tripwire emergency verdict, driven), Q10, Q12,
+> Q13, Q14, Sitting ③, the RIDER's two facts, the D-078 row, the vault amendment,
+> the master-mirror re-mirror, the sentences sheet, Book IV's ⌁ two-gate marks,
+> HELP-records-a-card. The `## Now` pointer below (C5-1) is SUPERSEDED as the
+> current pointer by this banner; its record stands.
+
 > **✅ C5-1 + C5-2/C5-3 LANDED (this commit): HIS VOICE IS ON THE SCREENS,
 > AND THE MIND CAN NOW SAY "I DON'T KNOW".**
 > **THE LEXICON IS SEATED — 18 sentences carrying `A35-RAT 2026-08-14`,**
