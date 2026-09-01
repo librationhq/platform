@@ -8,7 +8,7 @@ recommendation (first + second) with its why and a confidence. **The founder
 decides every fork; this pass decides none.** Rulings are recorded beneath the
 fork, dated, and are final.*
 
-**Open forks: 2 (F-007, opened 2026-09-01; F-008, opened 2026-09-02) · Ruled: 6 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states)**
+**Open forks: 3 (F-007, opened 2026-09-01; F-008, opened 2026-09-02; F-009, opened 2026-09-02) · Ruled: 6 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states)**
 
 ---
 
@@ -340,7 +340,7 @@ went quiet — a lease release (0040: `closed` is the only state that
 releases the lease), not a foreign status — and the row cannot tell that
 close from a finished one (0042's `abandoned` marks only a release that
 never crossed; both rows read `('closed', false)`, driven). §5.3 also
-says a campus with no CMMS *uses our own work-order store — same
+says a campus with no CMMS *use our own work-order store — same
 projection interface*. So on THAT campus our close is the only close
 there will ever be, and whether it counts as "their record" — whether
 `closed` in our own store MEANS the work is finished — is a collision
@@ -385,4 +385,53 @@ only a foreign system or a named human may assert. Confidence: moderate —
 (A) rests on reading "same projection interface" as "same authority",
 which is a reading of your sentence, not a fact. The build takes neither
 until you rule.
+
+## F-009 · How does a ride-back reply reach its card? — OPEN — opened 2026-09-02 (the arc-4b determination; surfaced the moment §5.4's verification sends were scoped)
+
+**The fork.** ARCHITECTURE.md §5.4 says the reporter ride-back asks the
+reporter, *on their channel, whether the fix holds*, and that a response
+within the ratified 72h window (Registry seed 11) seals
+`verification.confirmed` while nonresponse exits `closed_unverified`. It
+does not say how the answer comes back. At HEAD there is no reply-to-card
+correlation anywhere: `api/app.py::sms_inbound` matches a number to
+`member_contacts` for consent (STOP/START/HELP) and files ANY other text as
+a NEW report — it never matches a reply to an existing card — and the
+notice page `GET /n/{token}` is outbound only. The verification map you
+ratified (D-058, 2026-07-28) says *invites are opaque* but names no
+mechanism. So the ride-back send (arc 4b) cannot be built until the return
+path is chosen, and the choice changes what a member receives and adds a
+member-facing surface — which makes it yours.
+
+**What the build does today, driven (2026-09-02), and why it forces the
+ruling:** nothing sends a ride-back (`verification.ride_back_sent` has zero
+producers) and nothing could receive an answer if one were sent. Arc 4a
+builds only the attestation FLOOR (`work_done → verified_resolved` by a
+named operator with a recorded reason from the ratified closed set); it
+discloses at the site that §5.4's *never the default where a person can be
+asked* cannot be enforced until this fork is ruled and the ride-back exists.
+The build implements NEITHER option below.
+
+**Options.**
+- **(A) An opaque token link.** The ride-back message carries a per-ask
+  token, on the pattern `/n/{token}` already built for notices; a page keyed
+  by the token asks the leaf's ratified success question with Yes / No (and
+  optional words); the answer seals `verification.confirmed` or the negative
+  (which reopens through correction machinery, per the map) against the
+  card the token names. Works on SMS and web alike; no free-text parsing; no
+  ambiguity across a member's several open asks; honours *invites are
+  opaque*; reuses a landed surface. Cost: an additive ask-token table or
+  column, one small page, and the page's sentences are member-facing — your
+  seating act, the same one the eighteen A35-RAT sentences had.
+- **(B) Free-text SMS reply.** The member texts back; the webhook parses
+  yes/no/fixed/not-fixed keyed by `from_number` and an open ride-back
+  window. Cost: ambiguity (two open asks on one number; a shared phone),
+  brittle parsing on the channel the tripwire already struggles with, and a
+  collision with STOP/START/HELP handling in the same webhook — a new
+  free-text classification surface on a safety channel. Buys: no new page.
+
+**Recommendation.** First: **(A)** — high confidence on engineering
+grounds; it is the only option that cannot attach a person's answer to the
+wrong card. Second: **(B)** only if a link-free channel is a value you hold
+above that. The build takes neither until you rule; arc 4b waits on this
+and on the seating act together.
 
