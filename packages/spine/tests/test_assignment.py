@@ -413,6 +413,69 @@ class AssignmentSchema(unittest.TestCase):
                 self.assertEqual(state, "assignee_acknowledged")
                 self.assertIsNotNone(acked, "the work clock never started")
 
+    def test_the_ACK_ADVANCES_THE_CARDS_RESOLVE_AXIS_clocked_and_sealed(self):
+        """§5.9's FIRST resolve transition, driven end to end at last
+        (G-18 ③; Q-18's unbuilt edge, built): a card ACTIVE at
+        `owner_assigned` — exactly the tuple `routing_success` lands —
+        acknowledged by the named human, ends with its resolve axis
+        `acknowledged`, its protect axis UNTOUCHED, the row's own clock
+        run, and exactly the ONE ratified seal (`assign.acknowledged`,
+        the human's own name on it): `resolve_ack` is INTERNAL and mints
+        no second literal. And the pre-track twin: an ack on a card with
+        no open resolve track (lawful — this store assigns on any
+        non-terminal base) moves no tuple, because there is nothing
+        honest to move."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base, resolve, "
+                "protect) VALUES (%s, 'active', 'owner_assigned', "
+                "'impact_assessing') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        assign_card(self.conn, tenant_id=T1, card_id=card,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=card,
+                    now=NOW + timedelta(minutes=4))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base, resolve, protect FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s", (T1, card))
+            self.assertEqual(
+                cur.fetchone(),
+                ("active", "acknowledged", "impact_assessing"),
+                "the acknowledgment landed in the side table and never "
+                "moved the card's resolve axis — §5.9's owner_assigned → "
+                "acknowledged is the transition this ack IS")
+        state, _, _, _, _, acked = self._row(card)
+        self.assertEqual(state, "assignee_acknowledged")
+        self.assertEqual(acked, NOW + timedelta(minutes=4),
+                         "the clock is the row's own, reused not rebuilt")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT literal, payload FROM spine.event_staging "
+                        "WHERE tenant_id = %s AND card_id = %s "
+                        "ORDER BY created_at, staging_id", (T1, card))
+            rows = cur.fetchall()
+        self.assertEqual([lit for lit, _ in rows],
+                         ["assign.assigned", "assign.acknowledged"],
+                         "the axis move must ride the ratified seal, "
+                         "never mint a word beside it")
+        self.assertEqual(rows[1][1]["_actor"],
+                         {"type": "human", "ref": "seat-locksmith-day"},
+                         "the seal carries the acknowledging human's name")
+        # the pre-track twin: `triaged` has no open resolve track
+        pre = self._card()
+        assign_card(self.conn, tenant_id=T1, card_id=pre,
+                    assignee_ref="seat-locksmith-night",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(self.conn, tenant_id=T1, card_id=pre, now=NOW)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base, resolve, protect FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s", (T1, pre))
+            self.assertEqual(cur.fetchone(), ("triaged", "none", "none"),
+                             "an ack on a card with no open resolve track "
+                             "must leave the tuple honestly alone")
+
     def test_A_SECOND_DISPATCHER_CANNOT_QUIETLY_WIN_THE_CARD(self):
         """The CAS refuses the quiet win — ~~one upsert; §5.4 has no
         reassignment edge~~ (0122: two legs now, and the RULED

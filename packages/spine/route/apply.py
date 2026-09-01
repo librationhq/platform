@@ -30,7 +30,7 @@ import json
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.resolve import Assignment, RoutingException, resolve
 from packages.spine.statespec.model import (
-    Base, CardState, Protect, Resolve, REFINEMENT, actions)
+    Base, CardState, INTERNAL_ACTIONS, Protect, Resolve, REFINEMENT, actions)
 
 
 def _action(name):
@@ -57,19 +57,28 @@ def _literal(action_name: str) -> str:
     return lits[0]
 
 
-def _guard_and_effect(action_name, base_now):
-    """Ask the statespec what this action requires and produces."""
+def _guard_and_effect(action_name, base_now, resolve_now=None):
+    """Ask the statespec what this action requires and produces.
+
+    `resolve_now` widens the fiction by exactly the one axis the caller
+    EXPECTS (and `commit_action`'s CAS re-asserts at the write) — it is
+    a caller's claim, never a read; every other axis stays at its
+    default, so the ⚠ contract below still governs."""
     act = _action(action_name)
-    before = CardState(base=Base(base_now))
+    if resolve_now is None:
+        before = CardState(base=Base(base_now))
+    else:
+        before = CardState(base=Base(base_now), resolve=Resolve(resolve_now))
     if not act.guard(before):
         raise ValueError(
-            f"the statespec forbids {action_name!r} from {base_now!r}")
+            f"the statespec forbids {action_name!r} from {base_now!r}"
+            + (f" (resolve {resolve_now!r})" if resolve_now else ""))
     after = act.effect(before)
     return after
 
 
 def commit_action(conn, tenant_id, card_id, action_name, payload, expect_base,
-                  implicated_refs=None, literal=None):
+                  implicated_refs=None, literal=None, expect_resolve=None):
     """One transaction, §5.7: the card moves and its proof event stages
     together, or neither happens.
 
@@ -96,6 +105,39 @@ def commit_action(conn, tenant_id, card_id, action_name, payload, expect_base,
     own header calls out: "A second copy of a state machine is a second
     thing to keep true; when they disagree, the one that moves real cards
     wins and the proven one becomes decoration."
+
+    **`expect_resolve=` — THE ONE-AXIS WIDENING, still a CAS (2026-09-01,
+    the G-18 ③ arc: acknowledgment drives `resolve_ack`).** The resolve
+    track's own actions guard on `s.resolve`, which the fiction above
+    defaulted to `none` — so the engine refused the very transitions the
+    statespec declares. `expect_resolve` is the same shape `expect_base`
+    has always been: a caller's EXPECTATION, fed to the guard's fiction
+    AND re-asserted in the UPDATE's `WHERE`, never a read — the cost of
+    the CAS is unchanged. When it is passed, `protect` is left untouched
+    at the write (a resolve-axis effect computed from the fiction would
+    otherwise overwrite the card's REAL protect with the fiction's
+    default — the exact clobber the ⚠ paragraph predicts), and an action
+    whose effect DOES move protect is refused rather than half-applied.
+    Every other axis keeps the ⚠ contract: the DATABASE is its guard.
+    **The foot-gun this leaves, named (the door, 2026-09-01):** the two
+    modes write protect DIFFERENTLY for the SAME base-only action —
+    driven, `early_not_campus` with `expect_resolve=None` writes the
+    fiction's `none` over a real `guiding` (HEAD's exact behavior, kept
+    on purpose: legacy diffs measured 0), while `expect_resolve='none'`
+    preserves it. Passing `expect_resolve` to a base-only action changes
+    what that action writes; a caller reaching for it must mean to.
+
+    **INTERNAL actions stage NOTHING, and that is the model's own law.**
+    `INTERNAL_ACTIONS` declares moves whose seals ride the SURROUNDING
+    act (`resolve_ack`'s record is `assign/store.py`'s ratified
+    `assign.acknowledged`, staged by the caller in the SAME transaction
+    this call nests into as a savepoint) — so for them the state moves
+    and no literal lands here, `payload` is ignored (pass None), and a
+    caller passing `literal=` is refused: `REFINEMENT` has no row to
+    check it against, and minting a word for a sealless action would be
+    exactly the vocabulary invention this module's header forbids. §5.7's
+    together-or-not-at-all holds at the OUTER transaction, where the
+    surrounding act's seal lives.
 
     **COMPARE-AND-SWAP, not select-then-update.** On an AUTOCOMMIT
     connection each statement is its own transaction, so a `SELECT … FOR
@@ -148,8 +190,16 @@ def commit_action(conn, tenant_id, card_id, action_name, payload, expect_base,
     the same hole. `triage/ratify.py` is that writer today, and it is
     the only one.
     """
-    after = _guard_and_effect(action_name, expect_base)
-    if literal is None:
+    after = _guard_and_effect(action_name, expect_base, expect_resolve)
+    if action_name in INTERNAL_ACTIONS:
+        if literal is not None:
+            raise ValueError(
+                f"{action_name!r} is an INTERNAL action: it seals nothing "
+                "itself — its record is the surrounding act's own seal, "
+                "staged by the caller in the same transaction — so there "
+                "is no refinement row to check a word against, and a "
+                "caller does not get to mint one at the write")
+    elif literal is None:
         literal = _literal(action_name)
     elif literal not in REFINEMENT[action_name]:
         raise ValueError(
@@ -157,6 +207,19 @@ def commit_action(conn, tenant_id, card_id, action_name, payload, expect_base,
             f"{literal!r} is not one of them: the statespec's refinement "
             "map is the law for what an action seals, and a caller does not "
             "get to add a word to it at the write")
+    protect_value = after.protect.value
+    if expect_resolve is not None:
+        # The fiction's protect is its DEFAULT (`none`): writing it back
+        # would clobber the card's real protect axis. A resolve-expecting
+        # call therefore leaves protect untouched — and an action whose
+        # effect DID move protect off the default is refused whole rather
+        # than half-applied.
+        if after.protect is not Protect.NONE:
+            raise ValueError(
+                f"{action_name!r} moves the protect axis, which an "
+                "expect_resolve call deliberately does not write: this "
+                "engine will not half-apply an effect")
+        protect_value = None
     with conn.transaction():
         with conn.cursor() as cur:
             # `implicated_refs=None` means DO NOT TOUCH — the COALESCE
@@ -164,28 +227,35 @@ def commit_action(conn, tenant_id, card_id, action_name, payload, expect_base,
             # The only caller passing a value is the elevated refusal
             # (0038): the scope rides the same CAS transaction as the
             # state move and the seal, or none of the three happen.
+            # `protect` and `resolve` ride the same COALESCE shape:
+            # a NULL protect_value preserves the card's own protect, and
+            # a NULL expect_resolve asserts nothing (the column is
+            # NOT NULL by 0003, so `resolve = resolve` is always true).
             cur.execute(
                 "UPDATE spine.cards SET base = %s, resolve = %s, "
-                "protect = %s, "
+                "protect = COALESCE(%s, protect), "
                 "implicated_refs = COALESCE(%s, implicated_refs) "
                 "WHERE tenant_id = %s AND card_id = %s "
-                "AND base = %s",
-                (after.base.value, after.resolve.value, after.protect.value,
-                 implicated_refs, tenant_id, card_id, expect_base))
+                "AND base = %s AND resolve = COALESCE(%s, resolve)",
+                (after.base.value, after.resolve.value, protect_value,
+                 implicated_refs, tenant_id, card_id, expect_base,
+                 expect_resolve))
             if cur.rowcount != 1:
-                cur.execute("SELECT base FROM spine.cards WHERE "
+                cur.execute("SELECT base, resolve FROM spine.cards WHERE "
                             "tenant_id = %s AND card_id = %s",
                             (tenant_id, card_id))
                 row = cur.fetchone()
-                found = row[0] if row else None
+                found = tuple(row) if row else None
                 raise ValueError(
-                    f"{action_name!r} expected the card in {expect_base!r} "
-                    f"and found {found!r}: something else has moved it, and "
-                    "routing must not write over whatever that was")
-            cur.execute(
-                "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES (%s, %s, %s, %s)",
-                (tenant_id, card_id, literal, json.dumps(payload)))
+                    f"{action_name!r} expected the card in "
+                    f"{(expect_base, expect_resolve)!r} and found {found!r}: "
+                    "something else has moved it, and routing must not "
+                    "write over whatever that was")
+            if literal is not None:
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                    "literal, payload) VALUES (%s, %s, %s, %s)",
+                    (tenant_id, card_id, literal, json.dumps(payload)))
 
 
 def _actor(ref: str) -> dict:
