@@ -17578,3 +17578,87 @@ this file's *"STILL HIS"* ledger carries **sitting ③ due 09-02**, with ①② 
 as substantively discharged. **It has been surfaced to the founder docket**, where
 he would actually read it. Nothing of his has been touched: `sheets/` is
 untouched, no mark of his moved, no blank filled.
+
+---
+
+**THE FIFTH ARM — `packages/spine/tests/test_fictional_register.py`, one maker and
+one door, 2026-09-01. CONFIRM, no FATAL.** The subject is the guard every agent in
+this campaign runs against its own records before landing, so this lane was held
+to the rule that **a new row here binds every future round.** Measured: **newly
+reddened, zero** — and by construction, not by luck. Every `_name_closure` call
+site is handed a string or `src=None`, so **a `_CLOSES` row is structurally
+incapable of scanning the repo.**
+
+**THE DEFECT.** `_module_scope` descends **five** arms — `body`, `orelse`,
+`finalbody`, `handlers`, `cases` — and a manifest admitted **four**, while a
+docstring claimed `match` support explicitly and the recursion only structurally.
+Driven, one strip at a time, all 13 rows: **`cases` → 0 red · recursion capped at
+depth 1 → 0 red**, against controls that bite at **`handlers` 1 · `body` 1 ·
+`orelse` 1 · `finalbody` 1 · descent removed entirely 4.** **The table was sharp
+on four of five arms and blind on the fifth.** Three of those controls were added
+by this round; the audit that raised it reported only one.
+
+**THE CONFOUND THE ROW TABLE CANNOT SETTLE, and it was settled.** The same test
+also calls `_name_closure` against the file's own source, so a strip could redden
+the tail with no row involved. Both strips leave **the whole method green** — the
+subject holds **zero `ast.Match` nodes**, and an independent AST sweep of **212
+files** finds **zero module-level `match` statements** and **exactly one** file
+nesting module scope past depth 1 (`packages/spine/proof/tsa.py`, at **depth 3**;
+none at exactly 2).
+
+**THE CURE: two rows and a derivation, with the count deleted as a consequence
+rather than as the fix.** A row asserting *"there are five arms"* would be the
+same typed number one level down, needing an edit the day a sixth arm lands —
+which is precisely the maintenance that failed. Deriving the arm list makes the
+count unwritable and therefore unwrong. **Driven both ways by the door: adding a
+sixth arm nothing exercises REDS and names the arm, in both `_ARMS` and
+`_GROUPS`.** Two floors, both driven to real reds — an empty arm list runs the
+loop zero times and passes green on nothing, and a table already red makes every
+arm "die" for a reason that is not the arm. **Where the maker's mutation failed to
+isolate the outer floor, the door built the decoupled case that does.**
+
+**AND THE KILL.** The maker was terminated mid-round by an API transport error and
+resumed rather than re-dispatched. **Verified independently: no orphan row (all 15
+driven, both new rows with driven reachable failing inputs), no unused constant
+(orphan sweep returns zero never-read module-level names), no docstring changed
+without its check.** Nothing was half-applied.
+
+**FINDINGS OPEN AT LANDING, none fatal:**
+
+**MEDIUM — the disclosed ceiling is honestly scoped but MIS-PRICED, in the
+direction that excuses the work.** Deleting the new two-compounds-deep row is
+silent, and the record prices closing it as *"writing the walker a second time."*
+**It is not: the recursion caps in 8 lines with no second walker, by rebinding the
+global — the same mechanism the new test already uses.** Exactly one row reds. The
+disclosure stands (the capability *is* guarded today; only its future deletion is
+not, and that is labelled in the shipped file), **but the price does not.**
+
+**MEDIUM — *"only all three together expose it"* is FALSE.** The manifest-against-
+walker comparison is **two artifacts and exposes the drift alone — which is
+exactly how the audit that ordered this round found it.** The claim is true about
+**attention** and false about **exposability**. It should be read as the weaker,
+true sentence.
+
+**MINOR, and it cuts in the cure's favour** — the five-`get_docstring` enumeration
+is exact and complete under two oracles, and all five *subtract* docstrings from a
+scan. But `test_tranche_stop_law.py` carries a working **two-stage
+prose-against-code check** that does not use that API. **So this shape is house
+idiom with a precedent, not an invention.**
+
+**MINOR, STANDING, AND THE NATURAL NEXT ROUND** — the header still asserts *"every
+row RED for at least one strip of `_name_closure`"*, **and no test drives it.**
+The protection map is the evidence: **the derivation protects exactly 4 of 15
+rows; rows 1–10 and 15 are silently deletable.** Pre-existing and out of this
+lane's scope.
+
+**MINOR prose drifts in the maker's record**, all named and none reaching the
+shipped file: module scope stated as 26 (true pre-edit, now **28**) · two species
+cells name an arm where the **second floor** actually fires · *"verbatim"* is
+false, the struck sentence appearing nowhere in the file (same fact, fuller words)
+· and *"every count and arm name it used to carry was cut"* is false — `handlers`,
+"four" and "13" survive, **though all three re-derive correct** against the
+pre-edit sha.
+
+**Runs: subject 7 → 8 OK; shard 1 of 6, 282 → 283 OK.** The door notes the **282
+"before" is entailed rather than re-run**, and says so rather than implying it
+measured both ends.
