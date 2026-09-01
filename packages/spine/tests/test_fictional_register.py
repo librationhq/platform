@@ -362,17 +362,15 @@ def _everything():
 """
 
 #: `(shape, the binding lines, the names the two walks MUST be found to
-#: share)`. Driven row by row, and driven THE OTHER WAY TOO, which is the
-#: half the two-shape probe never had: **13 rows x 12 one-line strips of
-#: `_name_closure`, driven at this tip — every row GREEN unstripped, EVERY
-#: ROW RED for at least one strip, and every strip red for at least one
-#: row.** The strips are `Assign`, `AnnAssign`, `AugAssign`, tuple targets,
-#: chained targets, the RHS walk, `ClassDef` tracking, transitivity, and
-#: each of the four arms of `_module_scope` (`body`, `orelse`, `finalbody`,
-#: `handlers`). **Of the seven strips that existed before this round, SIX
-#: walked past the two-shape probe; none walks past this table.** A row that
-#: nothing can red is a claim nothing can check, and that is the shape this
-#: whole arc exists to refuse.
+#: share)`. Driven row by row, and driven THE OTHER WAY TOO: every row GREEN
+#: unstripped, every row RED for at least one one-line strip of
+#: `_name_closure`, and — since 2026-09-01 — every ARM of `_module_scope` red
+#: for at least one row, DERIVED rather than listed. The list that stood here
+#: named ~~"each of the four arms"~~ of a walker that descends FIVE, and the
+#: fifth, `cases`, was the one no row reached: stripped, 0 of 13 red, while
+#: `handlers` alone red 1 and the descent entirely red 4. A typed mapping
+#: beside a declaration is the shape every defeat in this file has worn. See
+#: `test_every_ARM_of_the_walker_has_a_ROW_THAT_DIES_WITHOUT_IT`.
 _CLOSES = (
     ("a plain module-level `X = Y`",
      "ROOT = _BASE\n_WITNESS_ROOT = _BASE", ["_BASE"]),
@@ -408,6 +406,17 @@ _CLOSES = (
      "import os\nROOT = _BASE\nif os.environ.get('W'):\n"
      "    _WITNESS_ROOT = pathlib.Path(os.environ['W'])\nelse:\n"
      "    _WITNESS_ROOT = ROOT", ["ROOT", "_BASE"]),
+    # The `cases` arm, unreached by the twelve rows above until 2026-09-01.
+    ("a binding inside a `match` CASE",
+     "ROOT = _BASE\nmatch ROOT:\n    case _:\n        _WITNESS_ROOT = ROOT",
+     ["ROOT", "_BASE"]),
+    # THE ONLY ROW THAT SEPARATES DEPTH 1 FROM DEPTH 2, and the shape is not
+    # contrived: `packages/spine/proof/tsa.py:140-156` binds `tsq` and `tsr`
+    # at module scope three compounds deep, inside `if __name__` / `with` /
+    # `for`. Row 10 differs from this one by exactly one level of nesting.
+    ("a binding TWO compounds deep — `proof/tsa.py` ships THREE",
+     "ROOT = _BASE\nif True:\n    if True:\n        _WITNESS_ROOT = ROOT",
+     ["ROOT", "_BASE"]),
 )
 
 
@@ -427,11 +436,20 @@ def _reads(fn, defined: set[str]) -> set[str]:
             and n.id in defined and n.id not in local}
 
 
+#: **THE ARMS, WRITTEN ONCE.** `_module_scope` descends these and nothing
+#: else, so an arm absent here does not exist — and every element is driven by
+#: `test_every_ARM_of_the_walker_has_a_ROW_THAT_DIES_WITHOUT_IT`, which is
+#: what a prose list of four could not do for the fifth.
+_ARMS = ("body", "orelse", "finalbody")      #: attrs holding a statement list
+_GROUPS = ("handlers", "cases")             #: attrs holding objects w/ `.body`
+
+
 def _module_scope(body):
     """Every statement at MODULE SCOPE — including the ones written inside a
-    module-level `if`, `try`, `for`, `while`, `with` or `match`, whose bodies
-    bind at module scope exactly like any other line. A function or class body
-    is a DIFFERENT scope and is not descended.
+    module-level compound statement, AT ANY DEPTH, whose bodies bind at module
+    scope exactly like any other line. A function or class body is a DIFFERENT
+    scope and is not descended. WHICH compounds is not typed here either:
+    `_ARMS`/`_GROUPS` is the one answer and `_CLOSES` drives every element.
 
     **THIS EXISTS BECAUSE `for n in tree.body` IS *TOP-LEVEL NODES* AND THE
     DOCSTRING BELOW SAID *MODULE-LEVEL*.** The whole defeat lived in the gap
@@ -440,9 +458,9 @@ def _module_scope(body):
         yield n
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             continue
-        for part in ("body", "orelse", "finalbody"):
+        for part in _ARMS:
             yield from _module_scope(getattr(n, part, ()))
-        for group in (*getattr(n, "handlers", ()), *getattr(n, "cases", ())):
+        for group in (g for a in _GROUPS for g in getattr(n, a, ())):
             yield from _module_scope(group.body)
 
 
@@ -849,6 +867,54 @@ class FictionalRegisterTest(unittest.TestCase):
             "files — and the witness certified the total. Give it its own "
             "spelling — `_WITNESS_ROOT`, `_WITNESS_VENDOR`, `_WITNESS_SKIP` "
             "are the precedent — or the witness is not a witness. Shared: ")
+
+    def test_every_ARM_of_the_walker_has_a_ROW_THAT_DIES_WITHOUT_IT(self):
+        """**THE ARM-TO-ROW MAPPING, COMPUTED — because the typed one drifted
+        inside the round that wrote it.** The header listed *"the four arms of
+        `_module_scope`"* beside a walker descending five, and the fifth,
+        `cases`, was the unwitnessed one — stripped, 0 of 13 rows red, while
+        its own docstring claimed `match`. The over-claim and the omission
+        agreed with each other, which is why no reader caught it.
+
+        So no arm is named here: `_ARMS + _GROUPS` IS the descent, and a sixth
+        arm is driven the day it is written. **THE CEILING** — this derives
+        ARM coverage, not ROW coverage, and DEPTH is not an arm: the recursion
+        below depth 1 is checked by the two-compounds-deep row of `_CLOSES`
+        alone."""
+        def reds():
+            return [shape for shape, binding, expect in _CLOSES
+                    if sorted(_name_closure("_files", _PROBE % binding)
+                              & _name_closure("_everything", _PROBE % binding))
+                    != expect]
+
+        arms = _ARMS + _GROUPS
+        # THE OUTER HALF, AND IT IS TWO-SIDED. An empty arm list runs the loop
+        # zero times and passes green on nothing; a table that is ALREADY red
+        # makes every strip below "die" for a reason that is not the arm.
+        # Neither is distinguishable from success without these two lines.
+        self.assertTrue(arms, "`_module_scope` descends NOTHING — the loop "
+                        "below runs zero times and proves nothing")
+        self.assertEqual(reds(), [], "`_CLOSES` is not green UNSTRIPPED, so "
+                         "every arm below dies vacuously and this test says "
+                         "nothing about any of them. Fix the rows first")
+        g, orig = globals(), (_ARMS, _GROUPS)
+        for arm in arms:
+            with self.subTest(arm=arm):
+                g["_ARMS"] = tuple(a for a in orig[0] if a != arm)
+                g["_GROUPS"] = tuple(a for a in orig[1] if a != arm)
+                try:
+                    dead = reds()
+                finally:
+                    g["_ARMS"], g["_GROUPS"] = orig
+                self.assertTrue(dead, "NO ROW OF `_CLOSES` DIES WITHOUT THE `"
+                                + arm + "` ARM of `_module_scope`. The walker "
+                                "descends it and the docstring claims it, yet "
+                                "every row passes with it removed — so a hand "
+                                "that deletes it is told nothing, and a "
+                                "witness aliased onto the subject in THAT "
+                                "spelling reads as a clean witness. Add a row "
+                                "whose binding is reachable ONLY through that "
+                                "arm, or delete the arm")
 
     def test_a_PLANTED_violation_is_caught(self):
         """And that it would actually fire. Asserting a clean tree is
