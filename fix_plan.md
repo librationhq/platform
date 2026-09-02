@@ -16,6 +16,122 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-02 · THE FREEZE HARDENED IN FIVE ROUNDS — EVERY ROUTE ITS DOOR
+> DROVE TO A FALSE GREEN ON A BOUND FILE NOW REFUSES; THE WITNESS CLEANS UP
+> AFTER ITSELF; THE STAMP IS HIS.** The freeze mechanism's door (PR #104)
+> refused none of the listed tampers but named routes `crucible/boot.sh` could
+> not see, each with a one-line cure to land BEFORE his stamp, since after it
+> the mechanism's own guard turns any edit to the boot into a forced
+> re-freeze. Four makers built the cures across five rounds and ONE door drove
+> every round in its own fixture, maker never checker; the fifth round on the
+> founder's word, after this hand had said a further bound-file route would
+> stop and come to him. **ROUND ONE, the door's named routes:**
+> `GIT_NO_REPLACE_OBJECTS=1` at the top, so a `git replace` object cannot
+> stand in for the tip; `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`,
+> `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES` and
+> `GIT_COMMON_DIR` unset, so the boot reads the repo it stands in; act 1
+> refuses any tracked file carrying an assume-unchanged or skip-worktree index
+> flag, which also closes at act 1 the route the witness had used to reach act
+> 2, so the act-2 witnesses moved to routes act 1 cannot see — a line-ending
+> rewrite through `.git/info/attributes` (SIZE) and a same-length rewrite
+> through a `filter` in `.git/config` (HASH); `--verify` refuses unless
+> exactly one `CRUCIBLE_TIP=` line exists, as `--freeze` already did; the
+> witness removes its throwaway repos. **ROUND TWO, after the door refused the
+> first round on `core.worktree` — the config clothing of the very variable
+> round one unset, driven to a false green on an edited tree:** act 1 first
+> requires `git rev-parse --show-toplevel` to equal the root, refusing
+> `core.worktree` and `core.bare` alike; `--no-ext-diff` on the one quiet diff
+> act 1 trusts, since an external diff helper with a trusted exit code had
+> verified a committed tamper; the status read with `core.trustctime` on and
+> `core.checkStat` at default, since a same-size edit with the clock trick had
+> verified — its witness needs a real second's gap, the physical clock forcing
+> it, said so in the test; a git that cannot answer `ls-files` or `status` is
+> a refusal, not a clean answer, witnessed by a corrupt index because the
+> toplevel check now catches `core.bare` first; the MISSING witness re-shaped
+> onto a sleeping `core.fsmonitor` hook, the one by-design route to a hidden
+> deletion. **ROUND THREE, after the door drove one more false green on a
+> BOUND file — with status silenced by that sleeping hook, or by a clean
+> filter that hands back HEAD's bytes, an uncommitted tamper with its §4 row
+> re-seated verified, because act 2 reads the §4 table from disk:** act 1 now
+> compares both stamp files on disk against the objects committed at HEAD by
+> `git show`, which no hook, filter or stat cache stands in front of; one new
+> witness carries both silencers; the ceilings stated in the file — an
+> untracked file hidden by `.git/info/exclude` or
+> `status.showUntrackedFiles=no` is outside the record by design, as
+> `.gitignore`d files are. **ROUND FOUR, after the door drove the last
+> bound-file false green — a re-seated §4 row COMMITTED by git plumbing behind
+> the same silencer passes the disk comparison by construction, since the disk
+> then equals HEAD:** act 2 now requires every row but `boot.sh`'s to equal
+> the blob at the TIP by `git show`, so the rows are pinned to the tip and the
+> disk to the rows, and a bound file can drift under a green by no route the
+> door could find; the freeze's own self-check still passes because a clean
+> tip's disk is its blobs (the real repo carries no attributes, no line-ending
+> conversion and no filter, the door's read-only check); one new witness
+> carries both plumbing routes. **ROUND FIVE, on his word, after the door
+> found the one hole in its own cure — an EMPTY file planted at an optional
+> bound path absent at the tip (Book I, Book III or his letter, in the real
+> manifest), given a row and hidden by the stated ceiling, verified because a
+> failed `git show` hashes empty input:** every row must now name a path the
+> tip has a blob for, or the boot refuses; one new witness carries both hiding
+> places. **THE WITNESS, per the door's report:**
+> `packages/spine/tests/test_crucible_boot.py`, twenty-six cases each in its
+> own throwaway repo, green twice on 3.14 and twice on 3.12 under bash 3.2 by
+> the door's runs, no database, no temp directory left behind: the mechanism's
+> fifteen (a stamp passes; SIZE, HASH, the self-check, a post-stamp commit, a
+> dirty tree, MISSING, UNLISTED, UNBOUND, the stamp line, the §4 block, NOT
+> STAMPED, an absent bound path, a dirty freeze, foreign arguments), re-shaped
+> where round one closed their old route; round one's four (a replaced tip,
+> GIT_DIR at another clone, an index flag on an unbound file, a second tip
+> line); round two's four (another work tree by config, an external diff
+> helper, a ctime-blind same-size edit with its clock gap, a git that cannot
+> answer, witnessed by a corrupt index), with MISSING re-shaped onto a
+> sleeping fsmonitor hook; round three's silencer pair; round four's plumbing
+> pair; round five's plant pair — each new case captured passing on the script
+> it cured and refusing on the next. **THE DOOR'S DRIVES:** one door across
+> five rounds, with its own fixture, its own manifest and its own re-seater
+> each round, a root with spaces included; it held every cure it had named and
+> refused four times on routes it drove to a false green — `core.worktree`, a
+> status silenced by a sleeping hook or a pinning filter, a re-seat committed
+> by plumbing, an empty plant at an absent optional path — each cured by a
+> fresh maker or a resume and re-driven; its final word: no bound path present
+> at the tip, and neither stamp file, drives to a false green on this script.
+> The remainder it states for the record: an unbound tracked file edited
+> behind a silenced status (any size under the hook; same size under the
+> filter), the next arc's design call with the four closures enumerated under
+> STILL OPEN below; the untracked-plant ceilings by design, a plant with a row
+> now refused; and the inherent class named in full — the runtime's own tools,
+> a self-replacing verifier, a history rewrite that only his external record
+> of the tip detects, and the object store's unverified packs. **NOTHING
+> WEAKENED:** acts 3–5 byte-identical; `--verify` writes nothing; `--freeze`
+> takes the tip from `git rev-parse HEAD` alone; the manifest untouched; the
+> real repo's `--verify` still refuses NOT STAMPED with a clean tree after.
+> **STILL OPEN, DOCKETED FOR THE NEXT ARC:** an edit of an UNBOUND tracked
+> file under a silenced status — any size under the sleeping hook, same size
+> under the pinning filter — still verifies, because act 1's only witness to
+> an unbound edit is `status` and no row and no comparison covers it; the
+> design call is the next arc's, with the four closures the door put on the
+> table: turning the hook off on the status read, which strands the deletion
+> witness; a refuse-if-present check on the attributes file, which has no
+> switch and would strand the SIZE and HASH witnesses; hashing every tracked
+> file at the tip against the raw disk; or §2.9's binding by tree, not by
+> file, stated as the ceiling. **STILL INHERENT:** a `PATH` shim for the tools
+> the verifier trusts, and a verifier that replaces itself and its guard —
+> procedural: the pass-opening's `--verify` runs at HEAD equal to the stamp
+> with his eye on `git diff <tip> HEAD --stat`. **NEXT, THEN HIS:** the
+> manifest's §2.7 row to `sheets/` (a records landing), then the stamp — `bash
+> crucible/boot.sh --freeze` at main, the two files it writes landed through
+> the gate as their own commit, by his hand or on his word. A records door
+> refused this banner's first landing (PR #105, closed unmerged) for a count
+> of four closures that enumerated three — the fourth, hashing every tracked
+> file at the tip against the raw disk, was in the door's report and not in
+> this hand's relay; corrected here, the two doored files unchanged by sha. A
+> second door refused the second landing (PR #106, closed unmerged) because
+> that correction pointed at the enumeration as above when it sits below — one
+> word, corrected here; the two doored files again unchanged by sha, and that
+> landing's first gate run was killed at step 4 and retried clean, the fifth
+> first-run kill by the captures. The ⟢ freeze-mechanism banner below stands;
+> this supersedes it as the pointer.
+
 > **⟢ 2026-09-02 · THE FREEZE MECHANISM LANDED — `boot.sh` CAN NOW VERIFY A
 > STAMP IT WRITES; THE STAMP IS HIS.** His ruling ② (correct §7, then freeze)
 > had its correction land as PR #102; his ruling 18 (he stamps after a door
