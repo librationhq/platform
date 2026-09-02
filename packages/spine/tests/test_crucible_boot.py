@@ -8,17 +8,22 @@ repo built from a COPY of the real `crucible/boot.sh` and a minimal manifest
 of the real one's shape — never the real repo, whose stamp is the founder's
 act.
 
-WHY THE TAMPERS USE `git update-index --assume-unchanged`: act 1 asks git
-whether anything bound moved (ancestry, `diff --quiet`, a clean tree), and a
-plain edit or deletion is caught THERE, before a hash is read. `--assume-
-unchanged` makes git look away from an edit and from a deletion alike — so
-it is the only way act 2's hashes are ever the last line, and the reason act
-2 exists beside act 1.
+WHY THE ACT-2 TAMPERS GO THROUGH `.git/info/attributes`: act 1 asks git
+whether anything moved (ancestry, `diff --quiet`, no index flag, a clean
+tree), and a plain edit, a deletion, or an `--assume-unchanged` flag is
+caught THERE, before a hash is read. What act 1 cannot see is git's own
+content contract: an `eol=` or `filter=` attribute makes the bytes on disk
+differ from the bytes in the index BY DESIGN, and git calls that clean. The
+verifier hashes the disk. That is the only way act 2's hashes are ever the
+last line, and the reason act 2 exists beside act 1. (`.git/info/attributes`
+is inside `.git`, so it is neither tracked nor untracked: status never
+shows it.)
 
 No DB, no SPINE_TEST_WORKER, no db_util, no psycopg. Needs bash, git and
 shasum on PATH — the shard's ubuntu and this machine both carry them — and
 FAILS, never skips, when one is missing: a guard that cannot run fails
-closed. Nothing here writes outside its own `mkdtemp`.
+closed. Nothing here writes outside its own `mkdtemp`, and every `mkdtemp`
+is removed at the end of its case.
 """
 import hashlib
 import os
@@ -26,6 +31,7 @@ import pathlib
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
@@ -124,8 +130,8 @@ class Scratch:
     def read(self, rel):
         return (self.root / rel).read_text()
 
-    def git(self, *args):
-        return subprocess.run(["git", "-C", str(self.root), *args], env=self.env,
+    def git(self, *args, **env):
+        return subprocess.run(["git", "-C", str(self.root), *args], env=dict(self.env, **env),
                               capture_output=True, text=True, check=True)
 
     def commit(self, msg):
@@ -133,13 +139,28 @@ class Scratch:
         self.git("commit", "-q", "-m", msg)
         return self.git("rev-parse", "HEAD").stdout.strip()
 
-    def boot(self, *args):
+    def boot(self, *args, **env):
         return subprocess.run(["bash", "crucible/boot.sh", *args], cwd=self.root,
-                              env=self.env, capture_output=True, text=True)
+                              env=dict(self.env, **env), capture_output=True, text=True)
 
-    def hide(self, rel):
-        """Make git look away from `rel` — the tamper act 1 cannot see."""
-        self.git("update-index", "--assume-unchanged", rel)
+    def attributes(self, line):
+        """`.git/info/attributes` — read by git, never shown by status."""
+        self.write(".git/info/attributes", line + "\n")
+
+    def recheckout(self, rel):
+        """Write `rel` afresh from the index, through whatever attributes
+        now apply. A plain `checkout -- rel` is a no-op while the stat cache
+        says the file is unchanged, so the file is removed first."""
+        (self.root / rel).unlink()
+        self.git("checkout", "--", rel)
+
+    def rerow(self, rel):
+        """Re-seat `rel`'s §4 row to the bytes now on disk, and the header
+        after it — the tamperer's half of every act-1 bypass: the block may
+        change after the tip, so a tampered file gets a true row."""
+        raw = (self.root / rel).read_bytes()
+        row = f"{hashlib.sha256(raw).hexdigest()}  {len(raw):6d}  {rel}"
+        self.rewrite_block(lambda blk: [row if l.endswith("  " + rel) else l for l in blk])
 
     # -- the §4 block, read and rewritten the way boot.sh defines it -------
     def block(self):
@@ -183,21 +204,31 @@ class Scratch:
         self.write(MANIFEST_REL, "\n".join(lines[:o + 1] + blk + lines[c:]))
 
 
-def stamped():
-    """A scratch repo frozen at its tip and committed: the stamp commit."""
-    s = Scratch()
-    r = s.boot("--freeze")
-    assert r.returncode == 0, r.stdout + r.stderr
-    s.stamp = s.commit("stamp")
-    return s
-
-
 class FreezeCase(unittest.TestCase):
     """--freeze writes what --verify reads, and the founder's commit is the
     only thing between them."""
 
+    def scratch(self):
+        s = Scratch()
+        self.addCleanup(shutil.rmtree, s.root, ignore_errors=True)
+        return s
+
+    def stamped(self):
+        """A scratch repo frozen at its tip and committed: the stamp commit."""
+        s = self.scratch()
+        r = s.boot("--freeze")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        s.stamp = s.commit("stamp")
+        return s
+
+    def sibling(self, s, suffix):
+        """An empty directory beside `s.root`, removed with it."""
+        p = pathlib.Path(tempfile.mkdtemp(prefix=f"libration-freeze-{suffix}-"))
+        self.addCleanup(shutil.rmtree, p, ignore_errors=True)
+        return p
+
     def test_verify_PASSES_at_the_stamp_commit_and_the_stamp_is_exact(self):
-        s = stamped()
+        s = self.stamped()
         r = s.boot("--verify")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("VERIFIED", r.stdout)
@@ -230,27 +261,44 @@ class FreezeCase(unittest.TestCase):
         # …and nothing outside §4 in the manifest
         self.assertIn("prose that must survive a freeze untouched", s.read(MANIFEST_REL))
 
-    def test_a_longer_tamper_hidden_from_git_is_SIZE(self):
-        s = stamped()
-        s.write("covenant.md", "the covenant, amended\n")
-        s.hide("covenant.md")
+    # -- act 2's own teeth: routes act 1 genuinely cannot see ---------------
+    #    Each asserts git's verdict (clean) BEFORE the boot's, so a green
+    #    here proves the drift was invisible to act 1 and caught by act 2.
+
+    def test_a_line_ending_rewrite_git_calls_clean_is_SIZE(self):
+        """`text eol=crlf` in .git/info/attributes and a fresh checkout: git
+        writes CRLF to disk and, reading it back through the same attribute,
+        sees LF — clean, no flag, no diff. 14 bytes against a row that says
+        13."""
+        s = self.stamped()
+        s.attributes("covenant.md text eol=crlf")
+        s.recheckout("covenant.md")
+        self.assertEqual(s.git("status", "--porcelain").stdout, "")
+        self.assertEqual(len((s.root / "covenant.md").read_bytes()), 14)
         r = s.boot("--verify")
-        self.assertEqual(r.returncode, 1)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("SIZE     covenant.md", r.stdout)
         self.assertIn("MANIFEST DRIFT", r.stderr)
 
-    def test_a_same_length_tamper_hidden_from_git_is_HASH(self):
-        s = stamped()
-        s.write("covenant.md", "THE covenant\n")          # 13 bytes, as before
-        s.hide("covenant.md")
+    def test_a_same_length_rewrite_through_a_filter_git_calls_clean_is_HASH(self):
+        """A `filter=` pair in .git/config: smudge upper-cases, clean
+        lower-cases, the round trip is exact — git sees the index bytes,
+        the disk holds 13 other ones."""
+        s = self.stamped()
+        s.git("config", "filter.shout.smudge", "tr a-z A-Z")
+        s.git("config", "filter.shout.clean", "tr A-Z a-z")
+        s.attributes("covenant.md filter=shout")
+        s.recheckout("covenant.md")
+        self.assertEqual(s.git("status", "--porcelain").stdout, "")
+        self.assertEqual(s.read("covenant.md"), "THE COVENANT\n")   # 13 bytes, as before
         r = s.boot("--verify")
-        self.assertEqual(r.returncode, 1)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("HASH     covenant.md", r.stdout)
         self.assertNotIn("SIZE", r.stdout)
         self.assertIn("MANIFEST DRIFT", r.stderr)
 
     def test_a_tampered_manifest_row_fails_the_SELF_CHECK_before_any_row_is_read(self):
-        s = stamped()
+        s = self.stamped()
         # a committed edit INSIDE the §4 block passes act 1 (that is the stamp
         # commit's own shape) — so the self-check is what must catch it
         s.rewrite_block(lambda blk: [l.replace(l[:1], "f" if l[:1] != "f" else "0", 1)
@@ -263,7 +311,7 @@ class FreezeCase(unittest.TestCase):
         self.assertNotIn("HASH", r.stdout)                 # no row was believed
 
     def test_a_commit_touching_a_bound_path_after_the_stamp_is_act_1b(self):
-        s = stamped()
+        s = self.stamped()
         s.write("docs/a.md", "a, moved\n")
         s.commit("move a bound path")
         r = s.boot("--verify")
@@ -272,23 +320,62 @@ class FreezeCase(unittest.TestCase):
         self.assertIn("docs/a.md", r.stderr)
 
     def test_a_dirty_tree_is_act_1c(self):
-        s = stamped()
+        s = self.stamped()
         s.write("loose.md", "even an unbound edit is a dirty tree\n")
         r = s.boot("--verify")
         self.assertEqual(r.returncode, 1)
         self.assertIn("WORKING TREE NOT CLEAN", r.stderr)
 
-    def test_a_bound_file_missing_hidden_from_git_is_MISSING(self):
-        s = stamped()
-        s.hide("docs/b.md")
+    def test_a_deletion_under_a_sleeping_fsmonitor_is_MISSING(self):
+        """act 2's MISSING branch, re-driven through core.fsmonitor. (The old
+        route here — core.worktree — is now refused by act 1's toplevel check,
+        so it can no longer reach act 2.) A query-fsmonitor hook that answers
+        with a token and NO changed paths tells git nothing moved; after two
+        priming runs git trusts it, and `rm docs/b.md` then leaves status
+        clean and `ls-files -v` unflagged — act 1 passes, and act 2 reads the
+        disk and finds the bound file gone. The (d) cure's `-c core.trustctime`
+        flags do not disable fsmonitor, and the (e) cure `cmp`s only the two
+        stamp files — neither of which an `rm docs/b.md` touches — and act
+        2(a′) reads b.md's row against the tip's blob, which the `rm` left
+        true; so the deletion is still hidden from act 1 and still caught at
+        MISSING, on the pre- and post-cure boot alike.
+        THE REMAINDER, docketed not closed — the next arc's design call, not
+        this one's: an edit of an UNBOUND tracked file (`loose.md`) still
+        VERIFIES — any size under this same sleeping fsmonitor, same-size
+        under a `filter=` whose clean side hands back HEAD's bytes — because
+        act 1's only witness to an unbound edit is `status`, which both
+        silence, and no §4 row and no (e) `cmp` covers it. A BOUND file is
+        out of that remainder for real: act 2(a′) pins every row to the
+        TIP's blob (boot.sh's aside, which (b′) and (e) pin) and refuses any
+        row for a path the tip has no blob at, so an optional bound path the
+        tip lacks cannot be planted empty behind a zero-byte row (the round-5
+        witness); (e) pins the disk manifest to HEAD's, and act 2(b) pins
+        the disk to the rows — so a re-seat, committed or not, cannot bless
+        a tampered bound file, nor a row a planted one.
+        The call: `-c core.fsmonitor=false` on act 1's status closes the
+        fsmonitor half but strands THIS witness (the `rm` would be caught at
+        (d) and never reach MISSING); the filter half has no config switch —
+        `$GIT_DIR/info/attributes` is always read, and a refuse-if-present
+        check on it would strand the SIZE and HASH witnesses above (the door
+        searched); or §2.9's "bound by TREE, not by file" is the stated
+        ceiling."""
+        s = self.stamped()
+        hook = s.root / ".git" / "fsmonitor-asleep"
+        hook.write_text("#!/bin/sh\nprintf 'asleep\\0'\n")
+        hook.chmod(0o755)
+        s.git("config", "core.fsmonitor", str(hook))
+        s.git("update-index", "--fsmonitor")
+        s.git("status"); s.git("status")                    # prime — now trusted
         (s.root / "docs" / "b.md").unlink()
+        self.assertEqual(s.git("status", "--porcelain").stdout, "")   # hook hides it
+        self.assertEqual(s.git("ls-files", "-v").stdout.count("\nS"), 0)
         r = s.boot("--verify")
-        self.assertEqual(r.returncode, 1)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("MISSING  docs/b.md", r.stdout)
         self.assertIn("MANIFEST DRIFT", r.stderr)
 
     def test_a_bound_path_with_no_row_is_UNLISTED(self):
-        s = stamped()
+        s = self.stamped()
         s.rewrite_block(lambda blk: [l for l in blk if not l.endswith("  docs/a.md")])
         s.commit("drop a row, re-seat the header")
         r = s.boot("--verify")
@@ -297,7 +384,7 @@ class FreezeCase(unittest.TestCase):
         self.assertIn("MANIFEST DRIFT", r.stderr)
 
     def test_a_row_the_bind_list_does_not_bind_is_UNBOUND(self):
-        s = stamped()
+        s = self.stamped()
         raw = (s.root / "loose.md").read_bytes()
         row = f"{hashlib.sha256(raw).hexdigest()}  {len(raw):6d}  loose.md"
         s.rewrite_block(lambda blk: blk + [row])
@@ -308,7 +395,7 @@ class FreezeCase(unittest.TestCase):
         self.assertIn("MANIFEST DRIFT", r.stderr)
 
     def test_the_boot_edited_beyond_its_stamp_line_after_the_stamp_refuses(self):
-        s = stamped()
+        s = self.stamped()
         s.write("crucible/boot.sh", s.read("crucible/boot.sh") + "\n# a quiet edit to the verifier\n")
         s.commit("edit the verifier after the freeze")
         r = s.boot("--verify")
@@ -316,7 +403,7 @@ class FreezeCase(unittest.TestCase):
         self.assertIn("MOVED BEYOND ITS STAMP LINE", r.stderr)
 
     def test_the_bind_list_edited_after_the_stamp_refuses(self):
-        s = stamped()
+        s = self.stamped()
         s.write(MANIFEST_REL, s.read(MANIFEST_REL).replace("| `covenant.md` | the covenant |\n", ""))
         s.commit("unbind the covenant after the freeze")
         r = s.boot("--verify")
@@ -324,14 +411,14 @@ class FreezeCase(unittest.TestCase):
         self.assertIn("MOVED OUTSIDE ITS §4 BLOCK", r.stderr)
 
     def test_an_unstamped_boot_refuses_NOT_STAMPED(self):
-        s = Scratch()                                       # no freeze
+        s = self.scratch()                                     # no freeze
         r = s.boot("--verify")
         self.assertEqual(r.returncode, 1)
         self.assertIn("NOT STAMPED", r.stderr)
         self.assertEqual(s.git("status", "--porcelain").stdout, "")   # wrote nothing
 
     def test_freeze_refuses_a_bound_path_that_is_absent_and_unmarked(self):
-        s = Scratch()
+        s = self.scratch()
         s.write(MANIFEST_REL, s.read(MANIFEST_REL).replace(
             "| `covenant.md` | the covenant |",
             "| `covenant.md` | the covenant |\n| `GONE.md` | named, unmarked, absent |"))
@@ -343,19 +430,375 @@ class FreezeCase(unittest.TestCase):
         self.assertEqual(s.git("status", "--porcelain").stdout, "")   # wrote nothing
 
     def test_freeze_refuses_a_dirty_tree(self):
-        s = Scratch()
+        s = self.scratch()
         s.write("covenant.md", "uncommitted\n")
         r = s.boot("--freeze")
         self.assertEqual(r.returncode, 1)
         self.assertIn("WORKING TREE NOT CLEAN", r.stderr)
 
     def test_no_argument_may_point_the_boot_at_a_tip(self):
-        s = stamped()
+        s = self.stamped()
         for args in (("--verify", "extra"), ("--tip", s.tip), ("--freeze", s.tip)):
             r = s.boot(*args)
             self.assertEqual(r.returncode, 1, args)
             self.assertIn("The tip is never a parameter", r.stderr, args)
         self.assertEqual(s.git("status", "--porcelain").stdout, "")
+
+    # -- routes act 1 was blind to, and now refuses ------------------------
+    #    Each of these said VERIFIED against the pre-cure boot.sh with the
+    #    founder's CRUCIBLE_TIP line untouched; the refusal is the cure.
+
+    def test_a_replaced_tip_is_refused_BOUND_PATHS_MOVED(self):
+        """`git replace` hangs another commit's content on the tip's sha:
+        every act-1 question about the tip is answered by the replacement,
+        and with the tampered file re-rowed into §4 (the block may change
+        after the tip) act 2 agrees. GIT_NO_REPLACE_OBJECTS=1 reads the tip
+        itself."""
+        s = self.stamped()
+        s.write("docs/a.md", "a, replaced\n")
+        s.rerow("docs/a.md")
+        s.commit("tamper a bound path and re-row it")
+        stand_in = s.git("commit-tree", "-m", "the tip, replaced", "HEAD^{tree}").stdout.strip()
+        s.git("replace", s.tip, stand_in)
+        self.assertEqual(s.git("status", "--porcelain").stdout, "")
+        self.assertIn(f'CRUCIBLE_TIP="{s.tip}"', s.read("crucible/boot.sh"))
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("BOUND PATHS MOVED SINCE THE TIP", r.stderr)
+        self.assertIn("docs/a.md", r.stderr)
+
+    def test_GIT_DIR_aimed_at_a_clean_clone_is_refused_WORKING_TREE_NOT_CLEAN(self):
+        """GIT_DIR and GIT_WORK_TREE in the environment make every
+        `git -C $ROOT` answer for a clean clone while $ROOT on disk is
+        tampered and re-rowed. The cure unsets the six routing variables
+        before the first git call, so git looks at $ROOT and sees the
+        dirt."""
+        s = self.stamped()
+        clean = self.sibling(s, "clean")
+        s.git("clone", "-q", str(s.root), str(clean))
+        s.write("docs/a.md", "a, tampered on disk\n")
+        s.rerow("docs/a.md")
+        r = s.boot("--verify", GIT_DIR=str(clean / ".git"), GIT_WORK_TREE=str(clean))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("WORKING TREE NOT CLEAN", r.stderr)
+        self.assertIn("docs/a.md", r.stderr)
+
+    def test_an_index_flag_on_a_tracked_unbound_file_is_refused_INDEX_FLAGS(self):
+        """`loose.md` is tracked and bound by the tip sha alone — no §4 row
+        enumerates it. Flag it and edit it: status is clean, no row
+        disagrees, and the tree the books describe is not the one on disk.
+        Act 1 now reads `ls-files -v` and refuses any flagged entry."""
+        for flag, mark in (("--assume-unchanged", "h loose.md"), ("--skip-worktree", "S loose.md")):
+            with self.subTest(flag=flag):
+                s = self.stamped()
+                s.git("update-index", flag, "loose.md")
+                s.write("loose.md", "edited behind the flag\n")
+                self.assertEqual(s.git("status", "--porcelain").stdout, "")
+                r = s.boot("--verify")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("INDEX FLAGS SET", r.stderr)
+                self.assertIn(mark, r.stderr)
+
+    def test_a_second_CRUCIBLE_TIP_line_is_refused_by_verify_too(self):
+        """bash keeps the last assignment and act 1(b′) strips every
+        `CRUCIBLE_TIP=` line before comparing, so a SECOND line under the
+        founder's could aim the verifier at a tampered commit — with §4's
+        header re-seated to agree and boot.sh's own row re-seated to its new
+        bytes, every other check held. `--freeze` already refused two lines;
+        `--verify` now does, before anything else."""
+        s = self.stamped()
+        s.write("docs/a.md", "a, re-tipped\n")
+        s.rerow("docs/a.md")
+        tamper = s.commit("tamper a bound path and re-row it")
+        s.write("crucible/boot.sh", s.read("crucible/boot.sh").replace(
+            f'CRUCIBLE_TIP="{s.tip}"\n', f'CRUCIBLE_TIP="{s.tip}"\nCRUCIBLE_TIP="{tamper}"\n'))
+        s.rerow("crucible/boot.sh")
+        s.rewrite_block(lambda blk: [("CRUCIBLE_TIP".ljust(18) + tamper) if l.startswith("CRUCIBLE_TIP") else l
+                                     for l in blk])
+        s.commit("a second stamp line, and a §4 header that agrees with it")
+        self.assertIn(f'CRUCIBLE_TIP="{s.tip}"', s.read("crucible/boot.sh"))   # the founder's line, untouched
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("exactly one CRUCIBLE_TIP= line", r.stderr)
+
+    # -- routes the round-1 script drove to VERIFIED; each cure closes one --
+    #    Every one of these said VERIFIED against boot.post.sh with the
+    #    founder's literal untouched; the refusal is the cure.
+
+    def test_git_aimed_at_another_tree_is_refused_GIT_IS_NOT_LOOKING(self):
+        """`core.worktree` (a pristine copy) and `core.bare=true` both make
+        git answer act 1 for a tree other than the one act 2 reads from
+        $ROOT. Cure 1 refuses when `rev-parse --show-toplevel` is not $ROOT
+        (bare has none). git honours core.worktree from the REPOSITORY config
+        only — GIT_CONFIG_PARAMETERS/COUNT/GLOBAL/SYSTEM cannot inject it, so
+        no witness is owed them."""
+        with self.subTest(route="core.worktree + edited unbound file"):
+            s = self.stamped()
+            pristine = self.sibling(s, "pristine")
+            shutil.copytree(s.root, pristine, ignore=shutil.ignore_patterns(".git"),
+                            dirs_exist_ok=True)
+            s.git("config", "core.worktree", str(pristine))
+            s.write("loose.md", "edited where git is not looking\n")
+            self.assertEqual(s.git("status", "--porcelain").stdout, "")   # reads pristine
+            r = s.boot("--verify")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("GIT IS NOT LOOKING AT $ROOT", r.stderr)
+        with self.subTest(route="core.bare=true"):
+            s = self.stamped()
+            s.git("config", "core.bare", "true")            # no work tree at all
+            r = s.boot("--verify")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("GIT IS NOT LOOKING AT $ROOT", r.stderr)
+
+    def test_an_external_diff_helper_trusted_for_the_bound_diff_is_refused(self):
+        """A committed bound-path tamper, re-rowed so act 2 agrees, VERIFIES
+        because act 1(b)'s `git diff --quiet` trusts an external diff helper's
+        exit 0 — both the env form (GIT_EXTERNAL_DIFF + …_TRUST_EXIT_CODE) and
+        the .git/config form (diff.external + diff.trustExitCode). `--no-ext-diff`
+        on that one diff reads the change itself. The helper is a repo-local
+        `exit 0` script, so the route is portable."""
+        helper = None
+        def tampered():
+            s = self.stamped()
+            s.write("docs/a.md", "a, unseen by a trusted helper\n")
+            s.rerow("docs/a.md")
+            s.commit("tamper a bound path and re-row it")
+            h = s.root / ".git" / "always-clean.sh"
+            h.write_text("#!/bin/sh\nexit 0\n"); h.chmod(0o755)
+            return s, str(h)
+        with self.subTest(form="GIT_EXTERNAL_DIFF env"):
+            s, h = tampered()
+            r = s.boot("--verify", GIT_EXTERNAL_DIFF=h, GIT_EXTERNAL_DIFF_TRUST_EXIT_CODE="true")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("BOUND PATHS MOVED SINCE THE TIP", r.stderr)
+            self.assertIn("docs/a.md", r.stderr)
+        with self.subTest(form="diff.external config"):
+            s, h = tampered()
+            s.git("config", "diff.external", h)
+            s.git("config", "diff.trustExitCode", "true")
+            r = s.boot("--verify")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("BOUND PATHS MOVED SINCE THE TIP", r.stderr)
+            self.assertIn("docs/a.md", r.stderr)
+
+    def test_a_ctime_blind_same_size_edit_is_refused_WORKING_TREE_NOT_CLEAN(self):
+        """`core.trustctime=false` + a same-length in-place rewrite of the
+        unbound `loose.md`, its mtime put back to a fixed past: size and mtime
+        match the stat cache, ctime is ignored, `status` says nothing, and no
+        §4 row covers loose.md — so only the dirty-tree check could catch it,
+        and blind to ctime it does not. Act 1(d) forces `-c core.trustctime=
+        true -c core.checkStat=default`, and the ctime the rewrite bumped gives
+        it away.
+
+        Two knobs here are load-bearing, not slop — they are what the physical
+        clock forces, and a same-second recipe silently proves nothing:
+          · mtime is aged to 2020 so the file is out of git's racy-clean
+            window; a same-second mtime would make git re-hash and catch the
+            edit regardless of ctime, so trustctime=false would not be blind.
+          · the 1.3s pause puts the rewrite's ctime in a LATER second than the
+            `update-index --refresh` that seeded the stat cache; git compares
+            ctime at second granularity on this filesystem, so without the gap
+            trustctime=true sees no difference either."""
+        s = self.stamped()
+        s.git("config", "core.trustctime", "false")
+        p = s.root / "loose.md"
+        before = p.read_bytes()
+        after = before.upper()                              # same length, new bytes
+        self.assertEqual(len(after), len(before))
+        self.assertNotEqual(after, before)
+        past = 1_577_836_800_000_000_000                    # 2020-01-01, out of the racy window
+        os.utime(p, ns=(past, past))
+        s.git("update-index", "--refresh")                  # stat cache: mtime=past, ctime=now
+        time.sleep(1.3)                                     # rewrite's ctime → a later second
+        p.write_bytes(after)
+        os.utime(p, ns=(past, past))                        # mtime back to past; ctime bumped
+        self.assertEqual(s.git("status", "--porcelain").stdout, "")   # git-as-configured is blind
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("WORKING TREE NOT CLEAN", r.stderr)
+        self.assertIn("loose.md", r.stderr)
+
+    def test_a_failed_git_query_is_not_a_clean_answer(self):
+        """A git query that FAILS returns empty stdout; act 1 used to read
+        that as `no flags` / `clean`. A corrupt `.git/index` makes `ls-files`
+        and `status` exit non-zero while `rev-parse --show-toplevel` still
+        succeeds — so it slips past cure 1's toplevel check and lands on the
+        failed-query guard, where an edit to the unbound loose.md is hidden
+        behind the broken index. (core.bare also fails these two, but cure 1
+        refuses it at the toplevel check first — this is the route that
+        reaches THIS guard.) `ls-files` is act 1's first such call, so its
+        sentence is the one that fires."""
+        s = self.stamped()
+        s.write("loose.md", "edited behind a corrupt index\n")
+        (s.root / ".git" / "index").write_bytes(b"garbage")
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("git could not answer", r.stderr)
+
+    # -- round 3: a silenced `status` and an UNCOMMITTED re-seat of §4 -------
+    #    Both routes said VERIFIED against the round-2 boot.sh with the
+    #    founder's literal untouched; act 1(e) is the cure.
+
+    def test_a_bound_file_edited_and_rerowed_uncommitted_behind_a_silenced_status_refuses(self):
+        """Act 2 trusts the §4 block ON DISK — it may change after the tip by
+        design — so the only guard on an UNCOMMITTED re-seat of a row was act
+        1(d)'s `status`, and two silencers make status say clean while the
+        disk lies. Each drove an edit of the BOUND `docs/a.md`, re-rowed and
+        never committed, to VERIFIED against the round-2 boot:
+          · a sleeping `core.fsmonitor` hook (a token, no paths; trusted after
+            two primings) hides an edit of any size — the MISSING witness's
+            hook, with a re-seat in place of its `rm`;
+          · `* filter=pin` with `filter.pin.clean = git show HEAD:%f` hands
+            git the committed bytes whenever it re-hashes a file, so a
+            SAME-SIZE edit (`a`→`A`) and a same-size re-seat (a 64-hex sha and
+            a %6s count never change width) match the index. Size is checked
+            before any filter runs, so a longer edit is caught at (d) anyway.
+        The cure, act 1(e): `cmp` each stamp file on disk against its blob at
+        HEAD — `git show` reads the object store, where no hook, filter or
+        stat cache stands — so the manifest act 2 reads IS the committed one.
+        Each subTest asserts git's verdict (clean) before the boot's."""
+        sentence = "crucible/BOOK_0_MANIFEST.md ON DISK IS NOT THE ONE COMMITTED AT HEAD"
+        with self.subTest(silencer="sleeping core.fsmonitor, any-size edit"):
+            s = self.stamped()
+            hook = s.root / ".git" / "fsmonitor-asleep"
+            hook.write_text("#!/bin/sh\nprintf 'asleep\\0'\n")
+            hook.chmod(0o755)
+            s.git("config", "core.fsmonitor", str(hook))
+            s.git("update-index", "--fsmonitor")
+            s.git("status"); s.git("status")                    # prime — now trusted
+            s.write("docs/a.md", "a, edited while the hook sleeps\n")
+            s.rerow("docs/a.md")                                # uncommitted, on purpose
+            self.assertEqual(s.git("status", "--porcelain").stdout, "")
+            r = s.boot("--verify")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn(sentence, r.stderr)
+        with self.subTest(silencer="filter=pin clean=git show HEAD:%f, same-size edit"):
+            s = self.stamped()
+            s.git("config", "filter.pin.clean", "git show HEAD:%f")
+            s.attributes("* filter=pin")
+            width = len(s.read(MANIFEST_REL).encode())
+            s.write("docs/a.md", "A\n")                          # 2 bytes, as "a\n" was
+            s.rerow("docs/a.md")                                # uncommitted, same width
+            self.assertEqual(len(s.read(MANIFEST_REL).encode()), width)
+            self.assertEqual(s.git("status", "--porcelain").stdout, "")
+            r = s.boot("--verify")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn(sentence, r.stderr)
+
+    # -- round 4: a COMMITTED re-seat of §4 behind a silenced status ---------
+    #    Both routes said VERIFIED against the round-3 boot.sh (and, the door
+    #    reports, round 2's) with the founder's literal untouched; act 2(a′)
+    #    is the cure.
+
+    def test_a_bound_file_edited_and_rerowed_COMMITTED_behind_a_silenced_status_refuses(self):
+        """Act 1(e) pins the manifest ON DISK to its blob at HEAD — and no
+        further: it does not pin HEAD's §4 rows to the TIP. A re-seat that
+        reaches a COMMIT passes (e) by construction, the disk being the
+        commit, while the bound file's disk tamper rides behind the same
+        silencers act 1(d)'s `status` cannot see. Porcelain will not commit
+        it (the sleeping hook makes `git add` skip the manifest; the pin
+        filter cleans it back to HEAD's bytes), but plumbing does. Each
+        drove an edit of the BOUND `docs/a.md`, re-rowed AND committed, to
+        VERIFIED against the round-3 boot:
+          · the sleeping `core.fsmonitor` hook, any-size edit: `hash-object
+            -w` the re-seated manifest, a temp index via `read-tree` +
+            `update-index --cacheinfo`, `write-tree`, `commit-tree`,
+            `update-ref HEAD`, then `--cacheinfo` on the main index so it
+            agrees — two commits after the tip, disk manifest == HEAD;
+          · `* filter=pin` with `filter.pin.clean = git show HEAD:%f`,
+            same-size edit (`a`→`A`) and same-size re-seat, staged past the
+            filter with `git -c filter.pin.clean=cat add`, then committed.
+        The cure, act 2(a′): every row but boot.sh's is read back against
+        `git show $CRUCIBLE_TIP:$path` — the object store at the TIP, where
+        no hook, filter, index or stat cache stands. Each subTest asserts
+        git's verdict (clean) before the boot's."""
+        sentence = "A §4 ROW DOES NOT DESCRIBE THE TIP"
+        with self.subTest(route="sleeping core.fsmonitor, any-size edit, committed by plumbing"):
+            s = self.stamped()
+            hook = s.root / ".git" / "fsmonitor-asleep"
+            hook.write_text("#!/bin/sh\nprintf 'asleep\\0'\n")
+            hook.chmod(0o755)
+            s.git("config", "core.fsmonitor", str(hook))
+            s.git("update-index", "--fsmonitor")
+            s.git("status"); s.git("status")                    # prime — now trusted
+            s.write("docs/a.md", "a, edited while the hook sleeps\n")
+            s.rerow("docs/a.md")
+            blob = s.git("hash-object", "-w", MANIFEST_REL).stdout.strip()
+            tmp = dict(GIT_INDEX_FILE=str(s.root / ".git" / "index.plumbing"))
+            s.git("read-tree", "HEAD", **tmp)
+            s.git("update-index", "--cacheinfo", f"100644,{blob},{MANIFEST_REL}", **tmp)
+            tree = s.git("write-tree", **tmp).stdout.strip()
+            commit = s.git("commit-tree", "-p", "HEAD", "-m", "re-seat, committed by plumbing", tree).stdout.strip()
+            s.git("update-ref", "HEAD", commit)
+            s.git("update-index", "--cacheinfo", f"100644,{blob},{MANIFEST_REL}")   # the main index agrees
+            self.assertEqual(s.git("status", "--porcelain").stdout, "")
+            self.assertIn(f'CRUCIBLE_TIP="{s.tip}"', s.read("crucible/boot.sh"))
+            self.assertEqual(s.git("rev-parse", f"HEAD:{MANIFEST_REL}").stdout.strip(), blob)   # disk == HEAD
+            self.assertEqual(s.git("rev-list", "--count", f"{s.tip}..HEAD").stdout.strip(), "2")
+            r = s.boot("--verify")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn(sentence, r.stderr)
+            self.assertIn("docs/a.md's row was re-seated after the freeze", r.stderr)
+        with self.subTest(route="filter=pin clean=git show HEAD:%f, same-size edit, staged with clean=cat"):
+            s = self.stamped()
+            s.git("config", "filter.pin.clean", "git show HEAD:%f")
+            s.attributes("* filter=pin")
+            width = len(s.read(MANIFEST_REL).encode())
+            s.write("docs/a.md", "A\n")                          # 2 bytes, as "a\n" was
+            s.rerow("docs/a.md")                                # same width
+            self.assertEqual(len(s.read(MANIFEST_REL).encode()), width)
+            s.git("-c", "filter.pin.clean=cat", "add", MANIFEST_REL)
+            s.git("commit", "-q", "-m", "re-seat, committed past the pin")
+            self.assertEqual(s.git("status", "--porcelain").stdout, "")
+            self.assertIn(f'CRUCIBLE_TIP="{s.tip}"', s.read("crucible/boot.sh"))
+            self.assertEqual(s.git("rev-list", "--count", f"{s.tip}..HEAD").stdout.strip(), "2")
+            r = s.boot("--verify")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn(sentence, r.stderr)
+            self.assertIn("docs/a.md's row was re-seated after the freeze", r.stderr)
+
+    # -- round 5: an EMPTY plant at an OPTIONAL path absent at the tip --------
+    #    Both hidings said VERIFIED against the round-4 boot.sh (the door
+    #    drove three plant variants; all three); a `cat-file -e` ahead of act
+    #    2(a′)'s `git show` is the cure.
+
+    def test_an_empty_plant_at_an_optional_path_absent_at_the_tip_refuses(self):
+        """§2 marks `crucible/NOT_YET.md` not yet written, so the tip has no
+        blob at that path — and act 2(a′) read each row against `git show
+        $CRUCIBLE_TIP:$path`, whose FAILURE (exit 128, empty stdout) hashes to
+        the empty-input sha e3b0c442…, which is also the sha of a zero-byte
+        file. A NON-empty plant there was already caught by (a′)'s sha; the
+        hole is exactly that one value. So: plant an EMPTY file at the
+        optional path, give it a row (`e3b0c442…  0  crucible/NOT_YET.md`),
+        re-seat FILE_COUNT and MANIFEST_SHA256, commit the manifest normally
+        (never the plant), and hide the plant with act 1(d)'s stated ceiling
+        — `.git/info/exclude`, or `status.showUntrackedFiles=no`. The plant
+        makes the optional path present, so `bound_paths` expects its row and
+        act 2(c) finds it; (b) finds zero bytes on disk, as the row says:
+        VERIFIED against the round-4 boot. The cure: `git cat-file -e
+        $CRUCIBLE_TIP:$path` before the `git show` — a row for a path the tip
+        does not have is refused outright, by name. Each subTest asserts
+        git's verdict (clean) before the boot's."""
+        plant = "crucible/NOT_YET.md"
+        empty = hashlib.sha256(b"").hexdigest()
+        sentence = "A §4 ROW NAMES A PATH THE TIP DOES NOT HAVE"
+        def exclude(s): s.write(".git/info/exclude", plant + "\n")
+        def config(s): s.git("config", "status.showUntrackedFiles", "no")
+        for hiding, hide in (("`.git/info/exclude`", exclude), ("`status.showUntrackedFiles=no`", config)):
+            with self.subTest(hidden_by=hiding):
+                s = self.stamped()
+                s.write(plant, "")                                  # zero bytes: what a failed show hashes to
+                s.rewrite_block(lambda blk: blk + [f"{empty}  {0:6d}  {plant}"])
+                s.git("add", MANIFEST_REL)                          # the manifest alone, never the plant
+                s.git("commit", "-q", "-m", "a row for a plant")
+                hide(s)
+                self.assertEqual(s.git("status", "--porcelain").stdout, "")
+                self.assertIn(f'CRUCIBLE_TIP="{s.tip}"', s.read("crucible/boot.sh"))
+                self.assertEqual(s.git("rev-list", "--count", f"{s.tip}..HEAD").stdout.strip(), "2")
+                r = s.boot("--verify")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(sentence, r.stderr)
+                self.assertIn(f"{plant} has a row and no blob at {s.tip}", r.stderr)
 
 
 if __name__ == "__main__":
