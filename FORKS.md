@@ -8,7 +8,7 @@ recommendation (first + second) with its why and a confidence. **The founder
 decides every fork; this pass decides none.** Rulings are recorded beneath the
 fork, dated, and are final.*
 
-**Open forks: 5 (F-007, opened 2026-09-01; F-008, opened 2026-09-02; F-009, opened 2026-09-02; F-010, opened 2026-09-02; F-011, opened 2026-09-02) · Ruled: 6 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states)**
+**Open forks: 0 · Ruled: 11 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states; 2026-09-02 — F-007 (A), F-008 (A), F-009 (A), F-010 (A), F-011 (A), rulings final)**
 
 ---
 
@@ -268,7 +268,7 @@ them.
 
 ---
 
-## F-007 · Does a proxy acknowledgment open the resolve track? — OPEN — opened 2026-09-01 (the G-18 ③ arc's door; surfaced the moment `resolve_ack` gained its caller)
+## F-007 · Does a proxy acknowledgment open the resolve track? — RULED 2026-09-02 — opened 2026-09-01 (the G-18 ③ arc's door; surfaced the moment `resolve_ack` gained its caller)
 
 **The fork.** ARCHITECTURE.md §5.9 makes the resolve track's `acknowledged`
 the accountable OWNER's act — the track opens at `owner_assigned` once §5.2
@@ -326,7 +326,14 @@ act sentence as load-bearing for what `acknowledged` may ever mean —
 then it needs the second door and the surviving clock priced above, as
 their own build. Confidence: low-moderate — this is your reading of your
 own two sentences; the build takes neither until you do.
-## F-008 · On a campus with no CMMS, does our own store's `close` finish the work? — OPEN — opened 2026-09-02 (arc 3's maker; surfaced the moment `resolve_work_done` gained its caller)
+
+**Ruling (2026-09-02, the founder, final).** **(A) — a proxy acknowledgment opens the resolve track.** The
+on-behalf close fires `resolve_ack` exactly as the assignee's own ack does; the
+card moves to `acknowledged`; attribution stays the dispatcher's per 0122's
+seal — nothing mints the absent person's words. Chosen as the first
+recommendation, with (B) as the second.
+
+## F-008 · On a campus with no CMMS, does our own store's `close` finish the work? — RULED 2026-09-02 — opened 2026-09-02 (arc 3's maker; surfaced the moment `resolve_work_done` gained its caller)
 
 **The fork.** ARCHITECTURE.md §5.3's conflict matrix says *their record
 wins on work-order fields (status, assignee, close/cancel)* and that *a
@@ -386,7 +393,13 @@ only a foreign system or a named human may assert. Confidence: moderate —
 which is a reading of your sentence, not a fact. The build takes neither
 until you rule.
 
-## F-009 · How does a ride-back reply reach its card? — OPEN — opened 2026-09-02 (the arc-4b determination; surfaced the moment §5.4's verification sends were scoped)
+**Ruling (2026-09-02, the founder, final).** **(A) — our own close finishes the work, with a typed cause.**
+`close_work_order` takes a typed cause; when the cause says the work is done
+it walks `resolve_work_done` exactly as their record's close does; a plain
+lease release still walks nothing. Chosen as the first recommendation, with
+(B) as the second.
+
+## F-009 · How does a ride-back reply reach its card? — RULED 2026-09-02 — opened 2026-09-02 (the arc-4b determination; surfaced the moment §5.4's verification sends were scoped)
 
 **The fork.** ARCHITECTURE.md §5.4 says the reporter ride-back asks the
 reporter, *on their channel, whether the fix holds*, and that a response
@@ -437,7 +450,15 @@ wrong card. Second: **(B)** only if a link-free channel is a value you hold
 above that. The build takes neither until you rule; arc 4b waits on this
 and on the seating act together.
 
-## F-010 · How does a machine-routed card get its issue class for verification? — OPEN — opened 2026-09-02 (arc 4a's door; surfaced the moment `attest_verification` refused a card with no ratified class)
+**Ruling (2026-09-02, the founder, final).** **(A) — the token link.** A
+ride-back reply reaches its card by an opaque per-ask token link on the
+existing `/n/{token}` pattern: a page asks the leaf's ratified question, and
+a Yes or No seals confirmed or negative against the card the token names.
+Chosen as the first recommendation, with option (B) as the second. The
+per-leaf ride-back questions are a governed send class and remain his
+seating act; arc 4b waits on that act, not on this ruling.
+
+## F-010 · How does a machine-routed card get its issue class for verification? — RULED 2026-09-02 — opened 2026-09-02 (arc 4a's door; surfaced the moment `attest_verification` refused a card with no ratified class)
 
 **The fork.** ARCHITECTURE.md §5.4 requires a verification class per issue
 type, and the map (`verification-map/v0`, ratified 2026-07-28, D-058) keys
@@ -501,11 +522,26 @@ hold, priced above, as its own build. Confidence: moderate — the reach is
 unmeasured (the maker's "very nearly every" is a hedge nobody re-derived);
 the build takes neither until you do.
 
-## F-011 · Does a roster withdrawal during a hold withhold the held row? — OPEN — opened 2026-09-02 (arc 5's door; surfaced the moment the drive re-read consent against the row's own address)
+**Ruling (2026-09-02, the founder, final).** **(A) — routing seals the leaf.**
+`route/apply.py::route_card` seals the leaf it routed on into
+`route.resolved`'s payload; attestation reads it when no ratification exists
+and records the class as machine-selected; a ratification always wins.
+Chosen as the first recommendation, with option (B) as the second. Its
+own cost's residue — cards routed before the leaf is sealed — RULED the
+same day, after a records door found it unasked: neither a backfill from
+`ai_runs` nor a human door is built now (the set is empty at deploy); the
+routing seal also carries the run's reference so a backfill is provable;
+attestation's refusal on a leafless card names the gap and the remedy as
+his; if such a card ever appears, the backfill is the cure, as its own
+doored arc.
+
+## F-011 · Does a roster withdrawal during a hold withhold the held row? — RULED 2026-09-02 — opened 2026-09-02 (arc 5's door; surfaced the moment the drive re-read consent against the row's own address)
 
 **The fork.** Arc 5 re-reads consent at the drive for a held row against the
 address the bytes would go to — the row's own, an immutable identity column
-per 0070/0073 — so a STOP heard on that number during the hold stops the
+per ~~0070/0073~~ **0071–0073 (the #93 records door, 2026-09-02: 0070 added the
+column and guards only the state edges; 0071 first refused an endpoint
+rewrite, 0072 enumerated the whole tuple, 0073 generalized it)** — so a STOP heard on that number during the hold stops the
 send. A different change during the hold is not a person's act at all: the
 roster (`spine.member_contacts`) can supersede a member's contact with no
 successor, the institution's word that the person no longer has that number.
@@ -513,7 +549,7 @@ At the mint that reads `no_endpoint` and withholds; at the drive the row
 still carries the address it was minted with, and arc 5 sends to it (HEAD did
 the same; the door drove it as its corner c4). Whether the roster's later
 word about a person's address outranks the row's frozen column is a reading
-of two of your own rulings — 0070/0073 froze the address as the row's
+of two of your own rulings — ~~0070/0073~~ **0071–0073** froze the address as the row's
 identity; the mint's `no_endpoint` treats the roster as the live truth — and
 it is yours.
 
@@ -538,7 +574,7 @@ implements NEITHER option below — it sends, as HEAD did — until you rule.
   a held notice a person was still waiting for (the last-inch task opens
   for `no_endpoint`, so a named human sees it).
 - **(B) The row's address is the identity.** A minted row is sent to the
-  address it was minted with, as 0070/0073 froze it; the roster's later word
+  address it was minted with, as ~~0070/0073~~ **0071–0073** froze it; the roster's later word
   binds future mints only. Buys: the record says exactly what was sent
   where; no new read at the drive. Costs: the mint and the drive answer
   differently for the same world; a message to a number the roster no
@@ -547,6 +583,13 @@ implements NEITHER option below — it sends, as HEAD did — until you rule.
 **Recommendation.** First: **(A)** — the mint already treats the roster as
 the live truth, and a held row is a delayed mint, not a different promise;
 the last-inch task keeps a mistaken sync from becoming a drop. Second:
-**(B)** if you read 0070/0073's immutable address as load-bearing for what a
+**(B)** if you read ~~0070/0073~~ **0071–0073**'s immutable address as load-bearing for what a
 delivery row may ever mean. Confidence: moderate — a corner reached only
 through a hold, driven once by a door; the build takes neither until you do.
+
+**Ruling (2026-09-02, the founder, final).** **(A) — the roster's word wins at the drive.** The
+drive re-resolves the member's live contact for the row's channel and, when
+none exists, withholds the row as `endpoint_suppressed`/`no_endpoint` with
+the mint's own seal; the row's frozen address stays the record of what was
+minted; the last-inch task opens for a named human. Chosen as the first
+recommendation, with (B) as the second.
