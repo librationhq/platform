@@ -140,7 +140,7 @@ header is the ruling; the body is the pre-sitting ask.***
 | `CAMPAIGN_CONTRACT.md` | hash-pinned; carries the START MANIFEST + the governed test-growth door |
 | `evals/check_pins.py` | the enforcement root. `CONTRACT_SHA256`, `FLOORS_SHA256`, the Card and Vision pins. |
 | `PACE_COUNCIL.md` | the measured basis under the pilot topology |
-| `DEPLOY_COUNCIL.md`, `DEPLOY_RUNBOOK.md` | the deploy shape and **the unruled two-gate reading** |
+| `sheets/DEPLOY_COUNCIL.md`, `DEPLOY_RUNBOOK.md` | the deploy shape and **the unruled two-gate reading** — path amended 2026-09-02: both sheets live under `sheets/` (added there in `8a6a2fb`, never at the root); the bare second name inherits the first's directory by §1's reading rule; the freeze refused `BOUND PATH ABSENT` on the old row |
 | `WIRE_GATE_CHECKLIST.md` | the founder's one-sitting wire gate |
 | `REHEARSAL.md` | the live console walkthrough script |
 | `CONFESSION_BRIEF.md` | the §5.6 trades brief |
@@ -153,7 +153,7 @@ header is the ruling; the body is the pre-sitting ask.***
 |---|---|
 | `crucible/BOOK_0_MANIFEST.md` | **this file** — regenerates at freeze |
 | `crucible/BOOK_I_NORTH_STAR.md` | ⚠ **not yet written** — North Star + covenant, attackable as philosophy |
-| `crucible/BOOK_II_THE_RATIFIED_DESIGN.md` | ⚠ **not yet written** — the ratified design as law |
+| `crucible/BOOK_II_THE_RATIFIED_DESIGN.md` | ⚠ ~~not yet written~~ written (marker amended 2026-09-02: the file exists at `c69d67b`, 133860 bytes; the earlier mark read not-yet-written) — the ratified design as law |
 | `crucible/BOOK_III_WHAT_WAS_BUILT.md` | ⚠ **regenerates at freeze BY MEASUREMENT** — see §5 |
 | `crucible/BOOK_IV_THE_FORKS.md` | ✅ written |
 | `crucible/BOOK_V_THE_GAP_LIST.md` | ✅ written |
