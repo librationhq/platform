@@ -2,19 +2,31 @@
 # ============================================================================
 #  crucible/boot.sh  —  ONE COMMAND BOOTS THE CONTEXT  (D-087)
 #
-#  ⚠⚠  REGENERATES AT FREEZE — SKELETON.  THIS FILE DOES NOT RUN.  ⚠⚠
+#  THREE MODES, ONE FILE:
 #
-#  This is the SHAPE of the boot, written now so it can be reviewed now.
-#  It is regenerated — with real paths, real hashes, and a real launch
-#  prompt — at the crucible tip, by the same act that regenerates
-#  BOOK_0_MANIFEST.md and BOOK_III.
+#    bash crucible/boot.sh --freeze   THE STAMP.  Takes the tip from
+#                                     `git rev-parse HEAD` — never from an
+#                                     argument, a flag, or the environment —
+#                                     writes it into this file's CRUCIBLE_TIP
+#                                     line, and regenerates BOOK_0_MANIFEST.md
+#                                     §4 (header + hash table).  The founder
+#                                     commits those two files: that commit is
+#                                     THE STAMP.
+#    bash crucible/boot.sh --verify   ACTS 1–2 only.  Writes nothing.
+#                                     Exit 0: the tree IS the frozen record.
+#                                     Exit 1: a loud, named refusal.
+#    bash crucible/boot.sh            THE BOOT PROPER (acts 1–5).  STILL A
+#                                     SKELETON — acts 3–5 are sketches and
+#                                     the guard in `main` refuses before them.
+#                                     The pass-opening builds them.
 #
-#  It refuses to execute (see THE SKELETON GUARD, below) so that nobody can
-#  boot a foreign lineage against a manifest of zeroes.  Removing that guard
-#  before the freeze is a campaign P0.
-#
-#  What IS reviewable today: the ORDER of the five acts, the refusal
-#  behaviour, and the launch prompt's assembly.  Those are decisions.
+#  WHY THE STAMP IS ITS OWN COMMIT (exchange/PROGRAM_2026-09-02.md, step 1):
+#  a commit cannot carry its own sha.  So CRUCIBLE_TIP names the commit whose
+#  TREE is frozen, and the stamp lands one commit later touching ONLY the two
+#  stamp lines — this file's CRUCIBLE_TIP and the manifest's §4 block.  Act 1
+#  verifies exactly that shape, so the verifier can run at the stamp commit
+#  and at every descendant that moved nothing bound.  Before this, act 1
+#  demanded HEAD == tip and could pass at no commit at all.
 # ============================================================================
 
 set -uo pipefail
@@ -24,40 +36,18 @@ set -uo pipefail
 # `fix_plan.md` records twice (the discarded nohup exit code; the pipe whose
 # last command was `tail`).  We read RESULTS, never exit codes.
 
-# ---------------------------------------------------------------------------
-# THE SKELETON GUARD — remove ONLY in the freeze regeneration
-# ---------------------------------------------------------------------------
-cat >&2 <<'REFUSAL'
-
-  ┌────────────────────────────────────────────────────────────────────┐
-  │  REFUSED: this is the SKELETON of crucible/boot.sh.                 │
-  │                                                                     │
-  │  It carries no real hashes, no real tip, and no real launch prompt. │
-  │  Booting a foreign lineage against a manifest of zeroes would prove │
-  │  wholeness of nothing.                                              │
-  │                                                                     │
-  │  This file regenerates at THE FREEZE — the moment the line is       │
-  │  declared by measurement (gate green · every ruled arc landed ·     │
-  │  only keys + real-world facts + his go absent).                     │
-  │                                                                     │
-  │  See crucible/BOOK_0_MANIFEST.md §4 and §5.                         │
-  └────────────────────────────────────────────────────────────────────┘
-
-REFUSAL
-exit 64   # EX_USAGE — a refusal, not a crash
-
-# ===========================================================================
-#  EVERYTHING BELOW IS THE SHAPE.  It is unreachable in the skeleton.
-# ===========================================================================
-
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 CRUCIBLE="$ROOT/crucible"
 MANIFEST="$CRUCIBLE/BOOK_0_MANIFEST.md"
+BOOT="$CRUCIBLE/boot.sh"
 DOSSIER="$CRUCIBLE/DOSSIER"
+# The command, verbatim, captured at script level: inside a function `$*`
+# would be that function's own arguments.  This is GENERATED_BY.
+INVOKED_AS="$0 $*"
 
-# Filled at freeze by the regenerator.  A literal here, never an argument:
-# the tip is a FACT about the frozen record, not a knob the boot may be
-# pointed at.
+# Written by `--freeze`, and by nothing else.  A literal here, never an
+# argument: the tip is a FACT about the frozen record, not a knob the boot
+# may be pointed at.  Anything but a 40-char sha means: not stamped.
 CRUCIBLE_TIP="<40-char sha, written at freeze>"
 
 # The founder's named engine (D-087).  Also a literal, for the same reason.
@@ -69,31 +59,159 @@ note() { printf '  · %s\n' "$*"; }
 
 
 # ---------------------------------------------------------------------------
+# THE MANIFEST, READ
+#   Small parsers shared by --freeze and --verify, so the writer and the
+#   checker cannot disagree about which bytes mean what.
+# ---------------------------------------------------------------------------
+
+# The §4 fenced block's content: every line strictly between its two fences.
+manifest_block() {
+  awk 's==2 && /^```/ {exit}
+       s==2 {print}
+       s==1 && /^```/ {s=2; next}
+       /^## §4/ {s=1}' "$MANIFEST"
+}
+
+# One header field of the block, by name.
+manifest_field() { manifest_block | awk -v k="$1" '$1==k {print $2; exit}'; }
+
+# The bytes MANIFEST_SHA256 is computed over: every line strictly after its
+# own line, to the end of the block, each newline-terminated.
+manifest_body() { manifest_block | awk 'f {print}  $1=="MANIFEST_SHA256" {f=1}'; }
+
+# The table: `<sha256>  <bytes>  <path>` rows, after the header.
+manifest_rows() { manifest_block | awk 'f && NF==3 {print}  $1=="MANIFEST_SHA256" {f=1}'; }
+
+# Stdin minus the §4 block's content (both fences kept).  Act 1 compares the
+# manifest at the tip against the manifest at HEAD through this, so a stamp
+# may change the block and nothing else.
+strip_block() {
+  awk 's==2 && /^```/ {s=3}
+       s==2 {next}
+       s==1 && /^```/ {s=2}
+       /^## §4/ {s=1}
+       {print}'
+}
+
+# §2 → `bound <path>` or `optional <path>`, one per line, in §2's order.
+#   · the first column of every table row, every backticked name in it;
+#   · a bare name (no `/`) after the first in a cell inherits that cell's
+#     directory (`exchange/sealed-lane/EXAM1_INDEPENDENT.md`, `EXAM2_HORIZON.md`);
+#   · a row whose second column says "not yet written" or "regenerates at
+#     freeze" is OPTIONAL — skipped only while its file is absent;
+#   · the manifest itself never has a row: a file cannot carry its own hash.
+#     MANIFEST_SHA256 and act 1 cover it.
+bind_list() {
+  awk -v self="${MANIFEST#$ROOT/}" '
+    /^## §2/ {on=1; next}
+    /^## §3/ {on=0}
+    !on || $0 !~ /^\|/ {next}
+    {
+      split($0, c, "|"); cell=c[2]; rest=c[3]
+      if (cell ~ /^ *path *$/ || cell ~ /^ *-+ *$/) next
+      kind = (rest ~ /not yet written/ || rest ~ /regenerates at freeze/) ? "optional" : "bound"
+      dir=""; n=0
+      while (match(cell, /`[^`]+`/)) {
+        name=substr(cell, RSTART+1, RLENGTH-2); cell=substr(cell, RSTART+RLENGTH)
+        if (n==0 && name ~ /\//) { dir=name; sub(/[^\/]*$/, "", dir) }
+        if (n>0 && name !~ /\//) name=dir name
+        n++
+        if (name != self) print kind, name
+      }
+    }' "$MANIFEST"
+}
+
+# The paths that must have a row: every bound path, plus every optional path
+# that exists.  Sorted, C collation — the table's order.
+bound_paths() {
+  local kind path
+  while read -r kind path; do
+    if [ "$kind" = bound ] || [ -f "$ROOT/$path" ]; then printf '%s\n' "$path"; fi
+  done < <(bind_list) | LC_ALL=C sort -u
+}
+
+# The optional paths that are absent — said aloud, never silently dropped.
+note_skipped() {
+  local kind path
+  while read -r kind path; do
+    if [ "$kind" = optional ] && [ ! -f "$ROOT/$path" ]; then
+      note "skipped — §2 marks it not yet written / regenerating, and it is absent: $path"
+    fi
+  done < <(bind_list)
+}
+
+# Rewrite a file through a filter, by a NEW inode: `cp -p` keeps the mode,
+# `mv` swaps the name.  This file rewrites ITSELF at the freeze; bash keeps
+# reading the old inode, so the swap is safe.
+rewrite() {
+  local f="$1" t="$1.freeze.$$"; shift
+  cp -p "$f" "$t" || fail "cannot stage $f"
+  "$@" "$f" > "$t" || fail "cannot rewrite $f"
+  mv "$t" "$f" || fail "cannot replace $f"
+}
+
+
+# ---------------------------------------------------------------------------
 # ACT 1 · VERIFY THE TIP
-#   The frozen record is a commit, not a mood.  If the tree has moved, the
-#   books describe a repo that no longer exists.
+#   The frozen record is a commit, not a mood.  The tip is an ancestor of
+#   HEAD; nothing bound moved between them; the two stamp files moved ONLY
+#   on their stamp lines; the tree is clean.  Refuse loudly on each.
 # ---------------------------------------------------------------------------
 act_1_verify_tip() {
   printf '\n[1/5] THE TIP\n'
 
   local head dirty
+  printf '%s\n' "$CRUCIBLE_TIP" | grep -Eq '^[0-9a-f]{40}$' \
+    || fail "NOT STAMPED.  CRUCIBLE_TIP in crucible/boot.sh reads
+        $CRUCIBLE_TIP
+      No freeze has happened.  The stamp is \`bash crucible/boot.sh --freeze\`
+      at the tip, then a commit of the two files it wrote — the founder's act."
+
   head="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" \
     || fail "not a git repo at $ROOT"
 
-  [ "$head" = "$CRUCIBLE_TIP" ] \
-    || fail "TIP DRIFT.
-        expected  $CRUCIBLE_TIP
-        found     $head
-      The books, the manifest, and Book III were all generated at the
-      expected tip.  Re-freeze, or check out the tip.  Do not proceed."
+  git -C "$ROOT" cat-file -e "$CRUCIBLE_TIP^{commit}" 2>/dev/null \
+    || fail "TIP UNKNOWN.  $CRUCIBLE_TIP is not a commit this clone has."
 
-  # A dirty tree is drift too — the manifest hashes committed bytes.
+  # (a) the tip is an ancestor of HEAD
+  git -C "$ROOT" merge-base --is-ancestor "$CRUCIBLE_TIP" "$head" \
+    || fail "TIP DRIFT.
+        tip   $CRUCIBLE_TIP
+        HEAD  $head
+      HEAD does not descend from the tip.  The books, the manifest, and
+      Book III were all generated at the tip.  Check out its line, or
+      re-freeze.  Do not proceed."
+
+  # (b) nothing bound moved since the tip — only the two stamp files may
+  #     differ, and (b′) those only on their stamp lines.
+  git -C "$ROOT" diff --quiet "$CRUCIBLE_TIP" "$head" -- . \
+      ':(exclude)crucible/boot.sh' ':(exclude)crucible/BOOK_0_MANIFEST.md' \
+    || fail "BOUND PATHS MOVED SINCE THE TIP.  Only the two stamp files may
+      change after $CRUCIBLE_TIP, and these did:
+$(git -C "$ROOT" diff --stat "$CRUCIBLE_TIP" "$head" -- . \
+      ':(exclude)crucible/boot.sh' ':(exclude)crucible/BOOK_0_MANIFEST.md')
+      The tree is not the frozen record.  Re-freeze, or check out the tip."
+
+  cmp -s <(git -C "$ROOT" show "$CRUCIBLE_TIP:crucible/boot.sh" | grep -v '^CRUCIBLE_TIP=') \
+         <(git -C "$ROOT" show "$head:crucible/boot.sh" | grep -v '^CRUCIBLE_TIP=') \
+    || fail "crucible/boot.sh MOVED BEYOND ITS STAMP LINE since the tip.
+      After $CRUCIBLE_TIP only the CRUCIBLE_TIP= line may change.  A boot
+      whose verifier was edited after the freeze verifies nothing."
+
+  cmp -s <(git -C "$ROOT" show "$CRUCIBLE_TIP:crucible/BOOK_0_MANIFEST.md" | strip_block) \
+         <(git -C "$ROOT" show "$head:crucible/BOOK_0_MANIFEST.md" | strip_block) \
+    || fail "crucible/BOOK_0_MANIFEST.md MOVED OUTSIDE ITS §4 BLOCK since the tip.
+      After $CRUCIBLE_TIP only the §4 hash table may change.  The bind list
+      is frozen with everything it binds."
+
+  # (c) a dirty tree is drift too — the manifest hashes committed bytes.
   dirty="$(git -C "$ROOT" status --porcelain)"
   [ -z "$dirty" ] \
     || fail "WORKING TREE NOT CLEAN.  The manifest pins committed bytes.
 $dirty"
 
-  note "tip $head — clean"
+  note "tip $CRUCIBLE_TIP"
+  note "HEAD $head — descends from the tip; nothing bound moved; clean"
 }
 
 
@@ -103,6 +221,10 @@ $dirty"
 #   never warn, never continue.  A missing file is drift.  An extra bound
 #   file is drift.  The manifest verifies ITSELF first, so a tampered
 #   manifest cannot bless its own table.
+#
+#   Why this exists beside act 1: git is the tip's witness, and git can be
+#   made to look away (`update-index --assume-unchanged` hides an edit and a
+#   deletion from `status` and `diff` alike).  The hashes cannot.
 #
 #   Precedent: exchange/sealed-lane/MANIFEST.sha256, re-verified 9/9 OK
 #   before any report was read (DECISIONS.md D-054) — report-only proven
@@ -115,33 +237,147 @@ act_2_verify_wholeness() {
 
   # (a) the manifest's self-check, BEFORE anything it claims is believed
   #     — recompute MANIFEST_SHA256 over everything below its own line.
-  local claimed computed
-  claimed="<parse MANIFEST_SHA256 from the header>"
-  computed="<sha256 of the manifest body>"
+  local claimed computed tip count rows
+  claimed="$(manifest_field MANIFEST_SHA256)"
+  [ -n "$claimed" ] || fail "THE MANIFEST HAS NO §4 HEADER.  Nothing to verify against."
+  computed="$(manifest_body | shasum -a 256 | cut -d' ' -f1)"
   [ "$claimed" = "$computed" ] \
-    || fail "THE MANIFEST DOES NOT VERIFY ITSELF.  Tampered or truncated."
+    || fail "THE MANIFEST DOES NOT VERIFY ITSELF.  Tampered or truncated.
+        claimed   $claimed
+        computed  $computed"
 
-  # (b) every bound file: size first (louder, faster), then hash.
+  tip="$(manifest_field CRUCIBLE_TIP)"
+  [ "$tip" = "$CRUCIBLE_TIP" ] \
+    || fail "THE MANIFEST AND THE BOOT NAME DIFFERENT TIPS.
+        manifest  $tip
+        boot.sh   $CRUCIBLE_TIP"
+
+  count="$(manifest_field FILE_COUNT)"
+  rows="$(manifest_rows | wc -l | tr -d ' ')"
+  [ "$count" = "$rows" ] \
+    || fail "FILE_COUNT SAYS $count, THE TABLE HAS $rows ROWS."
+
+  # (b) every row: size first (louder, faster), then hash.
   #     Size-then-hash is deliberate: it catches the same-length,
   #     same-second class this repo has already paid for in .pyc form.
-  local drift=0 checked=0
-  # while read -r sha bytes path; do
-  #     [ -f "$ROOT/$path" ]                  || { drift=1; echo "MISSING  $path"; continue; }
-  #     [ "$(stat -f%z "$ROOT/$path")" = "$bytes" ] || { drift=1; echo "SIZE     $path"; continue; }
-  #     [ "$(shasum -a 256 "$ROOT/$path" | cut -d' ' -f1)" = "$sha" ] || { drift=1; echo "HASH     $path"; continue; }
-  #     checked=$((checked+1))
-  # done < <(manifest_table)
+  local drift=0 checked=0 sha bytes path
+  while read -r sha bytes path; do
+    if   [ ! -f "$ROOT/$path" ]; then
+      drift=$((drift+1)); printf '  MISSING  %s\n' "$path"
+    elif [ "$(wc -c < "$ROOT/$path" | tr -d ' ')" != "$bytes" ]; then
+      drift=$((drift+1)); printf '  SIZE     %s\n' "$path"
+    elif [ "$(shasum -a 256 "$ROOT/$path" | cut -d' ' -f1)" != "$sha" ]; then
+      drift=$((drift+1)); printf '  HASH     %s\n' "$path"
+    else
+      checked=$((checked+1))
+    fi
+  done < <(manifest_rows)
 
-  # (c) the OTHER direction — a bound path that exists but is not in the
-  #     table is drift too.  A one-directional check is the one-sided-test
-  #     class this repo names by name.
-  # <compare the bind list against the table, both ways>
+  # (c) the OTHER direction — §2 against the table, both ways.  A bound path
+  #     with no row is drift; a row §2 does not bind is drift.  A one-way
+  #     check is the one-sided-test class this repo names by name.
+  local expected
+  expected="$(bound_paths)"
+  [ -n "$expected" ] || fail "§2 BINDS NOTHING.  The bind list did not parse."
+  note_skipped
+  while read -r path; do
+    drift=$((drift+1)); printf '  UNLISTED %s  (bound by §2, no row)\n' "$path"
+  done < <(LC_ALL=C comm -23 <(printf '%s\n' "$expected") <(manifest_rows | awk '{print $3}' | LC_ALL=C sort -u))
+  while read -r path; do
+    drift=$((drift+1)); printf '  UNBOUND  %s  (a row §2 does not bind)\n' "$path"
+  done < <(LC_ALL=C comm -13 <(printf '%s\n' "$expected") <(manifest_rows | awk '{print $3}' | LC_ALL=C sort -u))
 
   [ "$drift" -eq 0 ] \
     || fail "MANIFEST DRIFT — $drift file(s) above.  The books describe a
       different tree than the one on disk.  Do not proceed."
 
-  note "$checked/$checked bound files verified — hash and size, both directions"
+  note "$checked/$count bound files verified — hash and size, both directions"
+}
+
+
+# ---------------------------------------------------------------------------
+# THE FREEZE  (--freeze)
+#   At a clean HEAD: the tip is HEAD.  Write it into this file's own
+#   CRUCIBLE_TIP line FIRST, so this file's row below is true; then hash
+#   every bound path into the manifest's §4 block; then run act 2 against
+#   what was just written, so a freeze that cannot verify itself says so
+#   here and not at the pass.  Commits nothing — the commit is the stamp,
+#   and the stamp is the founder's act.
+# ---------------------------------------------------------------------------
+freeze() {
+  printf '\n  THE FREEZE — %s\n' "$INVOKED_AS"
+
+  local dirty tip paths path skipped rows blk generated_at generated_by count body_sha
+  dirty="$(git -C "$ROOT" status --porcelain 2>/dev/null)" \
+    || fail "not a git repo at $ROOT"
+  [ -z "$dirty" ] \
+    || fail "WORKING TREE NOT CLEAN.  A freeze pins committed bytes; commit or discard first.
+$dirty"
+  tip="$(git -C "$ROOT" rev-parse HEAD)"
+
+  [ "$(grep -c '^CRUCIBLE_TIP=' "$BOOT" | tr -d ' ')" = 1 ] \
+    || fail "crucible/boot.sh must carry exactly one CRUCIBLE_TIP= line."
+  manifest_block | grep -q . \
+    || fail "crucible/BOOK_0_MANIFEST.md has no §4 fenced block to write into."
+
+  paths="$(bound_paths)"
+  [ -n "$paths" ] || fail "§2 BINDS NOTHING.  The bind list did not parse."
+  while read -r path; do
+    [ -f "$ROOT/$path" ] \
+      || fail "BOUND PATH ABSENT — §2 binds \`$path\` and it is not in the tree.
+      Repair the bind list or restore the file.  A freeze cannot pin what
+      is not there, and it will not skip a row §2 did not mark."
+  done <<< "$paths"
+
+  # 1. the tip into this file's own literal — before its row is computed
+  rewrite "$BOOT" awk -v tip="$tip" \
+    '/^CRUCIBLE_TIP=/ {print "CRUCIBLE_TIP=\"" tip "\""; next} {print}'
+
+  # 2. the rows, in path order
+  rows="$MANIFEST.rows.$$"; blk="$MANIFEST.block.$$"
+  : > "$rows"
+  while read -r path; do
+    printf '%s  %6s  %s\n' \
+      "$(shasum -a 256 "$ROOT/$path" | cut -d' ' -f1)" \
+      "$(wc -c < "$ROOT/$path" | tr -d ' ')" \
+      "$path" >> "$rows"
+  done <<< "$paths"
+  count="$(wc -l < "$rows" | tr -d ' ')"
+
+  # 3. the header; MANIFEST_SHA256 over the blank line and the rows
+  generated_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  generated_by="$INVOKED_AS"
+  body_sha="$( { printf '\n'; cat "$rows"; } | shasum -a 256 | cut -d' ' -f1)"
+  {
+    printf '%-18s%s\n' \
+      CRUCIBLE_TIP "$tip" \
+      GENERATED_AT "$generated_at" \
+      GENERATED_BY "$generated_by" \
+      FILE_COUNT "$count" \
+      MANIFEST_SHA256 "$body_sha"
+    printf '\n'
+    cat "$rows"
+  } > "$blk"
+
+  # 4. the block into §4, and nothing else in the manifest
+  rewrite "$MANIFEST" awk -v blk="$blk" '
+    /^## §4/ {s=1}
+    s==1 && /^```/ {print; while ((getline l < blk) > 0) print l; s=2; next}
+    s==2 { if (/^```/) s=3; else next }
+    {print}'
+  rm -f "$rows" "$blk"
+
+  note "tip          $tip"
+  note "generated at $generated_at"
+  note "rows         $count"
+
+  # 5. what was written must verify — with the tip just written, not the
+  #    one this process was started with.
+  CRUCIBLE_TIP="$tip"
+  act_2_verify_wholeness
+
+  printf '\n  WRITTEN — crucible/boot.sh (CRUCIBLE_TIP) and crucible/BOOK_0_MANIFEST.md (§4).\n'
+  printf '  Nothing is committed.  The stamp is the founder'"'"'s commit of exactly those two files.\n\n'
 }
 
 
@@ -321,7 +557,35 @@ act_5_exec() {
 
 
 # ---------------------------------------------------------------------------
+# THE BOOT PROPER — default mode, no flag.  STILL A SKELETON.
+#   Acts 1–2 above are real; `--verify` runs exactly them.  Acts 3–5 are
+#   SKETCHES: act 3 computes nothing and would then claim Book III
+#   regenerated; act 4's prompt cites line numbers that move; act 5's Codex
+#   flags are unverified against `--help`.  So THE SKELETON GUARD below
+#   refuses BEFORE act 3.  The pass-opening removes it when acts 3–5 are
+#   real — and not before: booting a foreign lineage on sketches would
+#   prove wholeness of nothing.
+# ---------------------------------------------------------------------------
 main() {
+  cat >&2 <<'REFUSAL'
+
+  ┌────────────────────────────────────────────────────────────────────┐
+  │  REFUSED: the boot proper of crucible/boot.sh is still a SKELETON.  │
+  │                                                                     │
+  │  Acts 3–5 — Book III by measurement, the launch prompt, the exec —  │
+  │  are sketches.  Booting a foreign lineage on them would prove       │
+  │  wholeness of nothing.  The pass-opening builds them.               │
+  │                                                                     │
+  │  What runs today:   --verify   acts 1–2, writes nothing             │
+  │                     --freeze   the stamp, at a clean HEAD           │
+  │                                                                     │
+  │  See crucible/BOOK_0_MANIFEST.md §4 and §5.                         │
+  └────────────────────────────────────────────────────────────────────┘
+
+REFUSAL
+  exit 64   # EX_USAGE — a refusal, not a crash
+
+  # Unreachable until the guard above is removed at the pass-opening.
   printf '\n  THE FOREIGN CRUCIBLE — boot\n'
   act_1_verify_tip
   act_2_verify_wholeness
@@ -330,4 +594,23 @@ main() {
   act_5_exec
 }
 
-main "$@"
+
+# ---------------------------------------------------------------------------
+# Exactly one mode.  No other argument is accepted, so nothing can point the
+# boot at a tip: --freeze reads HEAD, --verify reads the literal above.
+# ---------------------------------------------------------------------------
+case "$#:${1-}" in
+  0:)
+    main ;;
+  1:--verify)
+    act_1_verify_tip
+    act_2_verify_wholeness
+    printf '\n  VERIFIED — the tree is the frozen record at %s\n\n' "$CRUCIBLE_TIP"
+    exit 0 ;;
+  1:--freeze)
+    freeze
+    exit 0 ;;
+  *)
+    fail "usage: bash crucible/boot.sh [--verify | --freeze]
+      No other argument is accepted.  The tip is never a parameter." ;;
+esac
