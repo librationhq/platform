@@ -229,11 +229,166 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                    "to": to, "detail": detail})
 
 
+def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
+                 harm_correction, withdrawn=frozenset()) -> dict:
+    """THE CONSENT DECISION — one rule, asked at the mint and asked again
+    at the drive (D-24 / F-22: the blind investigation's door, 2026-09-01).
+
+    `legs` are `(member_ref, channel, endpoint)` triples. `endpoint` is
+    None at the MINT — no address has been chosen yet, so the member's
+    live contact row supplies it — and is the ROW'S OWN at the DRIVE: the
+    bytes go to that address, so that is the address whose STOP is asked
+    (a roster sync may have moved the live contact since the mint; the
+    row it left behind did not move). Returns `{(member_ref, channel):
+    (endpoint, why)}`, `why` one of `declaration_revoked` / `no_endpoint`
+    / `opted_out` / None (send).
+
+    The two reads are `run_send`'s own, moved here so they are spelled
+    exactly once: the LIVE contact belief per (member, channel)
+    (`member_contacts`, `superseded_at IS NULL`) and the LIVE endpoint
+    suppression (`channel_suppressions`, `superseded_at IS NULL AND
+    suppressed` — Q-37, the STOP heard before we knew whose number it
+    was), loaded for exactly the endpoints these legs might use. A
+    withdrawn member is not looked up at all: their row is minted with no
+    address, as it always was.
+
+    **WHY THE DRIVE ASKS AGAIN.** `_drive_queued` used to hand every due
+    row to the seam with no consent read of its own — the mint's answer,
+    hours old, was the only one. A comfort-class notice held for morning
+    whose member texted STOP at midnight went out at 08:00 to a number
+    that had said stop. Canon's legal floor (ten business days) was not
+    breached; this module's own promise — the STOP we heard still stops
+    the send — was. Every held row is comfort-class by construction
+    (`plan_channels` never holds an override), so the carve-out below
+    never meets a held row; but the same loop drives the NULL-clock rows
+    of ANY class on a resume, an emergency's included, and canon exempts
+    those from consent — so the rule at the drive is THIS rule, classed
+    off the notice row, never a blanket withhold. The read precedes the
+    loop that drives the rows, at the drive exactly as at the mint: a
+    STOP that lands between this read and a later row's send is the same
+    window the mint has always had, and the next pass that meets the row
+    — there is none for a sent row — is not a cure for it.
+
+    THE EMERGENCY CARVE-OUT'S BAND (Q-38, RATIFIED 2026-08-08 EXACTLY AS
+    BUILT — five classes, no code change): a consent opt-out is
+    overridden by safety-adjacent, urgent, critical. Routine and elevated
+    honor the opt-out — deliberately narrower than Q-32's quiet-hours
+    band, because an opt-out is a member's affirmative act and a quiet
+    hour is a comfort.
+    **R1 — FORK #3, RULED 2026-08-12 (THE FRONTIER COUNCIL): A
+    HARM_CORRECTION NEVER TRANSMITS THROUGH A STOP / REVOKED CONSENT.**
+    The founder's words: *"the suppressed endpoint's obligation opens the
+    restore-reach path and a NAMED HUMAN carries the apology by hand. The
+    machine binds its own power where it feels most righteous."* So
+    `harm_correction` is not a third override term here — it is a VETO
+    on the override, and the distinction is the whole ruling.
+
+    **WHAT THIS LINE DID BEFORE THE GUARD, MEASURED AND NOT SOFTENED.**
+    The paragraph that stood here reasoned that `harm_correction` was
+    "deliberately not added" and that the question changed "nothing
+    either way on any production path today" — because every confession
+    `compose_and_approve_confession` composes also carries
+    `safety_adjacent`. That was true and it was the defect: the sibling
+    flag put EVERY production confession INSIDE the band, so every
+    confession rode past every member STOP, and
+    `test_confession.py::test_the_reach_tally_…` measured it doing
+    exactly that with a live `channel_suppressions` row. The class
+    riding on a sibling flag is what made the dangerous shape the
+    DEFAULT rather than a corner.
+
+    **Q-38 IS UNTOUCHED — SETTLED LAW AS BUILT (R7).** Its five classes
+    still decide every other notice: safety_adjacent / urgent / critical
+    override a consent opt-out, routine / elevated honor it, and an
+    ordinary URGENT evacuation still reaches a member who opted out of
+    routine texts (`test_consent_carveout`, `test_cascade_wire`). One
+    class is held out of the band, and only where the band meets a STOP:
+    `plan_channels` still takes `harm_correction` and still ranks the
+    confession ABOVE quiet hours (never held, never staggered —
+    ARCHITECTURE.md:635-641). The comfort feature is still outranked;
+    the member's own affirmative act is not.
+
+    **THE CLASSING COMES OFF THE NOTICE ROW, NEVER OFF A CALLER'S MEMORY
+    (0086).** `plan_channels` has accepted `harm_correction` since piece
+    A and NOTHING HAS EVER PASSED IT — the never-held, never-staggered
+    law canon states in the same breath as the window reached the wire
+    only by way of `safety_adjacent`, which a confession happens to also
+    carry. A law that holds only while a sibling flag is set correctly
+    is one edit away from silence, so the notice says what it IS and
+    both callers read it off the row."""
+    if not legs:
+        return {}
+    members = sorted({m for m, _, _ in legs if m not in withdrawn})
+    channels = sorted({ch for _, ch, _ in legs})
+    cur.execute(
+        "SELECT member_ref, channel, endpoint, opted_out FROM "
+        "spine.member_contacts WHERE tenant_id = %s AND "
+        "channel = ANY(%s) AND superseded_at IS NULL AND "
+        "member_ref = ANY(%s)",
+        (tenant_id, channels, members))
+    contacts = {(m, c): (e, o) for m, c, e, o in cur.fetchall()}
+    resolved = {}
+    for m, ch, endpoint in legs:
+        live_endpoint, opted_out = contacts.get((m, ch), (None, None))
+        resolved[(m, ch)] = (endpoint if endpoint is not None
+                             else live_endpoint, opted_out)
+    # Q-37: the endpoint's OWN opt-out, keyed by endpoint not member.
+    # This is where an UNMATCHED STOP lives — member_contacts may say
+    # opted_out=false (a roster sync that never saw the STOP) or know
+    # no member at all, and this is what still stops the send. Loaded
+    # for exactly the endpoints this notice might use.
+    endpoints = sorted({e for e, _ in resolved.values() if e})
+    suppressed_endpoints = set()
+    if endpoints:
+        cur.execute(
+            "SELECT channel, endpoint FROM spine.channel_suppressions "
+            "WHERE tenant_id = %s AND superseded_at IS NULL "
+            "AND suppressed AND channel = ANY(%s) AND endpoint = ANY(%s)",
+            (tenant_id, channels, endpoints))
+        suppressed_endpoints = {(c, e) for c, e in cur.fetchall()}
+    emergency_override = not harm_correction and (
+        safety_adjacent or urgency in ("urgent", "critical"))
+    out = {}
+    for (m, ch), (endpoint, opted_out) in resolved.items():
+        if m in withdrawn:
+            # the member's own withdrawal — recorded per person per
+            # channel, with its reason, exactly like a consent opt-out.
+            why = "declaration_revoked"
+        elif endpoint is None:
+            why = "no_endpoint"
+        elif ((opted_out or (ch, endpoint) in suppressed_endpoints)
+              and not emergency_override):
+            # opted_out from the member belief OR a live endpoint
+            # suppression (Q-37 — the STOP we heard before we knew whose
+            # number it was). Same emergency carve-out: an opt-out never
+            # silences an evacuation. **AND THIS IS WHERE R1 LANDS:** a
+            # harm_correction can no longer clear `emergency_override`,
+            # so a confession to a STOPPED endpoint arrives HERE and is
+            # written `opted_out` — the exact word
+            # `restore_reach.py::_OBLIGATION_SURVIVES` reads to open the
+            # last-inch task. The apology is not dropped; it is handed to
+            # a named human.
+            why = "opted_out"
+        else:
+            # opted_out AND emergency_override → SEND. Canon
+            # (ARCHITECTURE.md:833): the FCC school ruling exempts the
+            # emergency exception from consent — "routine notices are
+            # expressly not emergencies". A member who opts out of
+            # routine texts is still on the evacuation list because they
+            # live there; the opt-out governs the comfort feature, never
+            # the life-safety one. The exact class boundary was the
+            # founder's (Q-38) and he RULED it 2026-08-08 — this band
+            # CONFIRMED AS BUILT, narrower than Q-32's quiet-hours
+            # override.
+            why = None
+        out[(m, ch)] = (endpoint, why)
+    return out
+
+
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
              adapter, email_adapter=None) -> dict:
     """Drive one authorized outbox item to per-person, PER-CHANNEL
     outcomes. Returns `{notice_id, accepted, failed, ambiguous, deferred,
-    unroutable, suppressed, withdrawn}`.
+    unroutable, suppressed, withdrawn, withheld}`.
 
     **THE CHANNELS COME FROM THE SEAMS, NOT FROM AN ARGUMENT.** SMS is the
     primary (the founder's channel pivot); email rows are minted ONLY when
@@ -357,56 +512,13 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         cur.execute("SELECT timezone FROM spine.tenants WHERE "
                     "tenant_id = %s", (tenant_id,))
         tenant_tz = cur.fetchone()[0]
-        # THE EMERGENCY CARVE-OUT'S BAND (Q-38, RATIFIED 2026-08-08
-        # EXACTLY AS BUILT — five classes, no code change): a consent
-        # opt-out is overridden by safety-adjacent, urgent, critical.
-        # Routine and elevated honor the opt-out — deliberately narrower
-        # than Q-32's quiet-hours band, because an opt-out is a member's
-        # affirmative act and a quiet hour is a comfort.
-        # **R1 — FORK #3, RULED 2026-08-12 (THE FRONTIER COUNCIL): A
-        # HARM_CORRECTION NEVER TRANSMITS THROUGH A STOP / REVOKED
-        # CONSENT.** The founder's words: *"the suppressed endpoint's
-        # obligation opens the restore-reach path and a NAMED HUMAN
-        # carries the apology by hand. The machine binds its own power
-        # where it feels most righteous."* So `harm_correction` is not a
-        # third override term here — it is a VETO on the override, and
-        # the distinction is the whole ruling.
-        #
-        # **WHAT THIS LINE DID BEFORE THE GUARD, MEASURED AND NOT
-        # SOFTENED.** The paragraph that stood here reasoned that
-        # `harm_correction` was "deliberately not added" and that the
-        # question changed "nothing either way on any production path
-        # today" — because every confession
-        # `compose_and_approve_confession` composes also carries
-        # `safety_adjacent`. That was true and it was the defect: the
-        # sibling flag put EVERY production confession INSIDE the band,
-        # so every confession rode past every member STOP, and
-        # `test_confession.py::test_the_reach_tally_…` measured it doing
-        # exactly that with a live `channel_suppressions` row. The class
-        # riding on a sibling flag is what made the dangerous shape the
-        # DEFAULT rather than a corner.
-        #
-        # **Q-38 IS UNTOUCHED — SETTLED LAW AS BUILT (R7).** Its five
-        # classes still decide every other notice: safety_adjacent /
-        # urgent / critical override a consent opt-out, routine /
-        # elevated honor it, and an ordinary URGENT evacuation still
-        # reaches a member who opted out of routine texts
-        # (`test_consent_carveout`, `test_cascade_wire`). One class is
-        # held out of the band, and only where the band meets a STOP:
-        # `plan_channels` below still takes `harm_correction` and still
-        # ranks the confession ABOVE quiet hours (never held, never
-        # staggered — ARCHITECTURE.md:635-641). The comfort feature is
-        # still outranked; the member's own affirmative act is not.
-        emergency_override = not harm_correction and (
-            safety_adjacent or urgency in ("urgent", "critical"))
-        # **THE CLASSING COMES OFF THE NOTICE ROW, NEVER OFF A CALLER'S
-        # MEMORY (0086).** `plan_channels` has accepted `harm_correction`
-        # since piece A and NOTHING HAS EVER PASSED IT — the never-held,
-        # never-staggered law canon states in the same breath as the
-        # window reached the wire only by way of `safety_adjacent`, which
-        # a confession happens to also carry. A law that holds only while
-        # a sibling flag is set correctly is one edit away from silence,
-        # so the notice now says what it IS and this reads it.
+        # THE EMERGENCY CARVE-OUT'S BAND (Q-38), R1's VETO on it, and the
+        # 0086 law that the class comes OFF THE NOTICE ROW all live in
+        # `_consent_why` now — with the paragraphs that used to stand
+        # here — because the drive asks the same question again (D-24 /
+        # F-22) and one law spelled twice is one edit from drifting.
+        # `plan_channels` reads the same row-classing: `harm_correction`
+        # is passed so the confession is never held and never staggered.
         plan = {pl.channel: pl for pl in plan_channels(
             urgency=urgency, safety_adjacent=safety_adjacent,
             harm_correction=harm_correction,
@@ -432,27 +544,15 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                 "is an activation constraint): refusing to send a "
                 f"holdable notice on a guessed clock. Refused: "
                 f"{sorted(ch for ch, pl in plan.items() if pl.refused)}")
-        cur.execute(
-            "SELECT member_ref, channel, endpoint, opted_out FROM "
-            "spine.member_contacts WHERE tenant_id = %s AND "
-            "channel = ANY(%s) AND superseded_at IS NULL AND "
-            "member_ref = ANY(%s)",
-            (tenant_id, channels, members))
-        contacts = {(m, c): (e, o) for m, c, e, o in cur.fetchall()}
-        # Q-37: the endpoint's OWN opt-out, keyed by endpoint not member.
-        # This is where an UNMATCHED STOP lives — member_contacts may say
-        # opted_out=false (a roster sync that never saw the STOP) or know
-        # no member at all, and this is what still stops the send. Loaded
-        # for exactly the endpoints this notice might use.
-        endpoints = sorted({e for e, _ in contacts.values() if e})
-        suppressed_endpoints = set()
-        if endpoints:
-            cur.execute(
-                "SELECT channel, endpoint FROM spine.channel_suppressions "
-                "WHERE tenant_id = %s AND superseded_at IS NULL "
-                "AND suppressed AND channel = ANY(%s) AND endpoint = ANY(%s)",
-                (tenant_id, channels, endpoints))
-            suppressed_endpoints = {(c, e) for c, e in cur.fetchall()}
+        # THE CONSENT DECISION, per (person, channel), from the live
+        # contact belief and the live endpoint suppression — the mint's
+        # reads, spelled in `_consent_why` and nowhere else.
+        consent = _consent_why(
+            cur, tenant_id=tenant_id,
+            legs=[(m, ch, None) for m in members + withdrawn
+                  for ch in channels],
+            urgency=urgency, safety_adjacent=safety_adjacent,
+            harm_correction=harm_correction, withdrawn=set(withdrawn))
 
     # ② the lawful notice move + its seal, one transaction.
     with conn.transaction():
@@ -500,43 +600,10 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
             # and never an unexplained wait.
             for m in members + withdrawn:
                 for ch in channels:
-                    endpoint, opted_out = contacts.get((m, ch),
-                                                       (None, None))
-                    if m in withdrawn:
-                        # the member's own withdrawal — recorded per
-                        # person per channel, with its reason, exactly
-                        # like a consent opt-out.
-                        why = "declaration_revoked"
-                    elif endpoint is None:
-                        why = "no_endpoint"
-                    elif ((opted_out or (ch, endpoint) in suppressed_endpoints)
-                          and not emergency_override):
-                        # opted_out from the member belief OR a live
-                        # endpoint suppression (Q-37 — the STOP we heard
-                        # before we knew whose number it was). Same
-                        # emergency carve-out: an opt-out never silences an
-                        # evacuation. **AND THIS IS WHERE R1 LANDS:** a
-                        # harm_correction can no longer clear
-                        # `emergency_override`, so a confession to a
-                        # STOPPED endpoint arrives HERE and is written
-                        # `opted_out` — the exact word
-                        # `restore_reach.py::_OBLIGATION_SURVIVES` reads to
-                        # open the last-inch task. The apology is not
-                        # dropped; it is handed to a named human.
-                        why = "opted_out"
-                    else:
-                        # opted_out AND emergency_override → SEND. Canon
-                        # (ARCHITECTURE.md:833): the FCC school ruling
-                        # exempts the emergency exception from consent —
-                        # "routine notices are expressly not emergencies".
-                        # A member who opts out of routine texts is still
-                        # on the evacuation list because they live there;
-                        # the opt-out governs the comfort feature, never
-                        # the life-safety one. The exact class boundary
-                        # was the founder's (Q-38) and he RULED it
-                        # 2026-08-08 — this band CONFIRMED AS BUILT,
-                        # narrower than Q-32's quiet-hours override.
-                        why = None
+                    # the address and the why (or None), decided in
+                    # `_consent_why` — its branches carry the Q-37 / R1
+                    # / FCC-ruling comments that used to sit here.
+                    endpoint, why = consent[(m, ch)]
                     if why is not None:
                         cur.execute(
                             "INSERT INTO spine.delivery_projections "
@@ -669,10 +736,27 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     row whose channel has no adapter is SKIPPED AND COUNTED
     (`unroutable`) — visible, still queued, driven by the next properly
     equipped pass. Skipping silently would be a strand; raising would let
-    one misconfigured pass kill every other channel's sends."""
+    one misconfigured pass kill every other channel's sends.
+
+    **CONSENT IS ASKED AGAIN HERE, OF THE NOTICE ROW'S CLASS (D-24 /
+    F-22).** Before a due row is handed to its seam, `_consent_why` — the
+    mint's own decision — is asked for the row's (person, channel,
+    address): a STOP recorded while the row was held (or while the
+    notice sat `dispatching` across a crash) withholds it — moved
+    `queued → endpoint_suppressed` down 0089's own edge with `detail` =
+    the why, sealed `delivery.endpoint_suppressed` in the same
+    transaction, never handed to the adapter, and COUNTED (`withheld`).
+    The class is read off the notice row in the same SELECT as the
+    signed words, so the carve-out at the drive is the carve-out at the
+    mint: an emergency's NULL-clock row still reaches a STOPped endpoint
+    on a resume; a harm_correction's does not, and survives into the
+    last-inch queue. A row whose channel has no seam on this pass is read
+    with the others but never withheld — it is not driven, and the pass
+    that drives it decides."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT a.artifact, a.rendering_hash, n.template_release, "
+            "SELECT a.artifact, a.rendering_hash, n.urgency, "
+            "n.safety_adjacent, n.harm_correction, n.template_release, "
             "n.template_id, n.template_slots, n.instruction "
             "FROM spine.notices n "
             "JOIN spine.approvals a ON a.approval_id = n.approval_id "
@@ -685,7 +769,8 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             "source the wire text from — the wire carries only words a "
             "named human signed (D-086 (2)), and there is no generic "
             "line to fall back to")
-    artifact, rendering_hash, *own_content = sealed
+    (artifact, rendering_hash, urgency, safety_adjacent, harm_correction,
+     *own_content) = sealed
     if signed_words(artifact) is None:
         raise ValueError(f"notice {notice_id!r}{NO_SIGNED_WORDS}")
     if artifact_hash(artifact) != bytes(rendering_hash):
@@ -726,7 +811,15 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                     "ORDER BY recipient_ref, channel",
                     (tenant_id, notice_id))
         queued = cur.fetchall()
-    counts = {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0}
+        # D-24 / F-22: the consent read, again, for the rows about to be
+        # driven — the ROW'S address, the NOTICE ROW'S class.
+        consent = _consent_why(
+            cur, tenant_id=tenant_id,
+            legs=[(m, ch, e) for _, m, e, _, ch in queued],
+            urgency=urgency, safety_adjacent=safety_adjacent,
+            harm_correction=harm_correction)
+    counts = {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0,
+              "withheld": 0}
     # F-A45-7 FORK (a), the ruled composition: the SIGNED body is
     # person-free and one-per-notice; the capability link is PER PERSON
     # (each row's own `page_token`) and is appended HERE, at the wire,
@@ -747,6 +840,36 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         seam = adapters.get(channel)
         if seam is None:
             counts["unroutable"] += 1
+            continue
+        _, why = consent[(recipient_ref, channel)]
+        if why is not None:
+            # WITHHELD AT THE DRIVE: `queued → endpoint_suppressed` (the
+            # edge D6's ending and the sibling cancel already walk;
+            # 0089's trigger refuses any other), `detail` = EXACTLY the
+            # why — the word `restore_reach.py::_OBLIGATION_SURVIVES`
+            # reads — and the ratified seal in the SAME transaction
+            # (§5.7). The CAS is `state = 'queued'`: a row at the wire is
+            # never touched, and a row something else moved refuses as
+            # `_move` does, which `release_deferred` records per notice.
+            with conn.transaction(), conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.delivery_projections SET "
+                    "state = 'endpoint_suppressed', detail = %s, "
+                    "updated_at = now() WHERE tenant_id = %s "
+                    "AND delivery_id = %s AND state = 'queued'",
+                    (why, tenant_id, delivery_id))
+                if cur.rowcount != 1:
+                    raise EpochStale(
+                        f"delivery {delivery_id!r} was not 'queued' — "
+                        "something else moved it (a concurrent resumer "
+                        "or sweeper), and this worker must not write "
+                        "over whatever that was")
+                _seal(cur, tenant_id, card_id,
+                      "delivery.endpoint_suppressed",
+                      {"notice_id": str(notice_id),
+                       "member_ref": recipient_ref, "channel": channel,
+                       "why": why})
+            counts["withheld"] += 1
             continue
         body = f"{rendered}\n{base}/n/{page_token}"
         _move(conn, tenant_id=tenant_id, card_id=card_id,
@@ -831,11 +954,17 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
                            adapters={"sms": adapter,
                                      "email": email_adapter})
     _activate(conn, tenant_id=tenant_id, notice_id=notice_id)
-    # **NO FALSE ZEROS (the door's P3).** A resumer never re-computes
+    # **NO FALSE ZEROS (the door's P3).** ~~A resumer never re-computes
     # suppression — the dispatch transaction already recorded it per
-    # person — so it OMITS those keys rather than reporting 0 for a
-    # notice that may carry withheld rows. Stating a false number is
-    # worse than omitting the key.
+    # person — so it OMITS those keys~~ — AMENDED 2026-09-02 (D-24 /
+    # F-22): the drive now re-asks CONSENT per row (`_consent_why` in
+    # `_drive_queued`) and reports what it withheld as `withheld`, a ROW
+    # count of this pass. It still does not re-derive a WITHDRAWAL (a
+    # `declaration_revoked` needs the sealed snapshot's reason_refs, and
+    # a revocation during the hold is a residue named, not built), so
+    # `suppressed` — `run_send`'s PEOPLE count — is still omitted rather
+    # than reported as 0 for a notice that may carry withheld rows.
+    # Stating a false number is worse than omitting the key.
     return {"notice_id": str(notice_id), **counts}
 
 
@@ -952,10 +1081,13 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             released.append({"notice_id": str(notice_id),
                              "epoch_refused": str(exc)})
             continue
-        # Same no-false-zeros rule as `resume_send`: suppression was
+        # Same no-false-zeros rule as `resume_send`: ~~suppression was
         # recorded per person in the dispatch transaction and is NOT
-        # re-derived here, so those keys are omitted rather than reported
-        # as 0 for a notice that may carry withheld rows.
+        # re-derived here~~ — AMENDED 2026-09-02 (D-24 / F-22): CONSENT
+        # is re-derived at the drive, per row, and `withheld` counts what
+        # this release withheld; a WITHDRAWAL is not, so `suppressed`
+        # (people) is still omitted rather than reported as 0 for a
+        # notice that may carry withheld rows.
         released.append({"notice_id": str(notice_id), **counts})
     return released
 
