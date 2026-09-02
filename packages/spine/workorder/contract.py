@@ -242,7 +242,9 @@ class PollResult:
     `CONFLICT_MATRIX` is that law as data, and a foreign `closed`
     advances the resolve track to `work_done` ONLY (§5.4), ~~in the
     assignment slice, not here~~ **through `store.record_poll`, riding
-    the `workorder.closed` seal (arc 3, 2026-09-02)**."""
+    the `workorder.closed` seal (arc 3, 2026-09-02), and by
+    `assign/store.py::acknowledge` when their close came first (arc
+    3b, the same day)**."""
     their_ref: str
     status: str
     assignee: str | None = None

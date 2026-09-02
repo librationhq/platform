@@ -2014,6 +2014,96 @@ class WorkOrderTest(unittest.TestCase):
         self.assertIsInstance(out2, Created, "the lease did not release")
         self.assertTrue(self._wo_row(wo2)[2].endswith(":g1"))
 
+    def _literals(self, card):
+        """EVERY seal on the card, in the fold's own order — `_seals`'s
+        `workorder.%` filter would hide a word minted in another
+        namespace, and the ack path's law is that it mints none."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT literal FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s "
+                        "ORDER BY created_at, staging_seq", (T1, card))
+            return [r[0] for r in cur.fetchall()]
+
+    def _wo_close_row(self, wo):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, abandoned FROM spine.work_orders "
+                        "WHERE tenant_id = %s AND wo_id = %s", (T1, wo))
+            return cur.fetchone()
+
+    def test_THEIR_close_BEFORE_the_ack_is_WALKED_by_the_ack(self):
+        """Arc 3's residue (its door, 2026-09-02), cured — arc 3b. Their
+        `closed` recorded BEFORE the owner acknowledges leaves the
+        unacknowledged card alone (the twin above, rightly), and a
+        closed projection refuses every later poll — so nothing would
+        ever re-fire, and HEAD left the card at `('active',
+        'acknowledged')` under a closed projection forever. The owner's
+        ack now carries the walk `record_poll` could not: `resolve_ack`,
+        then `resolve_start`, then `resolve_work_done`, one transaction,
+        one lock, and the ack's own two seals are the whole record."""
+        card, wo, ref = self._linked()
+        self.assertEqual(
+            record_poll(self.conn, tenant_id=T1, wo_id=wo,
+                        result=PollResult(their_ref=ref, status="closed")),
+            "closed")
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "owner_assigned", "impact_assessing"))
+        self.assertEqual(self._wo_close_row(wo), ("closed", False))
+        before = self._literals(card)
+        self._acknowledged(card)
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "work_done", "impact_assessing"),
+                         "their close was recorded before the ack and the "
+                         "ack did not walk the track — the card sits at "
+                         "acknowledged under a closed projection, and no "
+                         "later event re-fires")
+        self.assertEqual(self._literals(card),
+                         before + ["assign.assigned", "assign.acknowledged"],
+                         "two INTERNAL edges rode the ack: nothing but the "
+                         "ack's own seals may land")
+
+    def test_OUR_OWN_close_BEFORE_the_ack_walks_NOTHING_the_F008_guard(self):
+        """The twin that guards the fork. `close_work_order` — our own
+        untyped `system_job` lease release — leaves a row that reads
+        EXACTLY as the foreign twin's, `('closed', false)` (0042's
+        `abandoned` marks only a never-crossed release); only the
+        seal's actor tells them apart, `workorder.close` against
+        `workorder.record_poll`. A walk keyed on the row would take
+        F-008's option (A) silently, without the typed cause the
+        founder has not ruled on. So the ack fires `resolve_ack` and
+        stops: the tuple stays `acknowledged`, the fork stays his."""
+        card, wo, _ref = self._linked()
+        close_work_order(self.conn, tenant_id=T1, wo_id=wo,
+                         reason="the campus CMMS went quiet")
+        self.assertEqual(self._wo_close_row(wo), ("closed", False),
+                         "the row must read exactly as the foreign twin's, "
+                         "or this witness guards nothing")
+        before = self._literals(card)
+        self._acknowledged(card)
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "acknowledged", "impact_assessing"),
+                         "our own untyped close walked the track — F-008 "
+                         "(A) taken without the founder's ruling")
+        self.assertEqual(self._literals(card),
+                         before + ["assign.assigned", "assign.acknowledged"])
+
+    def test_an_ABANDONED_release_BEFORE_the_ack_walks_NOTHING(self):
+        """The third twin: a release that never crossed (0042,
+        `abandoned = true`) is nobody's record of finished work. The
+        ack fires `resolve_ack` and stops."""
+        card = self._routed_card()
+        wo, _ = draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                                 port=StubbedVendor())
+        abandon_draft(self.conn, tenant_id=T1, wo_id=wo,
+                      reason="duplicate of an existing campus ticket")
+        self.assertEqual(self._wo_close_row(wo), ("closed", True))
+        before = self._literals(card)
+        self._acknowledged(card)
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "acknowledged", "impact_assessing"),
+                         "an abandoned release walked the track")
+        self.assertEqual(self._literals(card),
+                         before + ["assign.assigned", "assign.acknowledged"])
+
     def test_DIVERGENCE_seals_a_conflict_and_syncs_NOTHING(self):
         """§5.3: canceled/merged/reassigned "raises an operator task,
         sealed as `workorder.conflict_detected`". Divergence is not a
