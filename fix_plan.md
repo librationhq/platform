@@ -16,6 +16,197 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-02 · THE FOUNDER'S TWENTY-TWO RULINGS — NOTHING ON HIS DESK
+> REMAINS A QUESTION EXCEPT WHAT IS NAMED HERE AS HIS.** Asked in six rounds,
+> ordered by what each unblocks, each with a first and second recommendation
+> and the reasoning bare; every one of the six question lanes had declined to
+> recommend, and the recommendations he took were this hand's, said so in each
+> ruling paragraph. He took the first recommendation on every question.
+> Twenty-two counts as six on the forks (five rulings and F-010's residue),
+> two on the lane and the wire, seven on the questions (Q9 to Q14 and Q10's
+> sharper fork), six on the rest (D-02, E10.6, the console lane, HELP, ruling
+> ②'s freeze, the seating act), and one on the timing of his own facts. The
+> sixth round came after a records door refused the first draft of this banner
+> for overstating his desk and leaving three residues unasked: Q10's sharper
+> fork and F-010 (A)'s backfill were asked and are ruled below; Q14's widening
+> once the pin is re-authored was not asked, on purpose — his Q14 ruling made
+> it a grading-policy call contingent on the re-authored pin, and it returns
+> to him with the count of what would red when that pin lands; it is named
+> below as his. A second door refused the second draft for counting those
+> residues as two and for a twenty-two reproducible from nowhere in the
+> banner; both cured here. **THE FORKS (all five ruled A; the ruling
+> paragraphs stand beneath each in FORKS.md):** F-007, a proxy acknowledgment
+> OPENS the resolve track, attribution the dispatcher's per 0122; F-008, our
+> own `close_work_order` finishes the work with a TYPED CAUSE, a plain lease
+> release still walking nothing; F-009, a ride-back reply reaches its card by
+> an opaque per-ask token link on the `/n/{token}` pattern; F-010,
+> `route/apply.py::route_card` seals the leaf it routed on and attestation
+> reads it as machine-selected with a ratification always winning — and its
+> own cost's residue, cards routed before the leaf is sealed, ruled: neither a
+> backfill from `ai_runs` nor a human door is built now, for a set the loop
+> cannot count from the repo; the routing seal also carries the run's
+> reference so a backfill is provable, attestation's refusal on a leafless
+> card names the gap and the remedy as his, and if such a card ever appears
+> the backfill is its cure, as its own doored arc; F-011, the roster's word
+> wins at the drive, withholding `no_endpoint` when a member's contact is
+> gone. Open forks: none. **THE LANE AND THE WIRE:** the next lane is the
+> front door, one doored arc at a time in the order D-03, D-06, D-09, D-04;
+> the wire is rehearsed pre-provider against the fake adapter until the Gate-A
+> bundle, his two numbers set once a provider's timeouts are known. **THE
+> QUESTIONS CARRIED FROM 2026-08-30 (the ruling paragraphs stand beneath each
+> in that file):** Q9, CI aligns to Python 3.14 by his hand on the sealed
+> workflow; Q10, the reporter's `note` and `what` are redacted at every print,
+> the deriver unbounded — and on the SHARPER FORK its amendment declared,
+> whether a hand may write anything about a secret except the declaration
+> itself: no, derive everything, a witness refusing a typed mapping; Q11, the
+> exact list's leading anchor is loosened and a human reads every hit; Q12,
+> node goes into the Python shard by the same hand and a guard that cannot run
+> fails closed; Q13, the artifact behind every number is committed or tagged,
+> hashes alone being testimony and the historical figures never deleted; Q14,
+> no widening until the pin it would red is re-authored, the
+> `u7.source_and_timestamp` comparator, which passes every input, fixed as an
+> instrument defect — and whether to widen once the pin is re-authored is
+> DEFERRED by that ruling, not decided and not asked: the third residue above,
+> his. **THE REST:** D-02, self-harm and sexual-violence enter the taxonomy as
+> tripwire categories in a new release, stems drafted for his ratification;
+> E10.6's declaration and revocation writers stay a future door until the
+> wire; the console lane follows the front door and 4b, the two verification
+> words' console sentences — `verification.class_selected`,
+> `verification.confirmed` — drafted now; HELP returns the carrier reply AND
+> files a card marked as a HELP keyword; ruling ②'s freeze — `CRUCIBLE_TIP` is
+> stamped in the landing after the §7 correction once its records door says
+> SAFE; the seating act — this hand drafts the per-leaf ride-back questions,
+> the sample question, and the reporter's disposition and appeal sentences
+> into `exchange/` for his ratification, nothing sending until he ratifies.
+> **HIS TWENTY-SECOND RULING, ON HIS OWN FACTS — LATER; HE WILL SUPPLY THEM:**
+> the RIDER's tenant id and on-call name; Sitting ③'s date; the vault
+> amendment; the master-mirror re-mirror; Book IV's ⌁ marks — kept on the
+> desk, named, nothing built on any. **STILL HIS, NOT QUESTIONS:** the D-078
+> row (two acts behind — the loop re-derives its sha on his word, never
+> copies); his minutes on the sentences sheet, now the ratification of the
+> drafts; Q14's widening once the pin is re-authored, back to him with the
+> count of what would red. **THE PROGRAM, in his order, one doored arc at a
+> time:** ruling ② (§7, then the stamp); F-010 (A) with the run reference; the
+> front door; F-007 (A); F-008 (A); F-011 (A); Q11 (B) with D-02's release
+> after ratification and the HELP card; Q10 and the comparator; the
+> sealed-workflow diff for his hand (Q9, Q12); Q13's instrument and Q10's
+> generator; the seating drafts, then 4b, 4c, 4d and the reporter's return
+> after ratification; the pre-provider rehearsal. The ⟢ arc-5b banner below
+> records the arc that was in the gate as he ruled.
+
+> **⟢ 2026-09-02 · ARC 5b OF THE BACK HALF LANDED — A DECLARATION REVOKED
+> DURING A HOLD NOW WITHHOLDS AT RELEASE; THE ROSTER-MOVED CORNER HAS ITS
+> WITNESS.** Arc 5's door found it as its finding F-1: the mint in
+> `notify/send.py::run_send` derived the withdrawn set from the notice's
+> signed traces — their `reason_refs` joined through the guarded mirror to
+> `spine.declared_dependencies` twice, every signed person and those whose
+> declaration is not revoked — and minted a revoked member's row
+> `endpoint_suppressed`/`declaration_revoked`; the drive called the consent
+> helper with no withdrawn set, so a member who revoked during a quiet-hours
+> hold was sent the message at release. Canon's own words in
+> `criteria/people.py`: A REVOKED DECLARATION DOES NOT NOTIFY (E10.6). Merged
+> as PR #94 (`1452382`) after gate GREEN, CI GREEN, and one independent door
+> that returned SAFE. **THE RULE:** the derivation moved verbatim, its law
+> block with it, into `_signed_audience`, which returns the signed people, the
+> live members and the withdrawn; `run_send` calls it and keeps the count belt
+> it always had; `_drive_queued` reads the signed snapshot's
+> `inclusion_traces` by primary key from the artifact's `snapshot_id`
+> (refusing a notice whose artifact names no row, with the mint's own
+> sentence), calls the same helper, and passes the withdrawn set to
+> `_consent_why`, so a revoked member's held row moves `queued →
+> endpoint_suppressed` with `declaration_revoked` as its detail and
+> `delivery.endpoint_suppressed` sealed in the same transaction, never
+> reaching the adapter, counted as `withheld`, and opening no last-inch task —
+> `restore_reach.py` is untouched, and `declaration_revoked` sits in its ended
+> set, not its surviving one. The two release and resume comments that said a
+> withdrawal is not re-derived are struck and amended in place. **THE CLASS
+> QUESTION, DRIVEN BOTH WAYS:** a revocation is honored regardless of the
+> notice's class, at the mint and at the drive, by the order of the branches
+> in `_consent_why` — the withdrawn branch precedes the override branch. The
+> maker's mutant that made the withdrawn branch respect the override made the
+> drive send on an urgent notice while the mint still withheld under the wrong
+> word (`no_endpoint`, because the mint never looks up a withdrawn member's
+> contact); the door's own mutant that swapped the first two branches reddened
+> only the mint. Branch order alone protects the drive, and the urgent-resume
+> witness guards it. **THE CORNER:** the roster-moved case arc 5's door found
+> load-bearing and unwitnessed — a held row minted to a number the roster
+> later moved away from, a STOP heard on that old number — now has its
+> witness; the mutant that makes the drive ask the live address sends to the
+> stopped number and fails it alone while arc 5's seven witnesses stay green.
+> A row whose live contact vanished with no successor still sends to the
+> frozen address, as HEAD did: F-011 untaken. **THE DOOR'S DRIVES, per its
+> report:** on HEAD the maker's seven witnesses fail five ways by the adapter
+> receiving the revoked member's number; on the final bytes 486 tests across
+> thirty modules pass as the runner printed them — twenty direct importers of
+> `send.py` by the door's definition (seventeen test modules, the new one
+> among them, and three production modules; aliased imports caught) plus
+> second-order neighbours; six maker mutants re-driven on the final test names
+> and two of the door's own; a mutant that adds `declaration_revoked` to the
+> last-inch survival set opens a task for the person who left, so the absence
+> is the survival set's doing; the drive reads the same sealed traces the mint
+> read — the snapshot store is insert-only (0006), the approval pointer is
+> sealed after approval (0106), and both reason stores refuse deletion (0051,
+> 0054/0055), so the two sets can differ only by a revocation; a seal failure
+> rolls the row move back; a beat and a manual resume on the same due rows,
+> three runs, produce one send, one withhold seal and no deadlock, the resume
+> winning each time — the door hedges that the other winner was not exercised
+> and expects symmetry from the shared CAS; consenting scenarios are
+> byte-identical to HEAD except the statement counts. **THE DOOR'S FINDINGS,
+> its own:** the drive's revocation window is the STOP window's twin but
+> loop-long — the same class, a longer duration; a residue named, not cured (a
+> not-exists leg on the sending CAS would be the cure if ever wanted); the new
+> no-snapshot refusal is unwitnessed in the maker's module, the door's probe
+> covering it; pre-existing and docketed: any of the driver's five refusals —
+> four before this arc — escapes the sweep, reaches the beat's organ as an
+> error, and because the sweep orders oldest-due first the broken notice heads
+> every later sweep, stranding the campus's held rows until fixed by hand;
+> three statements now run per drive call with nothing due (the door measured
+> a fully-held mint at 43 statements on HEAD and 46 here), an optional
+> one-line guard; the primary-key lookup's ordering after the artifact
+> refusals is honest; a count belt at the drive would catch nothing the stores
+> do not already refuse. **REACH, PLAINER THAN ARC 5 SAID:** the release path
+> has zero production executions until an adapter is passed to the worker's
+> beat (arc 5), and the door verified, by the route table and the worker's
+> organs, that NO writer of a declaration or of its revocation exists in
+> production — the E10.6 surface has readers only; `fix_plan.md` records the
+> affected-person path as a future lawful door, noted and not built (C2-3, per
+> the door), and nothing in FORKS.md or the inventory names the revocation
+> act. A canon promise with no writer: on his desk. The maker's own counts —
+> 342 tests, 22 importers — the door could not re-derive under any definition;
+> the maker had hedged the first as a count it computed. **THE KILLED-GATE
+> PATTERN, MEASURED AS FAR AS IT CAN BE:** this arc's own code gate was the
+> first code gate killed at step 4, verifying, with nothing landed (the files
+> left staged, no branch, no PR); its retry landed clean. Before it, three of
+> the six ledger gates #83 to #93 had been killed the same way on their first
+> run — #85's, #87's and #93's — every retry clean, and none of the six code
+> gates #82 to #92. Measured by each capture file's birth and last write: a
+> killed capture's last write is the web build's finish line, 28 to 31 s in —
+> the next line a successful run prints is the oracle's own header — and its
+> death is not timestamped; the ARC 5 ledger's killed run was born 526 s
+> before its retry, my turn's latency included; the thirteen successful gates
+> #81 to #93 lived 528 to 575 s and this arc's retry 606 s, past the shell
+> tool's documented 600 s maximum: the ceiling candidate is contradicted, not
+> confirmed; the cause is not measured. **ALSO IN THIS LANDING:** F-011's four
+> migration credits read 0070/0073; the #93 records door read the migrations —
+> 0070 added the address column and guards only the state edges, 0071 first
+> refused an endpoint rewrite, 0072 enumerated the whole tuple, 0073
+> generalized it — and all four are struck and amended to 0071–0073. That door
+> said the span occurred twice; the file holds four, and the window's own
+> assertion refused until the count was mine. **WHAT I GOT WRONG:** the ARC 5
+> banner says 297 tests across the 23 modules that import `send.py`, relaying
+> the arc-5 door's defined count — sixteen importers plus seven named
+> neighbours — as if it were the importers; the migration credit I wrote into
+> F-011 was off by one; my first F-011 edit re-matched the text inside its own
+> insertion (a sentinel pass cured it); I asserted a door's count of my own
+> spans; the killed gate's retry guards were first written against the
+> worktree diff, which a staged tree would have failed. Process claims no door
+> can re-derive — doored once; the maker's regression waited for its own end
+> mark — are mine. **NEXT: HOLD.** Every remaining arc waits on him: F-009 and
+> the seating act (4b/4c/4d), F-010, F-011, the ambiguity sweep's number and
+> the L6 widening (D-15), the dead-letter's ceiling and page target (D-16),
+> F-007, F-008, the SMS adapter, and the E10.6 declaration and revocation
+> writers. The ⟢ arc-5 banner below stands; this supersedes it as the pointer.
+
 > **⟢ 2026-09-02 · ARC 5 OF THE BACK HALF LANDED — A STOP RECORDED DURING A HOLD
 > NOW STOPS THE SEND AT RELEASE.** The record's D-24 (F-22), door-upheld in the
 > blind investigation: `notify/send.py::run_send` read each contact's opt-out
