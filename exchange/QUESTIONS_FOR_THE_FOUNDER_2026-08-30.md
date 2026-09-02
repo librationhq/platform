@@ -173,6 +173,8 @@ diverge, and this leg runs the reverse way — the SHIPPING interpreter is the o
 that misses.** So raising CI to 3.14 would not catch it either. **Pinning one
 interpreter removes the DIVERGENCE, not the DEFECT.**
 
+**Ruling (2026-09-02, the founder, final).** Align CI to Python 3.14: `python-version` in the sealed workflow changes by his own hand; the loop prepares the one-line diff and the pins check. One oracle, the production one.
+
 ### Q10 WHAT IS A SECRET?
 
 `crucible/check_census.py` has now cured **twelve** ways a name could be wrong
@@ -243,6 +245,8 @@ nine rounds paid for it:
 > can do from inside this file is choose which guess to enumerate — and tonight I
 > traded two spellings for one word, said so out loud, and did not claim it
 > closed anything."*
+
+**Ruling (2026-09-02, the founder, final).** (d-print): the reporter's `note` and `what` are redacted wherever printed or logged; the deriver is not bounded; the free text stays the mission's irreducible content (F-004).
 
 ---
 
@@ -363,6 +367,8 @@ and not the other.
 of B is borne by the operators who read the queue** — which is your call and not
 this hand's.
 
+**Ruling (2026-09-02, the founder, final).** B: loosen `_EXACT`'s leading anchor as `_STEMS` already lacks a trailing one; accept the false positives; a human reads every hit. (The lane declined to recommend; the recommendation was the loop's, and he took it.)
+
 ---
 
 ## ROUND 6 — ADDED 2026-08-31, AFTER THE REASON-GUARD LANE
@@ -444,6 +450,8 @@ choice**. It was not built.
 them is a house rule about how engineers may write a safety control — **which is
 yours and not this hand's.**
 
+**Ruling (2026-09-02, the founder, final).** (ii) + (i): node enters the Python CI shard by his own hand on the sealed workflow, alongside the 3.14 edit, so the check runs; and the house rule — a guard that cannot run fails closed.
+
 ---
 
 ## ROUND 7 — ADDED 2026-09-01
@@ -515,6 +523,8 @@ is what let it go unexamined for thirteen rounds.
 historical figures.* They are this campaign's evidence. The defect is that they
 are unattributed, not that they are present.
 
+**Ruling (2026-09-02, the founder, final).** A: the artifact behind every number-bearing record is committed or tagged (the proof-anchor pattern); hashes alone are testimony; the historical figures are never deleted. (The lane declined to recommend; the loop's recommendation, taken.)
+
 ---
 
 ## ROUND 8 — ADDED 2026-09-01
@@ -568,3 +578,5 @@ is **the instrument that found those bad cases.** And
 `u7.source_and_timestamp` is worse than dormant: its comparator returns **pass
 for every input, including a real timestamp**, so **100% of its declarations are
 unassertable.** Neither is urgent. Both are named in `fix_plan.md`.
+
+**Ruling (2026-09-02, the founder, final).** Do not widen until the pin the widening would red is re-authored to test the real thing; the `u7.source_and_timestamp` comparator, which passes every input, is fixed regardless as an instrument defect.
