@@ -16,6 +16,31 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-02 · THE MANIFEST BINDS THE TWO DEPLOY SHEETS WHERE THEY LIVE;
+> BOOK II'S STALE MARKER AMENDED — THE FREEZE CAN NOW RUN AT HIS WORD.** Found
+> by the freeze mechanism's maker (PR #104) when it froze a clone of this
+> tree: `crucible/BOOK_0_MANIFEST.md` §2.7 bound `DEPLOY_COUNCIL.md` and
+> `DEPLOY_RUNBOOK.md` at the root, where neither has ever lived — both arrived
+> under `sheets/` in `8a6a2fb` — so `--freeze` refused `BOUND PATH ABSENT` and
+> wrote nothing. Two rows change, nothing else: §2.7's first cell now reads
+> `sheets/DEPLOY_COUNCIL.md`, the bare second name inheriting the directory by
+> §1's reading rule, with the amendment said in the row; §2.8's `not yet
+> written` on `BOOK_II_THE_RATIFIED_DESIGN.md` is struck and amended (the file
+> exists, 133860 bytes at `c69d67b`), the phrase kept out of the amendment so
+> the reading rule cannot read the row as optional. What is bound does not
+> change, only where two bound files are found; the §4 fence and every other
+> row are byte-identical; no sheet was read or written. A quick records door
+> checked the two lines. **THE KILLED-GATE PATTERN, one more:** the
+> hardening's first gate run (PR #106) was killed at step 4 with the three
+> files left staged, the capture stopping at the web build's finish line 29 s
+> in, exactly as the four before it; its retry landed clean at 648 s on the
+> same index tree — five first-run kills now by the captures (the ledgers #85,
+> #87 and #93; the code gates #94 and #106), every retry clean, the cause
+> still unmeasured. **NOW HIS:** the stamp — `bash crucible/boot.sh --freeze`
+> at main, then the two files it wrote landed through the gate as their own
+> commit; by his hand or on his word, the loop asks nothing further. The ⟢
+> freeze-hardening banner below stands; this supersedes it as the pointer.
+
 > **⟢ 2026-09-02 · THE FREEZE HARDENED IN FIVE ROUNDS — EVERY ROUTE ITS DOOR
 > DROVE TO A FALSE GREEN ON A BOUND FILE NOW REFUSES; THE WITNESS CLEANS UP
 > AFTER ITSELF; THE STAMP IS HIS.** The freeze mechanism's door (PR #104)
