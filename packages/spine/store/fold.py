@@ -142,6 +142,23 @@ HUMAN_ACT_LITERALS = frozenset({
     "notice.resolved",         # notify/lifecycle.py — a human ends it
     "correction.issued",       # notify/correction.py — the confession's root
     "restore_reach.resolved",  # notify/restore_reach.py — the last inch
+    # verification.py (ARC 4a, 2026-09-02) — §5.4's verification FLOOR: a
+    # named operator attests that finished work holds, and the card's
+    # resolve axis takes its LAST edge (work_done → verified_resolved).
+    # Seated HUMAN on `claim.ratified`'s own precedent — until a machine
+    # producer exists — and not MIXED: nothing at runtime reads the test's
+    # MIXED set, THIS set is what binds, and the re-door drove an
+    # `_actor`-less staging of either word folding as
+    # `('…','system_job','unattributed')` while both were absent here —
+    # the F5 shape, for the act that ends a card's work, whose only
+    # producer is a human. D-058 does give each word a MACHINE half (a
+    # ride-back default PROMOTES to a sample when the engine finds people
+    # beyond the reporter; a sample is CONFIRMED on the completion floor)
+    # — those are arcs 4b/4c, and the day they land they re-seat these
+    # words with their producer and the evidence, exactly as
+    # `notice.expired` moved under Q-35.
+    "verification.class_selected",
+    "verification.confirmed",
 })
 
 

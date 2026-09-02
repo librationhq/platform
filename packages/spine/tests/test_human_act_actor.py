@@ -155,6 +155,31 @@ MIXED_ACTOR_LITERALS = frozenset({
     # person resolved, system_job when the sweeper expired); `send.py`'s own
     # is always the sweep.
     "delivery.endpoint_suppressed",
+    # ~~ARC 4a (2026-09-02): `verification.py::attest_verification` seals
+    # both with the attesting HUMAN — the first producer either word has
+    # ever had. MIXED, not HUMAN, because the founder's ratified map
+    # (D-058, 2026-07-28) gives each a MACHINE half the sends (arcs
+    # 4b/4c) will perform: a class is SELECTED by the map's per-leaf
+    # default and PROMOTED by the engine ("ride-back defaults PROMOTE to
+    # affected_sample when the engine finds people beyond the reporter;
+    # never auto-demote"), and a sample is CONFIRMED on the completion
+    # floor ("success requires the completion floor and zero unresolved
+    # negative responses"). Seating them HUMAN would make the fold
+    # refuse those ratified machine acts the day they land; 4b/4c may
+    # move them, with the fold's own witness, if the founder rules the
+    # confirmation a human's alone.~~ — **RE-SEATED HUMAN the same day
+    # (the re-door's H2); old words kept because they were half right and
+    # the wrong half is the lesson. D-058 DOES give each word a machine
+    # half — for arcs 4b/4c, which do not exist. TODAY the only producer
+    # is a human, and NOTHING AT RUNTIME READS THIS SET: what binds is
+    # `store/fold.py::HUMAN_ACT_LITERALS`, and with both words absent from
+    # it the door drove an `_actor`-less staging of either folding as
+    # `('…','system_job','unattributed')`, quarantined `[]` — the F5
+    # shape, for the act that ends a card's work. The precedent is
+    # `claim.ratified`: seated HUMAN until a machine producer exists;
+    # 4b/4c re-seat with their producer and evidence. Both words now sit
+    # in the refusing set (`fold.py`) and are named below by a witness
+    # tooth one cannot grow.**
 })
 
 #: **`notify/lifecycle.py`'S LITERALS ARE DERIVED FROM `_ACTS` ITSELF, NEVER
@@ -237,6 +262,15 @@ HUMAN_ACTOR_SITES = {
     # (`{audience_ref, reason, ratified_by}`), not the build's. ONE
     # mention, sealing the discharging human's own name.
     "protect.py": (1, ("protect.obligation_discharged",)),
+    # ARC 4a (2026-09-02): §5.4's verification FLOOR — the operator's
+    # attestation. ONE mention (one `_actor` dict, reused by both seals;
+    # the AST count is the pin), TWO literals: the class selection it
+    # stages itself and the confirmation `commit_action` stages from
+    # REFINEMENT with the same payload actor. ~~Both argued MIXED above.~~
+    # **Both seated HUMAN (the re-door's H2, 2026-09-02; MIXED's struck
+    # block says why).**
+    "verification.py": (1, ("verification.class_selected",
+                            "verification.confirmed")),
     "workorder/store.py": (1, ("workorder.linked",)),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # `store/fold.py` is the refusal itself — the one site that ASKS the
@@ -323,6 +357,18 @@ _HUMAN_ACT_PAYLOADS = {
         "page_id": "00000000-0000-4000-8000-000000000a9e",
         "subject_kind": "escalation_task",
         "subject_id": "00000000-0000-4000-8000-000000000a5c"},
+    # ARC 4a (2026-09-02): §5.4's verification FLOOR, shaped as
+    # `verification.py::attest_verification` seals it — the class chosen
+    # (the map's own for this leaf, so no `override` block) and the edge's
+    # confirmation `commit_action` stages from REFINEMENT.
+    "verification.class_selected": {
+        "class": "operator_attestation", "leaf": "utility.fuel_gas",
+        "reason_code": "effect_requires_instrumented_or_regulated_test",
+        "evidence": "regulated pressure test passed; utility cleared service",
+        "actor": "dean-rivera"},
+    "verification.confirmed": {
+        "class": "operator_attestation", "leaf": "utility.fuel_gas",
+        "reason_code": "effect_requires_instrumented_or_regulated_test"},
 }
 
 
@@ -550,6 +596,32 @@ class HumanActActor(unittest.TestCase):
             "a classified literal is not in 0002's closed table — a literal "
             "not in that table does not exist (X-16), so the fold would be "
             "refusing rows over a word nothing can seal")
+
+    # ── 3c · THE TWO WORDS ARC 4a SEATED, NAMED (the re-door's H2) ───────
+    def test_the_VERIFICATION_words_are_REFUSED_without_their_human_BY_NAME(
+            self):
+        """Tooth one iterates the set, so DROPPING a member does not redden
+        a leg — its own docstring measured that. This names the two words
+        arc 4a seated, so dropping either from `HUMAN_ACT_LITERALS` reddens
+        HERE: an `_actor`-less staging of the act that ends a card's work
+        is QUARANTINED, never folded as `('…','system_job','unattributed')`
+        — the shape the re-door drove against the MIXED seating."""
+        for literal in ("verification.class_selected",
+                        "verification.confirmed"):
+            with self.subTest(literal=literal):
+                card = self._card()
+                self._stage(card, literal, _HUMAN_ACT_PAYLOADS[literal])
+                self.assertEqual(
+                    fold_staging(self.conn, tenant_id=T),
+                    {"sealed": 0, "quarantined": 1},
+                    f"{literal} folded with no human behind it — finished "
+                    "work vouched for by a machine")
+                self.assertEqual(self._sealed(card), [])
+                self.assertEqual(
+                    self._q("SELECT reason FROM spine.staging_quarantine "
+                            "WHERE tenant_id=%s ORDER BY created_at DESC "
+                            "LIMIT 1", T)[0][0],
+                    f"human-act literal without its human: {literal}")
 
     # ── 4 · A BLANK REF IS NOT A HUMAN ───────────────────────────────────
     def test_a_BLANK_human_ref_is_REFUSED_like_a_MISSING_one(self):

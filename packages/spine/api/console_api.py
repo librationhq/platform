@@ -107,7 +107,8 @@ answer a PAGE or hand out the WORK — and then no lawful way to REDIRECT it or
 close an absent colleague's ack.**
 `POST /notices/{id}/reject` was the sixth council's ruling (2026-08-14):
 *"refusal is signing's EQUAL"*. **~~TWENTY, MEASURED 2026-08-29~~
-TWENTY-TWO, RE-MEASURED 2026-08-30** (by counting `^@router.post(` lines,
+~~TWENTY-TWO, RE-MEASURED 2026-08-30~~ TWENTY-THREE, RE-MEASURED
+2026-09-02** (by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
 remembered) off the
@@ -123,7 +124,10 @@ dispatcher's own on-behalf close) · **notice-resolve · audience-discharge**
 (THE LAST MILE, 2026-08-30, his *"close the loop before deploying it"* —
 the third and second of `terminals_unblocked`'s four holds; `resolve_notice`
 had been written at D6 and called by nothing since, and
-`protect.obligation_discharged` had no performer ANYWHERE) — every
+`protect.obligation_discharged` had no performer ANYWHERE) ·
+**attest-verification** (ARC 4a, 2026-09-02 — §5.4's verification
+FLOOR and the loop's first true ending: `resolve_verified` had no caller
+and no `verification.*` word had a producer) — every
 `@router.post` on this router, every one behind
 `Depends(require_operator)`, and nothing else.
 
@@ -218,6 +222,7 @@ from packages.spine.understand.health_store import (
 from packages.spine.understand.router import PROVIDERS
 from packages.spine.understand.spend import (spend_ceiling_reached,
                                              spend_this_month_usd)
+from packages.spine.verification import attest_verification
 
 router = APIRouter(prefix="/api/console", tags=["console"])
 
@@ -3077,3 +3082,97 @@ def console_acknowledge_on_behalf(
             "state": "assignee_acknowledged",
             "acknowledged_by": operator.handle,
             "on_behalf_of": closed_for}
+
+
+class AttestIn(BaseModel):
+    """The attestation body — the act's facts and NOTHING else.
+
+    **THE ATTESTOR IS NOT HERE AND CANNOT BE** (`extra="forbid"` → 422, the
+    family's law): the name on the seal is the session's witnessed
+    operator, and a body that could name one would let a cookie-holder
+    vouch for finished work in a colleague's name — the F5 harm, on the
+    one seal that ends a card's work. `reason_code` is one of the six
+    ratified codes the STORE reads from `spine.verification_params` (a
+    code outside them → 409 in the store's sentence, naming the six).
+    `evidence` is the operator's typed line, held to the `ResolveIn`
+    family's plain-line edge and sealed as typed. `override_reason` is
+    REQUIRED by the store when the map verifies the card's leaf by a
+    person-facing class (attesting it is a recorded WEAKENING, D-058) and
+    REFUSED when the map already attests it; this edge only keeps it one
+    plain line.
+    """
+    model_config = ConfigDict(extra="forbid")
+    reason_code: str = Field(min_length=1, max_length=64)
+    evidence: str = Field(min_length=1, max_length=2000)
+    override_reason: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("evidence", "override_reason")
+    @classmethod
+    def _plain(cls, v):
+        return v if v is None else _a_reason_is_one_plain_line(v)
+
+
+@router.post("/cards/{card_id}/attest-verification")
+def console_attest_verification(
+    card_id: uuid.UUID, body: AttestIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED OPERATOR ATTESTS THE WORK, AND THE CARD REACHES
+    `verified_resolved` FOR THE FIRST TIME** (§5.4's verification FLOOR;
+    arc 4a of the back half, 2026-09-02). `packages/spine/verification.py::
+    attest_verification` is the store — the first reader of the founder's
+    ratified verification map (0005, D-058) and the first producer of any
+    `verification.*` word — and this is its door.
+
+    ONE transaction, card lock FOR UPDATE first: the reason code is checked
+    against the six `verification_params` rows (data, never a Python set),
+    the card's ratified leaf is read off its chain and its class off the
+    map, `verification.class_selected` seals `{class, leaf, reason_code,
+    evidence, actor}` — plus `{old, new, actor, reason, evidence}` when the
+    map's class was a person-facing one and this act WEAKENS it to the
+    floor, which the store refuses without the operator's typed
+    `override_reason` — and the statespec's own engine moves
+    `work_done → verified_resolved`, sealing `verification.confirmed`.
+
+    **WHAT THIS DOOR DOES NOT KNOW, said at the store at length:** whether
+    a person COULD have been asked. §5.4's *never the default where a
+    person can be asked* waits on the ride-back and sample sends (arcs
+    4b/4c; F-009 on the founder's desk). The reason code carries the why;
+    the weakening is recorded; nothing here pretends to a reachability
+    fact it cannot read.
+
+    The refusals: no session → 401; a body naming the attestor, missing a
+    fact, or carrying a control character → 422 at the model; an invisible
+    evidence line or override reason → 422 beneath it, with words; a card
+    this seat cannot see → 404 FLAT (`_FLAT_MISS`); everything the store
+    refuses → 409 carrying its own sentence — a card not at
+    `('active', 'work_done')`, a reason code outside the six, `unknown` or
+    an unratified leaf, a weakening with no override reason, an override
+    reason where the map's class is already the floor.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.evidence):
+        raise HTTPException(
+            status_code=422,
+            detail=("an attestation carries its evidence — what was tested, "
+                    "how, and what was observed; a line nobody can see is "
+                    "the paperwork §5.4 says never mints verified_resolved"))
+    if (body.override_reason is not None
+            and not has_visible_character(body.override_reason)):
+        raise HTTPException(
+            status_code=422,
+            detail=("an override reason, when given, is a line a person can "
+                    "read — it is the record of why a person-facing class "
+                    "was weakened to the floor"))
+    with _conn() as conn:
+        try:
+            return attest_verification(
+                conn, tenant_id=tenant_id, card_id=str(card_id),
+                actor_ref=operator.handle, reason_code=body.reason_code,
+                evidence=body.evidence,
+                override_reason=body.override_reason)
+        except LookupError:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS) from None
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None

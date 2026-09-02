@@ -316,7 +316,9 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
     `resolve_work_done` (`in_progress → work_done`) in the same
     transaction as the `workorder.closed` seal — `work_done` ONLY,
     never `verified_resolved`: verification is the card's own, and
-    `resolve_verified` has no caller. Recorded for a card at
+    ~~`resolve_verified` has no caller~~ **`resolve_verified` is fired by
+    `verification.py::attest_verification` (arc 4a, 2026-09-02) — a named
+    operator's attestation, never this projection**. Recorded for a card at
     `('active', 'acknowledged')` — a fast job that closed between
     polls, no `in_progress` ever polled — it walks through:
     `resolve_start`, then `resolve_work_done`, each guard holding in
