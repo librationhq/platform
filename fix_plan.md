@@ -16,6 +16,58 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-02 · RULING ② CORRECTED — BOOK V §7 RE-RANKED AGAINST THE ELEVEN
+> DRIVES; ITS DEAD CITES REPAIRED; THE SECOND §7 IS NOW §9. THE FREEZE FOLLOWS
+> AS ITS OWN ARC; THE STAMP IS HIS.** His ruling ② of 2026-09-01 (correct §7,
+> then freeze) and his ruling 18 of 2026-09-02 (he stamps after a door
+> confirms, in the landing after). A records maker built the correction in
+> `crucible/BOOK_V_THE_GAP_LIST.md` and a records door checked it, maker never
+> checker: the first §7 table stands whole, its row 1 (CI fails open on a
+> missing gate) annotated FALSE AT HEAD —
+> `evals/run_evals.py::run_command_list` sets its flag false on a missing
+> gate, amended 2026-08-19 (D-39); beneath it a dated block re-ranks the
+> fifteen rows against the eleven drives of ADJ-3 (a drive being one labelled
+> verdict paragraph in
+> `exchange/blind-investigation-2026-09-01/phase3-verdicts.md` § ADJ-3, the
+> maker's definition and the door's re-count, eleven, of which only V-O01
+> touches a §7 row, so the block also reads the record's §2 driven docket and
+> the book's own dated sources and says so) with each row's standing
+> (CONFIRMED, FALSE AT HEAD, CURED or OPEN, with the D-number that says so)
+> and its ranking inputs stated, severity × how quickly a probe settles it,
+> the book's own product; the thirty removed lines each re-stated struck or
+> extended beside their amendment; every cite in both §7 sections and the
+> eighteen `Where`-target blocks opened by the door for SUPPORT, not
+> resolution alone; thirteen new checker-graded anchors OK by the door's count
+> (twelve distinct phrases; the maker's first fifteen had folded in two
+> pre-existing lines); `check_cites.py` AMBER 25 before and after, its
+> twenty-four legacy tokens the same set, thirteen of them untouched cites
+> outside the targets, plus V-O12's dead `lexicon.ts` cite, all docketed; two
+> dead cites that sit on his ⚑-marked lines amended beneath the line with the
+> line byte-identical — the door refused once for those two, then passed the
+> delta (two lines and one clause, nothing else changed by diff against the
+> sha it had refused); the second section numbered §7 is renumbered §9 by
+> strike-and-amend with its reason beneath, no cross-reference to it having
+> existed (the maker's grep, the door's re-grep); his marks unmoved, 14 ⌁ and
+> 9 ⚑ on 23 lines before and after (the maker's count, the door's re-count).
+> **A DEVIATION, DISCLOSED AS HIS TO STRIKE:** the maker unranked old rows 2,
+> 9 and 13 (the signed words move, cured per the book's own V-U02 ✅ and D-102;
+> web zero CI, false at HEAD per the workflow's `web-tests` job; the FX-7
+> onset, closed by measurement per DECISIONS D-135) on the book's own sources
+> rather than on a 2026-09-01 drive; the door ruled the deviation sound,
+> ranking three rows the book itself marks closed being the defect the ruling
+> names; the revert is a three-cell change, his call. One cite the door could
+> not open sits under `sheets/` (`DEPLOY_RUNBOOK.md`), so the maker's support
+> verdict on it is the maker's alone. **THE FREEZE, NEXT AS ITS OWN ARC:**
+> `crucible/boot.sh` holds `CRUCIBLE_TIP` as a literal inside itself and its
+> act 1 refuses unless HEAD equals it, so as written the boot can pass at no
+> commit, and its act 2 is a sketch — the #97 door's finding, verified by
+> read, recorded in `exchange/PROGRAM_2026-09-02.md`; a mechanism arc makes
+> the check self-consistent (the tip an ancestor of HEAD, nothing bound moved
+> since it, the manifest's own hashes) and gives the boot `--verify` and
+> `--freeze`, doored by a witness that fails seven ways; then the stamp is
+> his, by his hand on `--freeze` at main landed through the gate, or by his
+> word. The ⟢ drafts banner below stands; this supersedes it as the pointer.
+
 > **⟢ 2026-09-02 · THE DRAFTS FOR HIS RATIFICATION AND THE DAY'S INSTRUMENTS,
 > MOVED FROM THE SCRATCHPAD INTO THE RECORD.** The scratchpad does not survive
 > a session roll, and today's inputs for his hand were sitting in it. Landed
