@@ -69,8 +69,17 @@ because it falsifies the discipline itself, not just an instance.
 **CI.** `.github/workflows/ai-code-gates.yml` is 1,961 bytes, runs three
 gates, has a no-op advisory review job, and **fails open on a missing gate.**
 Everything the prose promises is enforced locally by convention and by one
-Python file whose error path is `continue` (`evals/run_evals.py:159-161`).
+Python file whose error path is `continue` (~~`evals/run_evals.py:159-161`~~
+`evals/run_evals.py::run_command_list`; CITE AMENDED 2026-09-02 — those lines
+now sit inside `GATE_CHECK_WAIVERS`).
 See **V-O01**.
+
+**ANNOTATED 2026-09-02 (ruling ②; the record's D-39): the "fails open" sentence
+above is FALSE AT HEAD.** `run_command_list` was amended 2026-08-19 (its own
+comment: *"AMENDED 2026-08-19 by the founder's written amendment (v1.21)"*): the
+`except FileNotFoundError:` branch now sets `ok = False` and prints *"command not
+found — a missing gate is a FAILURE, not a skip"*. The words above stand as the
+record of what was true when written; V-O01 carries the dated correction.
 
 ### 0.4 Severity, as this house uses it
 
@@ -126,7 +135,9 @@ uniquely positioned to break.*
 ### V-D01 · THE MIND HAS NEVER MET A LIVE MODEL
 
 **WHAT IT IS** No production or witness path in this repository has ever
-called a real model. `corpus_harness.py:884-891` raises `Unconfigured` —
+called a real model. ~~`corpus_harness.py:884-891`~~ `corpus_harness.py::grade_live`
+(CITE AMENDED 2026-09-02: the lines now hold U7 turn-anchor rules; the text moved
+into `grade_live`) raises `Unconfigured` —
 *"ANTHROPIC_API_KEY is … ABSENT. That key is the ONE thing between this
 corpus and a graded mind."* A socket-level tripwire in `tests/__init__`
 guarantees it: **the full oracle is its evidence — zero egress with the guard
@@ -147,8 +158,12 @@ When it emits an `entity_ref` that is lexically valid and semantically
 invented? The U3 arm and the U8 echo verifier exist precisely because we
 predicted those — **test whether the predictions are the right ones.**
 
-**SOURCE** `packages/spine/tests/corpus_harness.py:41-46`, `:884-891` ·
-`fix_plan.md` D-086 · "corpus and a graded mind," ·
+**SOURCE** ~~`packages/spine/tests/corpus_harness.py:41-46`~~
+`corpus_harness.py`, module docstring (*"What it CANNOT prove, said plainly"*),
+~~`:884-891`~~ `corpus_harness.py::grade_live` (CITES AMENDED 2026-09-02: both
+ranges resolve, both texts moved) ·
+`fix_plan.md` D-086 · "corpus and a graded mind," (resolves in D-086 and
+supports; written twice at HEAD, one suffices) ·
 `fix_plan.md` D-086 · "corpus and a graded mind,".
 
 ---
@@ -216,7 +231,11 @@ where it does not reach.
 > D-084's own accounting — 62 AUTHORED / 40 COUNTING against the 824** (u1
 > 21/128 · u2 3/80 · u4 4/80 · u6 6/72 · u7 6/96; `fix_plan.md` D-084 ·
 > *"62 cases authored, 40 counting against the ratified 824"*). The
-> test pin still says 48 (`test_corpus.py:72`, moved 47 → 48 by ratification);
+> test pin still says 48 (~~`test_corpus.py:72`~~ `test_corpus.py`'s
+> `AUTHORED_AGAINST_824`, moved 47 → 48 by ratification — CITE AMENDED 2026-09-02:
+> at HEAD the pin reads `AUTHORED_AGAINST_824 = 157` and `CASES_ON_DISK = 179`,
+> its own trailing comment recording 48 → 160 on 2026-08-29, tranche 2; the
+> comment's 160 and the value's 157 are not reconciled here);
 > the campaign counts by its own strata law, and the stricter number is the
 > headline.
 
@@ -234,8 +253,11 @@ where it does not reach.
 | `golden/aspen_elevator.json` | 1 |
 
 Pins: `CASES_ON_DISK = 62`, `AUTHORED_AGAINST_824 = 47`
-(`test_corpus.py:65-66`). The ratified floor is **824** (`RATIFIED_TOTAL`,
-`corpus_harness.py:192`), allocated 728 U-step + 96 composer across nine step
+(~~`test_corpus.py:65-66`~~ `test_corpus.py`, the two pin constants by name — CITE
+AMENDED 2026-09-02: those lines now hold the pins' commentary, and the values have
+moved, see the 2026-09-02 note above). The ratified floor is **824** (`RATIFIED_TOTAL`,
+~~`corpus_harness.py:192`~~ `corpus_harness.py`, the constant by name — CITE
+AMENDED 2026-09-02: that line now sits inside `RATIFIED_STRATA`), allocated 728 U-step + 96 composer across nine step
 floors over ~40 strata. **777 cases are unwritten.** **36 of 49 ratified
 strata sit at ZERO, printed BY NAME** — the remaining distance is a number,
 never implied-done.
@@ -256,7 +278,11 @@ TOLERANCE cross-map**, which is explicitly the build's own judgment (see
 V-F03).
 
 **SOURCE** `packages/spine/tests/test_corpus.py:54-66` ·
-`corpus_harness.py:186-201` · `fix_plan.md:626-643`, `:508-513`.
+~~`corpus_harness.py:186-201`~~ `corpus_harness.py`, `RATIFIED_STRATA` and
+`RATIFIED_TOTAL` (CITE AMENDED 2026-09-02: the range now lands mid-table) ·
+~~`fix_plan.md:626-643`~~ `fix_plan.md` D-084 · "printed BY NAME — the remaining distance is a number" ·
+~~`:508-513`~~ `fix_plan.md` D-086 · "Count 40 → 47 of 824"
+(CITES AMENDED 2026-09-02, ruling ②).
 
 ---
 
@@ -302,7 +328,10 @@ P0 pauses the campaign.
 **The trigger has been read three different ways across the record, and they
 are not the same moment:**
 
-1. **Shadow** — F-003's original trigger (`ARCHITECTURE.md:1857,1859`).
+1. **Shadow** — F-003's original trigger (~~`ARCHITECTURE.md:1857,1859`~~
+   `ARCHITECTURE.md` §7 · The trust fabric, the activation table's *First real
+   campus, shadow* and *First real send* rows — CITE AMENDED 2026-09-02: the lines
+   now hold the KEK / dedicated-DB paragraph).
 2. **The Phase-1 signing-key ceremony** — D-048.4 seated the *class* (a senior
    technical peer under NDA) *before* the ceremony, because the item-3
    second-control need arrives there.
@@ -310,7 +339,8 @@ are not the same moment:**
    (`DEPLOY_RUNBOOK.md:20-50`), which says Gate A (fictional-data staging,
    production-grade infra, real spend, real TLS) **likely does not trigger it**.
 
-**A live inconsistency, additionally:** `ARCHITECTURE.md:1858` lists
+**A live inconsistency, additionally:** ~~`ARCHITECTURE.md:1858`~~ `ARCHITECTURE.md`
+§7's activation table, the *First paying institution* row (CITE AMENDED 2026-09-02) lists
 *"Executor for `1_Truth/` named"* as owed at first paying institution with the
 same P0 clause, while `3_Engineering.md` §18 still shows that row
 `⚠ pre-trigger`. Consistent (the trigger has not fired), but both lines must
@@ -340,8 +370,13 @@ harm path from Gate A — real spend, real TLS, real DNS, a real AWS account
 under one person's keys, with an unwitnessed sole operator — the reading is
 wrong and the seat is owed now.
 
-**SOURCE** `3_Engineering.md` E16.7 (L573-575), §18 (L1789-1790) ·
-`ARCHITECTURE.md:1857-1859` · `DEPLOY_RUNBOOK.md:20-55` ·
+**SOURCE** `3_Engineering.md` E16.7 ~~(L573-575)~~, §18 ~~(L1789-1790)~~ (CITES
+AMENDED 2026-09-02: both spans moved — E16.7(3) and the §18 Registry's three
+⚠ pre-trigger rows are cited by section, and the Registry still shows the witness
+row ⚠ pre-trigger) ·
+~~`ARCHITECTURE.md:1857-1859`~~ `ARCHITECTURE.md` §7 · The trust fabric, the
+activation table · `DEPLOY_RUNBOOK.md:20-55` (resolves as `sheets/DEPLOY_RUNBOOK.md`
+and supports) ·
 `DECISIONS.md` D-048.4 · Book IV F-P21, F-A05.
 
 ---
@@ -359,16 +394,24 @@ in the report and are not evidence of anything.**
 delete the exact production line a guard's own name claims to hold. **The
 repo's own record contains one that survived a full oracle**: twelve triggers
 downgraded `ENABLE ALWAYS` → `ENABLE` in migration 0006 and eleven others,
-and **the FULL ORACLE returned GREEN** (`test_schema_immutability.py:229-240`).
+and **the FULL ORACLE returned GREEN** (~~`test_schema_immutability.py:229-240`~~
+`test_schema_immutability.py::test_the_INSERT_ONLY_REFUSAL_SURVIVES_REPLICA_MODE`,
+its docstring — CITE AMENDED 2026-09-02: the lines now hold the class SQL and
+`ImmutableAtRest.setUpClass`).
 That class is documented, not closed.
 
-**SOURCE** `fix_plan.md:1113-1116` · `test_schema_immutability.py:229-240`.
+**SOURCE** ~~`fix_plan.md:1113-1116`~~ `fix_plan.md` C4-4 · "THE HONEST BOUNDARY: 71 of 74 hunts came back RED" ·
+~~`test_schema_immutability.py:229-240`~~
+`test_schema_immutability.py::test_the_INSERT_ONLY_REFUSAL_SURVIVES_REPLICA_MODE`
+(CITES AMENDED 2026-09-02, ruling ②).
 
 ---
 
 ### V-D08 · THE TRIPWIRE LEXICON IS AN ENUMERABLE PHRASE LIST, IN TWO LANGUAGES
 
-**WHAT IT IS** `intake/tripwire.py:16` — `TRIPWIRE_VERSION = "v1.5"`. Its own
+**WHAT IT IS** ~~`intake/tripwire.py:16`~~ `intake/tripwire.py`, `TRIPWIRE_VERSION`
+(CITE AMENDED 2026-09-02: the constant now sits below its version history) —
+`TRIPWIRE_VERSION = "v1.5"`, still, at HEAD. Its own
 docstring: *"Gating leaks BY CONSTRUCTION: it covers the inflections listed
 and no others, so this list is never 'done' — it widens at every touch, and a
 cheap recall gain always beats carrying a known miss."* **English + Spanish
@@ -392,6 +435,13 @@ commits to *"campus top-3 languages minimum"*.
 
 **SOURCE** `packages/spine/intake/tripwire.py:16-37` ·
 `ARCHITECTURE.md:276-278`.
+
+**DRIVEN 2026-09-01 — CONFIRMED, SHARPENED (the record's D-02; ADJ-2 CD-5).**
+`tripwire_hit` is False for `911 / SOS / EMERGENCY / URGENT / HELP` (v1.5) and
+True only for lexicon stems; no self-harm and no sexual-violence category exists
+anywhere accessible (the sealed corpus was not opened — the record's own caveat).
+Ruled 2026-09-02 (ruling 9): both categories enter the taxonomy in a new
+release, stems his to ratify. See §7's re-rank (new #2).
 
 ---
 
@@ -607,8 +657,11 @@ before the crucible:
 - **A31 · §11-A31's layout half.** The wording half closed at A44 after two
   months; **the layout half is explicitly open.**
 
-**SOURCE** `fix_plan.md:613-624` · `fix_plan.md:549-551` ·
-`fix_plan.md:516-518` · `A44_PANEL_SENTENCES_2.md:9-10`.
+**SOURCE** ~~`fix_plan.md:613-624`~~ `fix_plan.md` D-086 · "sweep still lacks `-v`" ·
+~~`fix_plan.md:549-551`~~ `fix_plan.md` D-086 · "the drift guard pins COHERENCE not AUTHORSHIP" ·
+~~`fix_plan.md:516-518`~~ `fix_plan.md` D-086 · "layout half explicitly open"
+(CITES AMENDED 2026-09-02, ruling ②) · `A44_PANEL_SENTENCES_2.md:9-10` (resolves
+and supports).
 
 ### V-F19 · The clock tells; it gives no lever (opened 2026-08-29, ratified)
 
@@ -765,6 +818,7 @@ count, an owner, an expiry and a state.
 
 **WHAT IT IS** `notify/compose.py:30-43`, `⚑`, verbatim (current text, read at
 this tip):
+**Amended 2026-09-02 (ruling ②; door finding):** the cite above no longer resolves to that text — at HEAD `notify/compose.py:30-43` reads the D-086 *"THAT PARAGRAPH'S DEBT IS PAID — D-086 PIECE 2"* paragraph, and the quoted words *"HALF OF THAT PARAGRAPH"* occur nowhere in the file (grep, 0 hits); the passage that carried them is superseded by the module docstring's D-086 PIECE 2 note; the marked line above stands as his record of what was read at that tip.
 
 > **⚑ HALF OF THAT PARAGRAPH IS NOW OUT OF DATE, AND THE HALF THAT MATTERS IS
 > NOT.** As of 0103 and D-086 piece 1, `spine.notices` DOES carry content — as
@@ -786,8 +840,16 @@ its slots, confirm the signature still verifies, confirm nothing in the
 approval chain notices. Then check whether the immutability-after-approval
 rule D-086 piece 2 names exists anywhere yet. (It does not.)
 
-**SOURCE** `packages/spine/notify/compose.py:30-43` ·
-`db/migrations/0103_*.sql:357-359` · `fix_plan.md:372-378`.
+**SOURCE** ~~`packages/spine/notify/compose.py:30-43`~~
+`packages/spine/notify/compose.py`, module docstring, its flagged paragraph (CITE
+AMENDED 2026-09-02: the lines resolve but the text moved on — at HEAD they read
+*"THAT PARAGRAPH'S DEBT IS PAID — D-086 PIECE 2"*; the paragraph quoted above is
+the pre-D-102 text, kept as the record) ·
+~~`db/migrations/0103_*.sql:357-359`~~ `db/migrations/0103_*.sql`, the
+`ALTER TABLE spine.notices ADD COLUMN template_release …` statement (CITE AMENDED
+2026-09-02: the cited lines no longer hold it) ·
+~~`fix_plan.md:372-378`~~ `fix_plan.md` D-086 · "(2) THE BINDING: CONTENT ENTERS THE SIGNED ARTIFACT"
+(CITE AMENDED 2026-09-02, ruling ②).
 
 ---
 
@@ -836,13 +898,15 @@ consumed.
 reachable by rule composition alone." Today nothing enforces it.** Construct a
 graph release where a doubt margin composes to the whole campus and confirm
 nothing parks it. Then check the near-miss the record already documents:
-`expand.py:465-477` — *"THIS IS NOT §5.6's 'DOUBT-EXPANSION CEILING' …
+~~`expand.py:465-477`~~ `expand.py::expand` (CITE AMENDED 2026-09-02: the lines now hold the `Expansion(...)` return; the comment moved) — *"THIS IS NOT §5.6's 'DOUBT-EXPANSION CEILING' …
 Under the law's name they …"* — an unrelated cap was almost filed under the
 ratified ceiling's name.
 
 **SOURCE** `packages/spine/criteria/people.py:786-798` ·
 `packages/spine/notify/draft.py:8`, `:165-166` ·
-`packages/spine/criteria/expand.py:465-477`.
+~~`packages/spine/criteria/expand.py:465-477`~~ `packages/spine/criteria/expand.py::expand`,
+the comment opening *THIS IS NOT §5.6's "DOUBT-EXPANSION CEILING"* (CITE AMENDED
+2026-09-02; the other three resolve and support).
 
 ---
 
@@ -874,7 +938,17 @@ quarantines, or vice versa? The record contains one such class already (an
 report would COMMIT while its `report.received` seal quarantined **forever**).
 
 **SOURCE** `db/migrations/0100_*.sql:64-87` · `0101_*.sql:51-70` ·
-`fix_plan.md:1040-1087` · `fix_plan.md:281-294`.
+~~`fix_plan.md:1040-1087`~~ `fix_plan.md` C4-4 · "There is smoke in the east stairwell" ·
+~~`fix_plan.md:281-294`~~ `fix_plan.md` D-082 · "passes WHITESPACE (truthy), and both intake surfaces accept"
+(CITES AMENDED 2026-09-02, ruling ②; the two migration cites resolve and support).
+
+**DRIVEN 2026-09-01 — CONFIRMED, GRAVER (the record's D-01; ADJ-2 F-01).** The
+class this block names has a second, wholly-lost path: at role `spine_app` the
+opportunistic drain inside `submit_report` raises `InsufficientPrivilege 42501`
+before the arrival persists and the whole transaction rolls back — deltas
+`reports 0 / overflow 0 / quarantine 0`; `test_access_matrix` asserts
+`DELETE=False` and passes green. Latent today (ships as superuser); arms on the
+Gate-A `spine_app` swap. See §7's re-rank (new #1).
 
 ---
 
@@ -885,9 +959,19 @@ to claim reconciliation, and the F5 door measured that no path exists:
 `paged_at` stays NULL (**no pager is wired to this process**) … a
 fold-quarantined row is PRESERVED and VISIBLE and terminal at the surface: an
 operator can read it and judge it, **and has no act to perform on it**."*
+**Amended 2026-09-02 (ruling ②; door finding):** the cite above no longer resolves to that text — at HEAD `store/fold.py:102-115` holds the fold's event-literal list; the reconciliation docstring lives in `store/fold.py::fold_staging`, which now strikes *"no pager is wired to this process"* and reads *"THE PAGER WIRE LANDED 2026-08-28"* (the SUPERSEDED IN PART note below); the marked line above stands as his record of what was read at that tip.
 Independently: restore-reach flag (4) — *"the high-need 'page' is a MARK (no
 paging channel exists anywhere — measured; §8.4 promises honest visibility,
 never a pretended NOC)."*
+
+**SUPERSEDED IN PART AT THE SOURCE — annotated 2026-09-02 (ruling ②).** The quoted
+docstring has since struck its own clause: at HEAD `packages/spine/store/fold.py::fold_staging`'s
+docstring strikes *"`paged_at` stays NULL (no pager is wired to this process)"* and
+continues *"THE PAGER WIRE LANDED 2026-08-28 (the page lane, `paging.py`, under his
+rulings)"* — and keeps the other half: *"a named human still has no act to perform
+ON it"*; the re-staging route stays owed. The record's D-23 (door-upheld 2026-09-01)
+bounds the cure: the page lane's outbound half is *"a row + a seal on
+`channel='seam'`, no channel behind it"*. See §7's re-rank (new #4).
 
 **WHY IT IS OPEN** OWED, named. The reconciliation path — the pager wire plus
 a route by which a named human can re-stage a refused human-act row with its
@@ -897,8 +981,14 @@ named as a ruling.**
 **ATTACK** Every "and pages" in the architecture is currently a mark on a row.
 Enumerate them and check which surfaces claim otherwise.
 
-**SOURCE** `packages/spine/store/fold.py:102-115` · `fix_plan.md:10993-10995`
-· `fix_plan.md:303-309`.
+**SOURCE** ~~`packages/spine/store/fold.py:102-115`~~
+`packages/spine/store/fold.py::fold_staging`, docstring (CITE AMENDED 2026-09-02:
+the span now holds the fold's event-literal list) ·
+~~`fix_plan.md:10993-10995`~~ `fix_plan.md` § *Queue (E19.5)* · *RESTORE-REACH'S
+SEVEN FLAGS (2026-08-12)*, flag (4) (CITE AMENDED 2026-09-02: the passage lives in
+the ledger's Queue section inside no banner, so it takes no D-anchor and
+`check_cites.py` does not see it)
+· ~~`fix_plan.md:303-309`~~ `fix_plan.md` D-082 · "who may attribute an act after the fact".
 
 ---
 
@@ -923,6 +1013,12 @@ nothing.)
 
 **SOURCE** `packages/spine/notify/restore_reach.py:55-68`.
 
+**DRIVEN 2026-09-01 — CONFIRMED (the record's D-15; ADJ-2 CD-4).**
+`outcome_ambiguous` is a terminal with edges in and none out; `mark_ambiguous` has
+no heartbeat caller (`worker.py` says so). Ruled 2026-09-02 (ruling 4): its
+`older_than_seconds` is one of the two numbers he sets once a provider's timeouts
+are known. See §7's re-rank (new #4).
+
 ---
 
 ### V-U07 · SEC-5 IS OPEN, AND THE PRIORITY ORDER CONCENTRATES THE ATTACK
@@ -940,6 +1036,13 @@ human desk.** This is the most directly exploitable design property found in
 the sweep. Combine with V-D08: the lexicon is enumerable from source.
 
 **SOURCE** `packages/spine/intake/damper.py:31-41`.
+
+**DRIVEN 2026-09-01 — CONFIRMED at HEAD (the record's D-04; ADJ-2 SF-2).** Through
+the shipped `drain_tick`: a sustained tripwire-seeded flood starved a genuine
+`normal` report 0 of 12 windows; an identical-volume normal-worded flood drained
+it at window 0 — `_CLAIM_SQL` orders by priority, then age. Ruled 2026-09-02
+(ruling 3): age-bounding the claim query is in the front-door lane. See §7's
+re-rank (new #3).
 
 ---
 
@@ -1022,7 +1125,10 @@ prices the storm it exists for.
 
 ### V-M02 · A bcrypt-skip timing oracle, scoped rather than fixed
 
-`api/session.py:548-559`: *"`crypt()` runs only for a row that already matched
+~~`api/session.py:548-559`~~ `api/session.py::login`, its docstring's *ANTI-ORACLE*
+paragraph (CITE AMENDED 2026-09-02: the lines now hold `LoginIn` / `WhoAmI`; the
+text moved, and at HEAD continues past the flag with *"IT DID NOT, AND THE SHAPE IS
+WHY"* — the SSO crossing did not reintroduce the oracle): *"`crypt()` runs only for a row that already matched
 handle+active, so an **unknown handle skips bcrypt and answers ~6-10ms
 faster**: the *latency* still distinguishes a real seat from a phantom … which
 is why the fix is this honest scope + the flag (§11) rather than constant-work
@@ -1031,13 +1137,25 @@ reintroduce a skip-work-on-unknown-subject timing oracle.**"*
 
 ### V-M03 · Any tenant-less session can read AND WRITE global freeze episodes
 
-`db/apply_harness.py:115-133`: the fail-closed law *"no context sees NOTHING"*
+`db/apply_harness.py:115-133` (CITE WIDENED 2026-09-02: the *"ONE exception"*
+sentence sits in the same `#:` block just past the range, immediately above
+`GLOBAL_EPISODE_POLICY`; the INSERT sentence is inside it): the fail-closed law *"no context sees NOTHING"*
 has **exactly ONE exception in the system: a connection that has set no tenant
 can read the GLOBAL episodes, and write them."* And: *"this policy lets ANY
 campus's session INSERT a tenant-NULL episode — a platform-freeze record
 naming whoever it likes."*
 **ATTACK** Freeze-log forgery across tenants, on the record of the gravest
 switch in the system.
+
+**DRIVEN 2026-09-01 — CONFIRMED, WIDENED (the record's D-32; ADJ-1 X-1(iii-a) and
+(iii-b)).** An INSERT of a global, tenant-NULL, year-3026, `actor='FORGED'` frozen
+row SUCCEEDS; `posture.read_send_posture` then shows it OVER a genuine 2026 throw,
+and UPDATE/DELETE/TRUNCATE are all refused, so it is permanent — ADJ-1's words:
+*"Corrupts the DISPLAY rail, not the fence"*. A second, independent surface one
+row over: an unattributed UPDATE of the blast-radius cap / campus window / AI
+spend ceiling, because 0083's attribution triggers are scoped
+`WHEN policy_key='global_send_freeze'`. Both role-independent; both survive the
+`spine_app` swap. See §7's re-rank (new #5).
 
 ### V-M04 · The one console read that names a person runs unbound by RLS
 
@@ -1082,6 +1200,14 @@ protect is the one that waits longest."**
 beside the rolling rate) **or a per-card deadline** — three rounds at 4s is
 12s against a 5s promise.
 **SOURCE** `DECISIONS.md` D-082.
+
+**CURED — annotated 2026-09-02 (ruling ②).** Not a drive: the row's own source
+says so — `DECISIONS.md`, *"FX-7 / D-082 — CLOSED BY MEASUREMENT (2026-08-26,
+D-135): the per-card deadline lands"*: `BUDGETS["card_landing_seconds"] = 4.5`,
+derived from AC-5's 5.0s floor; the tripwire that asserted the defect measured the
+healthy-to-blackhole transition at 4.53s and inverted into the fix's standing
+witness. Not re-driven here. The words above stand as the record while it was open;
+§7's old row 13 takes no rank.
 
 ### V-M07 · Stranded cards have no reaper
 
@@ -1199,7 +1325,9 @@ nothing exercises it."* Mirrored at `test_console.py:157,203,224` —
 
 ### V-V07 · A 12-trigger immutability downgrade left the FULL ORACLE GREEN
 
-`test_schema_immutability.py:229-240`, verbatim: *"RED-first (2026-08-14): with
+~~`test_schema_immutability.py:229-240`~~
+`test_schema_immutability.py::test_the_INSERT_ONLY_REFUSAL_SURVIVES_REPLICA_MODE`,
+its docstring (CITE AMENDED 2026-09-02: the text moved), verbatim: *"RED-first (2026-08-14): with
 `ALTER TABLE spine.impact_snapshots ENABLE ALWAYS TRIGGER …` changed to
 `ENABLE TRIGGER …` in 0006 — and the same for eleven more triggers — the FULL
 ORACLE returned GREEN."* C4-4's .sql sweep cured this by deriving the flag
@@ -1242,7 +1370,9 @@ all of them.
 
 ### V-O01 · CI FAILS OPEN ON A MISSING GATE — the highest-value target in the config
 
-`evals/run_evals.py:159-161`, verbatim:
+~~`evals/run_evals.py:159-161`~~ (CITE DEAD 2026-09-02: those lines now sit inside
+`GATE_CHECK_WAIVERS`; the block below is the PRE-AMENDMENT text, which occurs 0×
+in the file at HEAD — kept as the record) — was, verbatim:
 
 ```python
         except FileNotFoundError:
@@ -1258,6 +1388,18 @@ moved script — the oracle still prints GREEN.**
 with two gates instead of three. Then check whether anything downstream — a
 commit message, a digest, a report — would have said so.
 
+**FALSE AT HEAD — CORRECTED 2026-09-02 (ruling ②; the record's D-39, driven by
+ADJ-3 against `82c1059`).** `evals/run_evals.py::run_command_list` was amended
+2026-08-19 — its own comment: *"AMENDED 2026-08-19 by the founder's written
+amendment (v1.21). This branch used to `continue` WITHOUT touching `ok`"*; ledger
+`fix_plan.md` D-091 · "v1.21 IS LAW" — and the `except FileNotFoundError:` branch
+now sets `ok = False` and prints *"command not found — a missing gate is a
+FAILURE, not a skip"*, returning `(False, 0)`; ADJ-3 drove it live. The ATTACK
+above, run today, goes RED. The row this block fed (§7 #1) is struck in place and
+takes no rank in §7's re-rank. The words above stand as the record of the gap
+while it was open (measured against itself by the first office,
+`audits/2026-08-03_monthly.md`, per the same comment; cured 2026-08-19).
+
 ### V-O02 · `web/` has ZERO CI coverage
 
 No `npm test`, no `npm ci`, no `tsc` anywhere in `run_evals.py`, the workflow,
@@ -1268,6 +1410,17 @@ is inside the Docker build, which CI never builds.
 
 **Recorded as a founder item since 2026-08-11:** *"the web-gate row (wiring
 `npm --prefix web test` into GATES is a gate-definition change — his call)."*
+
+**FALSE AT HEAD — CORRECTED 2026-09-02 (ruling ②).** Not a drive of 2026-09-01:
+the sealed workflow `.github/workflows/ai-code-gates.yml` now carries a
+`web-tests` job — *"console witnesses (vitest)"*: `npm ci`, then `npx vitest run`
+in `web/`, its result judged by `success-condition` — wired 2026-08-29 under the
+Ninth Council's ruling 2; the job's own comment names *"the crucible manifest's
+V-O02"* and records *"226 tests across 9 files, 24.3s, all green"* measured at
+wiring (ledger: `fix_plan.md` D-128 · "a web-tests CI job in the sealed
+workflow"). Six suites were six on 2026-08-18; the workflow's measured count is
+nine files. The Docker-build typecheck sentence above is not re-checked here.
+The words above stand as the record of the gap while it was open.
 
 ### V-O03 · Six GATE_CHECKS are unwired placeholders — two of them safety-class
 
@@ -1381,7 +1534,7 @@ severity and how quickly a probe would settle it.*
 
 | # | Target | Why | Where |
 |---|---|---|---|
-| 1 | **CI fails open on a missing gate** | rename one file → GREEN | V-O01 |
+| 1 | ~~**CI fails open on a missing gate**~~ **FALSE AT HEAD** — amended 2026-08-19 (v1.21): `evals/run_evals.py::run_command_list` sets `ok = False` on a missing gate (the record's D-39, 2026-09-02) | ~~rename one file → GREEN~~ rename one file → RED | V-O01 |
 | 2 | **A signed notice's words can move under its signature** | §5.6's core invariant is unenforceable | V-U02 |
 | 3 | **Member reports destroyed under a reason false about them** | the live P1's class; check the cure is total | V-U04 |
 | 4 | **The doubt-expansion ceiling consumes nothing** | audience expansion is uncapped; pair with V-M10 | V-U03 |
@@ -1396,6 +1549,63 @@ severity and how quickly a probe would settle it.*
 | 13 | **FX-7's onset arithmetic** | a 5s promise that measures 9.097s in AC-5's own scenario | V-M06 |
 | 14 | **The 95% the vacuous hunt never touched** | one instance already survived a full green oracle | V-D07, V-V07 |
 | 15 | **F2 — the drift guard pins coherence, not authorship** | one actor editing both sides passes | V-F18 |
+
+**Re-ranked 2026-09-02 against the eleven drives of 2026-09-01 (ruling ②).**
+
+*The founder's ruling ② (`exchange/THE_BLIND_INVESTIGATION_2026-09-01.md` §3):
+re-rank this table against what the eleven drives found and repair the dead cites
+(D-39); then the crucible may stamp `CRUCIBLE_TIP`. The table above is his record
+and stands as written, row 1's annotation excepted. "The eleven drives" here means
+the eleven labelled verdict paragraphs of
+`exchange/blind-investigation-2026-09-01/phase3-verdicts.md` § ADJ-3 (F-16 · F-17 ·
+F-18 · X-4 · RM-1 · V-O01 · DEADCITE CLASS · F-15 · F-45 · F-47 · F-48; the
+INTERLOCK is their synthesis, not a drive) — of which exactly ONE, V-O01, touches
+a row of this table; the rest touch the record and its instruments, and the
+DEADCITE CLASS touches this book's own cites, repaired the same day by
+strike-and-amend in each cited block. The rows below are therefore also read
+against the record's confirmed docket (`THE_BLIND_INVESTIGATION_2026-09-01.md`
+§2, D-01…D-61 — every D-number cited below is a DRIVEN verdict there) and
+against this book's own dated corrections and cited sources at HEAD. THE RANK
+RULE is the book's own product — severity × how quickly a probe settles it — with
+the inputs stated per row: (i) severity on §0.4's scale, taken from the record's
+own verdict words where a drive exists and from the row's original text where
+none does; (ii) probe speed — DRIVEN (settled 2026-09-01; the recipe is in the
+record) outranks any estimate; (iii) driven rows sit in the record's own §2
+order, which that record declares ranked by cost at the wire; (iv) a row no drive
+and no dated correction touched keeps its original inputs and its original order
+among its untouched siblings; (v) a row whose target is FALSE AT HEAD or CURED
+has no severity and takes no rank — kept, struck, so the record shows it.*
+
+| new # | old # | Target | Standing at HEAD (who says so) | Inputs → rank |
+|---|---|---|---|---|
+| 1 | 3 | **Member reports destroyed under a reason false about them** | **CONFIRMED, GRAVER (D-01, driven; ADJ-2 F-01)** — the class re-driven: at role `spine_app` the opportunistic drain's `DELETE` raises `InsufficientPrivilege 42501` before the arrival persists and a post-flood submit is WHOLLY LOST (deltas `reports 0 / overflow 0 / quarantine 0`); `test_access_matrix` asserts `DELETE=False` and passes — the record's words: *"the instrument certifies the defect"*. Latent today (ships as superuser); arms on the Gate-A `spine_app` swap. V-U04's own residue (V-F08; 0101's flag) stands. | severity P0 (the record: *"P0 at Gate A"*; person-risk) · DRIVEN · record order 1st of the five driven → **1** |
+| 2 | 8 | **The tripwire lexicon is enumerable and EN/ES only** | **CONFIRMED, SHARPENED (D-02, driven; ADJ-2 CD-5)** — `tripwire_hit` is False for `911 / SOS / EMERGENCY / URGENT / HELP` (v1.5); no self-harm and no sexual-violence category exists anywhere accessible (the sealed corpus was not opened — the record's own caveat). RULED 2026-09-02 (`exchange/RULINGS_2026-09-02.md` ruling 9): both categories enter the taxonomy in a new release, stems his to ratify — ruled, not landed. | severity P0 (person-risk; the record: *"a campus-safety intake that cannot name the two gravest personal emergencies"*) · DRIVEN · record order 2nd → **2** |
+| 3 | 5 | **Tripwire-seeded floods are prioritized to the human desk** | **CONFIRMED at HEAD (D-04, driven; ADJ-2 SF-2)** — through the shipped `drain_tick`, a sustained tripwire-seeded flood starved a genuine `normal` report 0 of 12 windows; an identical-volume normal-worded flood drained it at window 0; `_CLAIM_SQL` orders by priority, then age. RULED 2026-09-02 (ruling 3): age-bounding the claim query is fourth in the front-door lane. | severity P0 (person-risk: a genuine report starved by construction) · DRIVEN · record order 3rd → **3** |
+| 4 | 12 | **No pager anywhere; `outcome_ambiguous` gets no clock** | **CONFIRMED for the `outcome_ambiguous` half (D-15, driven; ADJ-2 CD-4)** — a terminal with edges in and none out; `mark_ambiguous` has no heartbeat caller. **NARROWED for the pager half:** the page lane landed 2026-08-28 — `packages/spine/store/fold.py`'s own docstring now strikes *"no pager is wired to this process"* and reads *"THE PAGER WIRE LANDED 2026-08-28"* (V-U09's rows dated 2026-08-28; V-U05 annotated in place) — but D-23 (door-upheld) finds its outbound half *"a row + a seal on `channel='seam'`, no channel behind it"*, and the re-staging route stays owed. | severity P0 (person-risk; the record: *"drops a person with no task, no page, no clock"*) · DRIVEN · record order 4th → **4** |
+| 5 | 7 | **Any tenant-less session can write global freeze episodes** | **CONFIRMED, WIDENED (D-32, driven; ADJ-1 X-1(iii-a) and (iii-b))** — a global, tenant-NULL, year-3026, `actor='FORGED'` frozen row INSERTs, outranks a genuine 2026 throw in `posture.read_send_posture`, and UPDATE/DELETE/TRUNCATE cannot remove it; and a SECOND, independent surface: an unattributed UPDATE of the blast-radius cap / campus window / AI spend ceiling (0083's triggers scoped `WHEN policy_key='global_send_freeze'`). Both role-independent; both survive the `spine_app` swap. V-M03 annotated in place. | severity P1 (record integrity — ADJ-1: *"Corrupts the DISPLAY rail, not the fence"*; a committed verdict misread, not person-risk) · DRIVEN · record order 5th (Seam 3) → **5** |
+| 6 | 4 | **The doubt-expansion ceiling consumes nothing** | OPEN — untouched by the drives; the cited declarations stand at HEAD (`criteria/people.py`'s `NO_DOUBT_EXPANSION_CEILING`, read 2026-09-02). | inputs unchanged (§5.6's guarantee unenforced; a fast probe) · first of the untouched → **6** |
+| 7 | 6 | **~~47/824~~ corpus, `grade_live` never run** | OPEN — untouched by the drives. The number is superseded by this book's own dated corrections in V-D04 (48; then 62 authored / 40 counting), and at HEAD the pin reads `AUTHORED_AGAINST_824 = 157` · `CASES_ON_DISK = 179` (`packages/spine/tests/test_corpus.py`, grep 2026-09-02 — the pin's own count, not re-derived here). `corpus_harness.py::grade_live` still raises `Unconfigured` without the key: V-D01 stands. | inputs unchanged (no model-quality evidence; a slow probe — it needs the key) · untouched order kept → **7** |
+| 8 | 10 | **The two-gate witness reading — RULED 2026-08-20** | RULED (V-D06's dated correction; council 5 ruling 3, vault `937dbb7`) — untouched by the drives; attack the ruling's substance. | inputs unchanged · untouched order kept → **8** |
+| 9 | 11 | **Timing oracle at the seat, scoped not fixed** | OPEN, NARROWED at the source — untouched by the drives; `packages/spine/api/session.py::login`'s docstring still carries the ~6-10ms bcrypt skip on the password path, and now answers the flag's SSO half: *"IT DID NOT, AND THE SHAPE IS WHY"* (the SSO crossing does no per-subject work before a validated token). | inputs unchanged (at T0 the three handles are published behind the SANDBOX marker — the source's own scoping) · untouched order kept → **9** |
+| 10 | 14 | **The 95% the vacuous hunt never touched** | OPEN — untouched by the drives as such; the record's §2 is itself a fresh sweep of undriven families (79 door-upheld items), which is the probe this row asked for, and the class it names — a witness satisfied by something other than the property it names — recurs there (D-01's `test_access_matrix`). | inputs unchanged · untouched order kept → **10** |
+| 11 | 15 | **F2 — the drift guard pins coherence, not authorship** | OPEN — untouched by the drives; a sibling of the same class was driven: D-36 (F-15), *"APPEND-ONLY IS UNGUARDED"* — an in-place rewrite of any sealed banner passes every machine gate. | inputs unchanged · untouched order kept → **11** |
+| — | 1 | ~~CI fails open on a missing gate~~ | **FALSE AT HEAD (D-39; ADJ-3 V-O01, driven `(False, 0)`)** — amended 2026-08-19 (v1.21): `evals/run_evals.py::run_command_list` sets `ok = False` and prints *"a missing gate is a FAILURE, not a skip"*. | no severity (the claim is false) → **unranked** |
+| — | 2 | ~~A signed notice's words can move under its signature~~ | **CURED** — this book's own V-U02 banner: ✅ CLOSED 2026-08-20, D-102 (PR #10, `0cef86b`); `notify/compose.py`'s flagged paragraph now reads *"THAT PARAGRAPH'S DEBT IS PAID — D-086 PIECE 2"*. Untouched by the drives. The accepted residual is V-U02a — a trigger-bypassing DDL/superuser actor can swap the AUDIENCE, not the words — OPEN, and not what this row names. | no severity for the row as written → **unranked**; V-U02a is not promoted here: no drive touched it |
+| — | 9 | ~~`web/` has zero CI coverage~~ | **FALSE AT HEAD** — not a drive: the sealed workflow `.github/workflows/ai-code-gates.yml` carries a `web-tests` job (*"console witnesses (vitest)"*: `npm ci` + `npx vitest run` in `web/`, judged by `success-condition`), wired 2026-08-29; its own comment names *"the crucible manifest's V-O02"*; ledger `fix_plan.md` D-128 · "a web-tests CI job in the sealed workflow". V-O02 annotated in place. | no severity (the claim is false) → **unranked** |
+| — | 13 | ~~FX-7's onset arithmetic~~ | **CURED** — not a drive: the row's own source, `DECISIONS.md`, carries *"FX-7 / D-082 — CLOSED BY MEASUREMENT (2026-08-26, D-135): the per-card deadline lands"* (`BUDGETS["card_landing_seconds"] = 4.5`; the tripwire measured 4.53s and inverted into the standing witness). V-M06 annotated in place. | no severity → **unranked** |
+
+Five rows CONFIRMED by a driven verdict, six untouched and kept in their order,
+two FALSE AT HEAD and two CURED — fifteen. What the eleven drives and the record
+found that this table never carried is NOT added here — a re-rank is not a
+re-authoring — and stands in the record's §2 for the crucible to read beside this
+table: D-12 (the loop has no ending), D-36 (append-only is unguarded), D-37 (the
+CI/production oracle split, driven to a safety inversion on local interpreters —
+*"not the literal image/runner"*, the record's own caveat), D-33…D-35 (the
+anchor and the quotes instrument). The old table's `Where` cites were checked
+one by one the same day: every `path:line` in the eighteen cited blocks that
+resolved to moved text is ~~struck and re-cited by symbol or section~~ struck and re-cited by symbol or section, or — where the line carries his flag mark (V-U02's and V-U05's WHAT IT IS lines) — left byte-identical as his record and amended beneath (door finding, 2026-09-02), and every
+`fix_plan.md:N` there is re-anchored to §0.1's banner-and-phrase form or, where
+no banner holds the passage, to the ledger section that does.
 
 ---
 
@@ -1421,7 +1631,12 @@ larger finding than anything on this list.
 
 ---
 
-## §7 · THE CLAIM ABOVE WAS TESTED BEFORE THE CRUCIBLE, AND IT BROKE
+## ~~§7~~ §9 · THE CLAIM ABOVE WAS TESTED BEFORE THE CRUCIBLE, AND IT BROKE
+
+*Renumbered 2026-09-02 (ruling ②; the record's D-39): seated after §8 · COUNTS on
+2026-08-21 under a second §7, this section gave the book two sections of one
+number; it is §9 by its position, §§1–6 and §8 do not move, and no cross-reference
+to it as §7 existed at HEAD (grepped the same day).*
 
 *Added 2026-08-21, at the close of the thirteen-commit re-door docket
 (`evals/records/redoor-wave{1,2,3,4}-2026-08-21.md`). This section exists
