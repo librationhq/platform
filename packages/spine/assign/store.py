@@ -380,6 +380,28 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
     recorded a status for it, and inferring one would mint a foreign
     fact.
 
+    **AND THE WALK, WHEN THEIR CLOSE GOT THERE FIRST (arc 3b,
+    2026-09-02; arc 3's door drove the residue).** `record_poll` walks
+    `resolve_start → resolve_work_done` on a foreign `closed` only for
+    a card already acknowledged; recorded BEFORE the ack it leaves
+    `owner_assigned` alone, rightly — nobody had said "I have it" —
+    and the closed projection then refuses every later poll, so
+    nothing would ever re-fire: the card sat at `acknowledged` under a
+    closed projection forever. So this ack also reads the card's
+    LATEST work order (the lease makes it the live one whenever one is
+    live): `closed`, and its `workorder.closed` seal staged by
+    `record_poll` — THEIR record closed it, and §5.3 names where their
+    close sends the track, `work_done` and nowhere past it — and walks
+    both edges here, each CAS re-asserting the tuple the last one
+    wrote, no seal minted (INTERNAL edges; `assign.acknowledged` is
+    the record, as arc 2 established). **THE ROW CANNOT MAKE THIS CALL
+    AND THE SEAL'S ACTOR CAN, ALONE:** our own `close_work_order`
+    leaves an identical `('closed', false)` row under a seal whose
+    actor is `workorder.close`, and that close walks NOTHING — F-008 is
+    the founder's fork and stays untaken here; an `abandoned` release
+    (0042) never crossed, so no `record_poll` seal can name it, and it
+    walks nothing by the same one test.
+
     **THE CARD LOCK IS TAKEN ONCE, FIRST, FOR UPDATE** — by
     `_refuse_a_terminal_card` as this transaction's opening act, before
     the assignment row, and never upgraded. The first build took it FOR
@@ -425,16 +447,47 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
             # recorded before this ack (the live work order is
             # `status_synced`), so the edge it could not take then is
             # taken now, in the same transaction, under the same lock.
+            # And their `closed` recorded before this ack (arc 3b): the
+            # card's LATEST work order is `closed` and its
+            # `workorder.closed` seal was staged by `record_poll` —
+            # THEIR record closed it — so the walk `record_poll` could
+            # not take (nobody had acknowledged) is taken now:
+            # `resolve_start`, then `resolve_work_done`. Only the seal's
+            # actor can make this call (the docstring says why the row
+            # cannot); it is read from `event_staging`, a plain SELECT
+            # under the lock already held — the fold is a later act that
+            # marks staged rows `folded` and never removes them, so
+            # staging is the one store the seal is guaranteed to be in
+            # now (`spine.events` carries the same fact as `actor_ref`).
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT 1 FROM spine.work_orders WHERE tenant_id = %s "
-                    "AND card_id = %s AND state = 'status_synced'",
+                    "SELECT wo_id, state FROM spine.work_orders "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "ORDER BY created_at DESC LIMIT 1",
                     (tenant_id, card_id))
-                started = cur.fetchone() is not None
-            if started:
+                latest = cur.fetchone()
+                theirs = False
+                if latest is not None and latest[1] == "closed":
+                    cur.execute(
+                        "SELECT payload->'_actor'->>'ref' "
+                        "FROM spine.event_staging "
+                        "WHERE tenant_id = %s AND card_id = %s "
+                        "AND literal = 'workorder.closed' "
+                        "AND (payload->>'wo_id')::uuid = %s "
+                        "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+                        (tenant_id, card_id, latest[0]))
+                    sealed = cur.fetchone()
+                    theirs = (sealed is not None
+                              and sealed[0] == "workorder.record_poll")
+            if theirs or (latest is not None
+                          and latest[1] == "status_synced"):
                 commit_action(conn, tenant_id, card_id, "resolve_start",
                               None, expect_base="active",
                               expect_resolve="acknowledged")
+            if theirs:
+                commit_action(conn, tenant_id, card_id, "resolve_work_done",
+                              None, expect_base="active",
+                              expect_resolve="in_progress")
 
 
 def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,
