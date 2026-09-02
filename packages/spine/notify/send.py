@@ -250,7 +250,11 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
     suppressed` — Q-37, the STOP heard before we knew whose number it
     was), loaded for exactly the endpoints these legs might use. A
     withdrawn member is not looked up at all: their row is minted with no
-    address, as it always was.
+    address, as it always was — and at the DRIVE (arc 5b) the row's own
+    address rides along unread, because `declaration_revoked` is answered
+    before any address or class is consulted. `withdrawn` is the set
+    `_signed_audience` derives from the sealed traces, at the mint and at
+    the drive alike.
 
     **WHY THE DRIVE ASKS AGAIN.** `_drive_queued` used to hand every due
     row to the seam with no consent read of its own — the mint's answer,
@@ -384,6 +388,84 @@ def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
     return out
 
 
+def _signed_audience(cur, *, tenant_id, traces):
+    """THE SIGNED AUDIENCE, RESOLVED THROUGH THE SHIELD — asked at the
+    mint and, since arc 5b (arc 5's door, F-1), asked again at the
+    drive. Returns `(signed_people, members, withdrawn)`: every person
+    the human signed for; those still in the LIVE set; and the
+    difference — the members whose own revocation removed them.
+
+    THE SEALED TRACES CARRY NO PERSON — BY DESIGN (the minimization
+    shield: "row references and the shape of the reasoning, and no
+    person and no place"). Who the human signed for is resolved by
+    JOINING THROUGH THE GUARDED MIRROR: reason_refs → memberships →
+    member_ref. The reference survives, the person-content shreds, and
+    this worker walks the join the shield intends.
+
+    BOTH HALVES OF THE SHIELD (the D1 door's F1): a membership reason
+    lives in spine.memberships; a DECLARATION reason (step 4 — the
+    high_need class, §5.5's most-at-risk) lives in
+    spine.declared_dependencies. The first cut walked only the first
+    half and SILENTLY DROPPED declaration-only people on the happy path.
+
+    **THE ASYMMETRY IS PRINCIPLED, AND IT IS THE MEMBER'S SIDE THAT
+    MOVES (the re-door's F7).** Two ratified laws meet here:
+      * A SUPERSEDED MEMBERSHIP still resolves — the INSTITUTION's
+        belief changed after the human signed, and a signed audience
+        is not re-derived by a mirror update.
+      * A REVOKED DECLARATION DOES NOT NOTIFY — `criteria/people.py`
+        states it in bold under E10.6, and `0054` makes revocation
+        something the system cannot undo precisely because it "would
+        put a person back into an audience they removed themselves
+        from". That is the MEMBER'S OWN ACT, and a revocation that
+        only bound future assessments would be a lie to the person
+        who performed it.
+    So the signed set resolves BOTH halves unfiltered (the belt's
+    subject), and the LIVE set filters revoked declarations. A person
+    the withdrawal removes is WITHHELD — recorded per person with its
+    reason, never silently dropped.
+
+    **WHY THE DRIVE ASKS AGAIN (arc 5b).** These two reads stood inline
+    in `run_send` (the paragraphs above stood beside them), so
+    `revoked_at` was read at the mint and nowhere else: a member who
+    revoked while their row was HELD was driven at release, and the
+    sentence above about a revocation that only bound future
+    assessments was, for that member, exactly the lie it names. The
+    drive now derives the same set from the same sealed traces and
+    hands it to `_consent_why`, which answers `declaration_revoked`
+    before any class is consulted — at the drive exactly as at the
+    mint; `restore_reach.py::_OBLIGATION_ENDED` holds that word, so no
+    last-inch task chases a person who removed themselves. The count
+    belt (signed = sealed) stays the MINT's refusal: the drive's rows
+    were minted under it."""
+    reason_refs = sorted({ref for t in traces
+                          for ref in t.get("reason_refs", ())})
+    if not reason_refs and traces:
+        raise ValueError("sealed traces carry no reason_refs — "
+                         "refusing to guess who the approver signed for")
+    cur.execute(
+        "SELECT DISTINCT member_ref FROM spine.memberships "
+        "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+        "UNION "
+        "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+        "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[]) "
+        "ORDER BY member_ref",
+        (tenant_id, reason_refs, tenant_id, reason_refs))
+    signed_people = [m for (m,) in cur.fetchall()]
+    cur.execute(
+        "SELECT DISTINCT member_ref FROM spine.memberships "
+        "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+        "UNION "
+        "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+        "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[]) "
+        "  AND revoked_at IS NULL "
+        "ORDER BY member_ref",
+        (tenant_id, reason_refs, tenant_id, reason_refs))
+    members = [m for (m,) in cur.fetchall()]
+    withdrawn = [m for m in signed_people if m not in set(members)]
+    return signed_people, members, withdrawn
+
+
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
              adapter, email_adapter=None) -> dict:
     """Drive one authorized outbox item to per-person, PER-CHANNEL
@@ -435,59 +517,12 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                 "an audience nobody signed")
         card_id, traces, urgency, safety_adjacent, harm_correction = row
         card_id = str(card_id)
-        # THE SEALED TRACES CARRY NO PERSON — BY DESIGN (the minimization
-        # shield: "row references and the shape of the reasoning, and no
-        # person and no place"). Who the human signed for is resolved by
-        # JOINING THROUGH THE GUARDED MIRROR: reason_refs → memberships →
-        # member_ref. The reference survives, the person-content shreds,
-        # and this worker walks the join the shield intends.
-        reason_refs = sorted({ref for t in traces
-                              for ref in t.get("reason_refs", ())})
-        if not reason_refs and traces:
-            raise ValueError("sealed traces carry no reason_refs — "
-                             "refusing to guess who the approver signed for")
-        # BOTH HALVES OF THE SHIELD (the D1 door's F1): a membership
-        # reason lives in spine.memberships; a DECLARATION reason (step 4
-        # — the high_need class, §5.5's most-at-risk) lives in
-        # spine.declared_dependencies. The first cut walked only the
-        # first half and SILENTLY DROPPED declaration-only people on the
-        # happy path.
-        # **THE ASYMMETRY IS PRINCIPLED, AND IT IS THE MEMBER'S SIDE THAT
-        # MOVES (the re-door's F7).** Two ratified laws meet here:
-        #   * A SUPERSEDED MEMBERSHIP still resolves — the INSTITUTION's
-        #     belief changed after the human signed, and a signed audience
-        #     is not re-derived by a mirror update.
-        #   * A REVOKED DECLARATION DOES NOT NOTIFY — `criteria/people.py`
-        #     states it in bold under E10.6, and `0054` makes revocation
-        #     something the system cannot undo precisely because it "would
-        #     put a person back into an audience they removed themselves
-        #     from". That is the MEMBER'S OWN ACT, and a revocation that
-        #     only bound future assessments would be a lie to the person
-        #     who performed it.
-        # So the signed set resolves BOTH halves unfiltered (the belt's
-        # subject), and the LIVE set filters revoked declarations. A
-        # person the withdrawal removes is WITHHELD — recorded per person
-        # with its reason, never silently dropped.
-        cur.execute(
-            "SELECT DISTINCT member_ref FROM spine.memberships "
-            "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
-            "UNION "
-            "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
-            "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[]) "
-            "ORDER BY member_ref",
-            (tenant_id, reason_refs, tenant_id, reason_refs))
-        signed_people = [m for (m,) in cur.fetchall()]
-        cur.execute(
-            "SELECT DISTINCT member_ref FROM spine.memberships "
-            "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
-            "UNION "
-            "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
-            "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[]) "
-            "  AND revoked_at IS NULL "
-            "ORDER BY member_ref",
-            (tenant_id, reason_refs, tenant_id, reason_refs))
-        members = [m for (m,) in cur.fetchall()]
-        withdrawn = [m for m in signed_people if m not in set(members)]
+        # THE SIGNED AUDIENCE, through the shield: the two reads and the
+        # law beside them live in `_signed_audience` now (arc 5b), because
+        # the drive derives the same withdrawn set from the same sealed
+        # traces, and one law spelled twice is one edit from drifting.
+        signed_people, members, withdrawn = _signed_audience(
+            cur, tenant_id=tenant_id, traces=traces)
         # THE COUNT BELT, over the SIGNED set: every person the human
         # signed for is accounted for — messaged or recorded-withheld. A
         # resolution that names fewer than the snapshot sealed is someone
@@ -752,7 +787,20 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     on a resume; a harm_correction's does not, and survives into the
     last-inch queue. A row whose channel has no seam on this pass is read
     with the others but never withheld — it is not driven, and the pass
-    that drives it decides."""
+    that drives it decides.
+
+    **AND THE WITHDRAWAL IS ASKED AGAIN TOO (arc 5b — arc 5's door,
+    F-1).** `_consent_why` has taken a `withdrawn` set since arc 5 and
+    this loop handed it none, so a member who revoked their declaration
+    DURING the hold was driven at release — `revoked_at` was read in
+    `run_send` and nowhere else. The set is now derived here by the
+    mint's own `_signed_audience`, from the sealed traces the signed
+    artifact's own `snapshot_id` names, and a withdrawn member's due row
+    is withheld `declaration_revoked` with the mint's seal — before any
+    class is consulted, an emergency's included: a revocation is the
+    member's own act, and no urgency puts them back (0054). It is
+    counted in `withheld`, and `restore_reach.py::_OBLIGATION_ENDED`
+    keeps the last-inch queue from chasing them."""
     with conn.cursor() as cur:
         cur.execute(
             "SELECT a.artifact, a.rendering_hash, n.urgency, "
@@ -811,13 +859,29 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                     "ORDER BY recipient_ref, channel",
                     (tenant_id, notice_id))
         queued = cur.fetchall()
+        # arc 5b: the WITHDRAWN set, re-derived from the sealed traces
+        # the signed artifact names (`snapshot_id` is inside the hash
+        # checked above, so it is present and the approver's own). A
+        # notice with no signed snapshot is one the mint would have
+        # refused; refusing it here too is the same law at the drive.
+        cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
+                    "WHERE tenant_id = %s AND snapshot_id = %s",
+                    (tenant_id, artifact["snapshot_id"]))
+        snap = cur.fetchone()
+        if snap is None:
+            raise ValueError(
+                f"notice {notice_id!r} has no approved signed snapshot — "
+                "refusing to drive an audience nobody signed")
+        _, _, withdrawn = _signed_audience(cur, tenant_id=tenant_id,
+                                           traces=snap[0])
         # D-24 / F-22: the consent read, again, for the rows about to be
-        # driven — the ROW'S address, the NOTICE ROW'S class.
+        # driven — the ROW'S address, the NOTICE ROW'S class, and (arc
+        # 5b) the member's own withdrawal.
         consent = _consent_why(
             cur, tenant_id=tenant_id,
             legs=[(m, ch, e) for _, m, e, _, ch in queued],
             urgency=urgency, safety_adjacent=safety_adjacent,
-            harm_correction=harm_correction)
+            harm_correction=harm_correction, withdrawn=set(withdrawn))
     counts = {"accepted": 0, "failed": 0, "ambiguous": 0, "unroutable": 0,
               "withheld": 0}
     # F-A45-7 FORK (a), the ruled composition: the SIGNED body is
@@ -959,11 +1023,14 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     # person — so it OMITS those keys~~ — AMENDED 2026-09-02 (D-24 /
     # F-22): the drive now re-asks CONSENT per row (`_consent_why` in
     # `_drive_queued`) and reports what it withheld as `withheld`, a ROW
-    # count of this pass. It still does not re-derive a WITHDRAWAL (a
+    # count of this pass. ~~It still does not re-derive a WITHDRAWAL (a
     # `declaration_revoked` needs the sealed snapshot's reason_refs, and
-    # a revocation during the hold is a residue named, not built), so
-    # `suppressed` — `run_send`'s PEOPLE count — is still omitted rather
-    # than reported as 0 for a notice that may carry withheld rows.
+    # a revocation during the hold is a residue named, not built)~~ —
+    # AMENDED again 2026-09-02 (arc 5b): the drive re-derives the
+    # WITHDRAWAL too (`_signed_audience`, from the sealed traces), and a
+    # revoked member's row counts in `withheld`. `suppressed` —
+    # `run_send`'s PEOPLE count over the whole notice — is still omitted
+    # rather than reported as 0 by a pass that sees only its due rows.
     # Stating a false number is worse than omitting the key.
     return {"notice_id": str(notice_id), **counts}
 
@@ -1085,9 +1152,11 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # recorded per person in the dispatch transaction and is NOT
         # re-derived here~~ — AMENDED 2026-09-02 (D-24 / F-22): CONSENT
         # is re-derived at the drive, per row, and `withheld` counts what
-        # this release withheld; a WITHDRAWAL is not, so `suppressed`
-        # (people) is still omitted rather than reported as 0 for a
-        # notice that may carry withheld rows.
+        # this release withheld; ~~a WITHDRAWAL is not~~ — and since arc
+        # 5b the WITHDRAWAL is too (`_signed_audience`), counted in the
+        # same `withheld`; `suppressed` (people, whole-notice) is still
+        # omitted rather than reported as 0 by a pass that sees only
+        # its due rows.
         released.append({"notice_id": str(notice_id), **counts})
     return released
 
