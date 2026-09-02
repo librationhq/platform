@@ -8,7 +8,7 @@ recommendation (first + second) with its why and a confidence. **The founder
 decides every fork; this pass decides none.** Rulings are recorded beneath the
 fork, dated, and are final.*
 
-**Open forks: 4 (F-007, opened 2026-09-01; F-008, opened 2026-09-02; F-009, opened 2026-09-02; F-010, opened 2026-09-02) · Ruled: 6 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states)**
+**Open forks: 5 (F-007, opened 2026-09-01; F-008, opened 2026-09-02; F-009, opened 2026-09-02; F-010, opened 2026-09-02; F-011, opened 2026-09-02) · Ruled: 6 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states)**
 
 ---
 
@@ -469,8 +469,10 @@ past by reading `ai_runs`."* The door could not re-derive "very nearly
 every": no production ratio exists in the repo.
 
 **Options.**
-- **(A) The machine's class stands, and the record says so.** `walk.py`
-  seals the leaf it routed on into `route.resolved`'s payload (additive —
+- **(A) The machine's class stands, and the record says so.** ~~`walk.py`~~
+  **`route/apply.py::route_card` — handed the leaf by `walk.py` (the #91
+  records door, 2026-09-02: the caller was named as the sealer)** seals
+  the leaf it routed on into `route.resolved`'s payload (additive —
   the same lawful shape as arc 4a's `leaf` in its own seals);
   `attest_verification` reads it when no ratification exists and seals
   `verification.class_selected` with `leaf_source: machine` (a ratification,
@@ -498,3 +500,53 @@ necessarily a human's naming — then it needs the canon widening or the
 hold, priced above, as its own build. Confidence: moderate — the reach is
 unmeasured (the maker's "very nearly every" is a hedge nobody re-derived);
 the build takes neither until you do.
+
+## F-011 · Does a roster withdrawal during a hold withhold the held row? — OPEN — opened 2026-09-02 (arc 5's door; surfaced the moment the drive re-read consent against the row's own address)
+
+**The fork.** Arc 5 re-reads consent at the drive for a held row against the
+address the bytes would go to — the row's own, an immutable identity column
+per 0070/0073 — so a STOP heard on that number during the hold stops the
+send. A different change during the hold is not a person's act at all: the
+roster (`spine.member_contacts`) can supersede a member's contact with no
+successor, the institution's word that the person no longer has that number.
+At the mint that reads `no_endpoint` and withholds; at the drive the row
+still carries the address it was minted with, and arc 5 sends to it (HEAD did
+the same; the door drove it as its corner c4). Whether the roster's later
+word about a person's address outranks the row's frozen column is a reading
+of two of your own rulings — 0070/0073 froze the address as the row's
+identity; the mint's `no_endpoint` treats the roster as the live truth — and
+it is yours.
+
+**What the build does today, driven (the door, 2026-09-02), and why it
+forces the ruling:** a routine notice is minted `queued` under quiet hours to
+a consenting member; during the hold the member's contact row is superseded
+with no successor; the hold elapses; `release_deferred` drives the row and
+the adapter receives the message at the frozen address. No STOP was heard,
+so arc 5's consent read (the member belief by member and channel; the
+suppression by the row's address) finds nothing to withhold. The build
+implements NEITHER option below — it sends, as HEAD did — until you rule.
+
+**Options.**
+- **(A) The roster's word wins at the drive.** The drive re-resolves the
+  member's live contact for the row's channel and, when none exists,
+  withholds the row as `endpoint_suppressed`/`no_endpoint` with the mint's
+  own seal; the row's frozen address stays the record of what was minted.
+  Buys: one answer at mint and at drive (the roster is the live truth about
+  who has which number); no message to a number the institution says is no
+  longer the person's (a reassigned number is a stranger). Costs: one more
+  read per due row; a roster sync that drops a contact by mistake silences
+  a held notice a person was still waiting for (the last-inch task opens
+  for `no_endpoint`, so a named human sees it).
+- **(B) The row's address is the identity.** A minted row is sent to the
+  address it was minted with, as 0070/0073 froze it; the roster's later word
+  binds future mints only. Buys: the record says exactly what was sent
+  where; no new read at the drive. Costs: the mint and the drive answer
+  differently for the same world; a message to a number the roster no
+  longer attributes to the person.
+
+**Recommendation.** First: **(A)** — the mint already treats the roster as
+the live truth, and a held row is a delayed mint, not a different promise;
+the last-inch task keeps a mistaken sync from becoming a drop. Second:
+**(B)** if you read 0070/0073's immutable address as load-bearing for what a
+delivery row may ever mean. Confidence: moderate — a corner reached only
+through a hold, driven once by a door; the build takes neither until you do.
