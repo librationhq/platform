@@ -8,7 +8,7 @@ recommendation (first + second) with its why and a confidence. **The founder
 decides every fork; this pass decides none.** Rulings are recorded beneath the
 fork, dated, and are final.*
 
-**Open forks: 3 (F-007, opened 2026-09-01; F-008, opened 2026-09-02; F-009, opened 2026-09-02) · Ruled: 6 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states)**
+**Open forks: 4 (F-007, opened 2026-09-01; F-008, opened 2026-09-02; F-009, opened 2026-09-02; F-010, opened 2026-09-02) · Ruled: 6 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states)**
 
 ---
 
@@ -437,3 +437,64 @@ wrong card. Second: **(B)** only if a link-free channel is a value you hold
 above that. The build takes neither until you rule; arc 4b waits on this
 and on the seating act together.
 
+## F-010 · How does a machine-routed card get its issue class for verification? — OPEN — opened 2026-09-02 (arc 4a's door; surfaced the moment `attest_verification` refused a card with no ratified class)
+
+**The fork.** ARCHITECTURE.md §5.4 requires a verification class per issue
+type, and the map (`verification-map/v0`, ratified 2026-07-28, D-058) keys
+that class on the card's leaf. Arc 4a's `verification.py::attest_verification`
+reads the leaf from the card's newest `claim.ratified` or `claim.reratified`
+seal — the operator's own verdict — and REFUSES a card that has none. The
+live machine path (`worker.py` organ 1 → `walk.understand_and_route`) routes
+a card on U2's leaf without any ratification, and neither
+`understand.pipeline_completed` nor `route.resolved` carries that leaf onto
+the card's chain: it lives only in `ai_runs`. Whether the machine's class may
+stand for verification, or a human must name the class before a card's work
+can be called verified, is a reading of two of your own rulings — D-058 keys
+the class on the issue type; D-137 made machine routing the live path — and
+it is yours alone.
+
+**What the build does today, driven (the door, 2026-09-02), and why it
+forces the ruling:** a card inserted at `triaged` as the walk leaves it, then
+carried by the real `route_card → assign_card → acknowledge →
+draft_work_order → record_poll` (`in_progress`, then `closed`), sits at
+`('active','work_done','impact_assessing')` with a full chain
+(`route.resolved … workorder.closed`) and no `claim.*` seal.
+`attest_verification` refuses it (no ratified issue class on its chain);
+`ratify` refuses it at `active` (§5.9 admits `('triage_review','triaged')`).
+Nothing built can move the card — the F-007 shape, stuck on purpose until
+you rule. The maker's hedge on reach, verbatim: *"Since D-137's two-phase
+landing very nearly every production card is operator-ratified, so the
+residue is narrow; it is the founder's to widen, not this act's to guess
+past by reading `ai_runs`."* The door could not re-derive "very nearly
+every": no production ratio exists in the repo.
+
+**Options.**
+- **(A) The machine's class stands, and the record says so.** `walk.py`
+  seals the leaf it routed on into `route.resolved`'s payload (additive —
+  the same lawful shape as arc 4a's `leaf` in its own seals);
+  `attest_verification` reads it when no ratification exists and seals
+  `verification.class_selected` with `leaf_source: machine` (a ratification,
+  when present, always wins). Buys: the machine path stays whole; the class
+  the card was routed on is the class it is verified on; the seal says who
+  chose it; a handful of lines. Costs: a machine's word decides which floor
+  applies to a person's report; cards routed before that change have no
+  leaf on their chain — a backfill from `ai_runs`, or they take (B)'s door —
+  yours.
+- **(B) A human names the class before the work can be verified.** Either
+  widen §5.9's `operator_ratify` to admit an `active` card (a canon change:
+  today `ratify` is the triage act) or hold a machine-routed card for triage
+  review at attestation time. Buys: §5.4's class is always a human's
+  verdict; no machine-selected floor. Costs: a human step at a point §5.4
+  does not demand one (its human is the person served, not the classifier),
+  a canon edit or a new hold state, and a delay on every machine-routed
+  card that reaches `work_done`.
+
+**Recommendation.** First: **(A)** — the class was good enough to route the
+work on, and the covenant's weight is on the record being honest about who
+chose it, not on withholding the end of the loop until a second human
+repeats the machine; (A) removes a stuck card with an attribution the seal
+carries. Second: **(B)** if you read §5.4's per-issue-type class as
+necessarily a human's naming — then it needs the canon widening or the
+hold, priced above, as its own build. Confidence: moderate — the reach is
+unmeasured (the maker's "very nearly every" is a hedge nobody re-derived);
+the build takes neither until you do.
