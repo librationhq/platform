@@ -1,0 +1,264 @@
+"""§5.4's VERIFICATION FLOOR — operator attestation, and the loop's first
+true ending: `work_done → verified_resolved` (arc 4a of the back half,
+2026-09-02).
+
+**WHAT THIS ENDS, MEASURED BEFORE IT WAS BUILT.** At `65d40a4` no
+production code staged any `verification.*` literal and nothing invoked
+`resolve_verified` — derived by grep over `packages/` and `web/src`. Arcs
+1–3b walked a card's resolve axis as far as `work_done` on the record of
+its work (`assign/store.py::acknowledge`, `workorder/store.py::
+record_poll`), and there it stood forever: §5.4 says *paperwork alone
+never mints `verified_resolved`*, and no act existed that could say
+anything else. This is that act, for the ONE class that needs no send.
+
+**THE MAP IS DATA, AND THIS IS ITS FIRST READER.** `db/migrations/
+0005_releases.sql` seats the founder's ratified verification map (D-058,
+2026-07-28) as rows: `spine.verification_map` — one `default_class` per
+leaf, 12 `reporter_ride_back` · 18 `affected_sample` · 6
+`operator_attestation`, and NO row for `unknown` — and
+`spine.verification_params`, whose six `reason` rows ARE the closed set of
+attestation reason codes. Nothing in this module restates either: the
+codes are SELECTed, the class is SELECTed, and a release that seats a
+different set moves this act with no code change. (The release ids below
+are the two 0005 seats: per-leaf rows carry the TAXONOMY release, forced
+by the composite FK — 0005's own "release-attribution note" — and the
+params hang off the map's own release row. Tenant release pinning does
+not exist yet, as `understand/taxonomy.py` says in its own words, so v0
+is named here the way that module's callers name it.)
+
+**ATTESTATION IS THE FLOOR, NEVER THE DEFAULT WHERE A PERSON CAN BE
+ASKED — AND THE SECOND HALF OF THAT SENTENCE CANNOT BE ENFORCED YET.
+Said here, at the site, rather than pretended.** §5.4 makes attestation
+*"the floor, never the default where a person can be asked"*, and D-058
+adds *never a convenience downgrade* and *a card cannot wait out a
+person-facing window and call silence an attestation*. Enforcing "where
+a person can be asked" means knowing whether the reporter or a sample
+could have been asked — which is the ride-back and sample SENDS (arcs
+4b/4c: a governed send class under AC-2 whose words need the founder's
+seating act, and whose return path is F-009, open on his desk). Until a
+send exists there is no ask to have declined, no window to have waited
+out, and no honest reachability fact for this act to read. **This module
+does NOT invent one.** What it does hold: the reason code carries the
+WHY (the six codes are precisely the ratified reasons a person-class was
+unavailable — `no_affected_person_identified`, `affected_people_
+unreachable`, …), it is sealed beside the named human who asserted it,
+and a leaf the map verifies by a person-facing class takes this act only
+as a RECORDED WEAKENING (below). A later arc, with the sends live,
+tightens this to the sentence's full strength; the seal this one writes
+is the record that arc will read.
+
+**A WEAKENING IS RECORDED, OR REFUSED.** D-058: *a class override records
+old/new/actor/reason/evidence and a WEAKENING takes floor-1 scrutiny*.
+The map's classes order themselves — attestation IS the floor — so
+attesting a leaf mapped to `reporter_ride_back` or `affected_sample` is a
+downgrade by definition, and this act demands the operator's own typed
+`override_reason` for it and seals `{old, new, actor, reason, evidence}`
+inside `verification.class_selected`. The machinery reused is §5.2's
+override (`route/apply.py::override`): a NAMED HUMAN, a typed reason that
+must contain a character a person can see, recorded in the seal. **Floor
+1 is E5.3 (1), "no silent suffering"** — the same floor ARCHITECTURE §5.5
+puts over an audience narrowing (*deciding who is not affected is a
+verdict too*), and this repo has NO compiled form of that scrutiny for a
+narrowing either (`impact.expanded` has no producer; no narrowing act
+exists). So the scrutiny this act applies IS the override machinery's —
+name, reason, record — and nothing more is claimed for it. A leaf the map
+already attests takes no override, and a reason offered there is refused:
+a record of a change that did not happen is a false record.
+
+**TWO EVIDENCE LEGS — DISCLOSED AS UNENFORCED.** D-058 requires, for
+*safety-adjacent or contractor-maintained assets*, two evidence legs (the
+maintainer's completion record + an institution-side witnessed functional
+check). The map marks NEITHER property on any leaf: `verification_map`
+carries `(release_id, leaf, default_class)` and nothing else, and the
+`floor` params are the SAMPLE completion floors (`n_lte_10`, `stratum_
+rule`, …), none naming a leaf or an asset. "Contractor-maintained" is a
+fact about an ASSET (the ontology's `maintained_by` edge), not a leaf.
+So `evidence` here is ONE typed, visible line, sealed as typed, and the
+two-leg rule is a requirement on the operator that this code cannot
+check. A later release that seats the mark makes it checkable.
+
+**`unknown` CANNOT INHERIT A CLASS** — the map has no row for it (both
+lanes, verbatim-convergent: *a named human selects a supported plan
+before verification can begin*), so the lookup refuses. The leaf is read
+OFF THE CHAIN, by `worker.py::_ratified_claims`'s rule — the newest
+`claim.ratified`/`claim.reratified` wins — from `event_staging`, arc 3b's
+reasoning: the fold marks staged rows `folded` and never removes them,
+so staging is the one store the seal is guaranteed to be in NOW, before
+or after a fold. **A card with no ratification on its chain is refused
+the same way.** That is a real residue, named: the machine-confident path
+(`walk.py`) routes with U2's leaf and seals it nowhere on the card's
+chain (`understand.pipeline_completed` carries `steps_degraded` and
+`cause`, not a leaf), so such a card cannot be attested until a named
+human ratifies its leaf — and `ratify` admits only `triage_review` and
+`triaged`. Since D-137's two-phase landing very nearly every production
+card is operator-ratified, so the residue is narrow; it is the founder's
+to widen, not this act's to guess past by reading `ai_runs`.
+
+**AN IN-FLIGHT NOTICE DOES NOT BLOCK THIS EDGE.** §5.9's hold — *an
+in-flight notice blocks `closed_unverified`* — sits on that terminal and
+on the base move `resolve_pending_proof` (`terminals_unblocked`,
+`live_notice`), never on the resolve track's own edge: the model's
+`resolve_verified` guard reads base and resolve alone. A card still owing
+its people a notice's honest end gets its WORK verified here and waits at
+the base, which is exactly the both-tracks-terminal law.
+
+**THE CARD LOCK IS TAKEN ONCE, FOR UPDATE, FIRST** (arcs 1–3's law; a
+lock upgrade was driven into a real deadlock), and every read below —
+the tuple, the codes, the leaf, the map — runs under it, in the one
+transaction that stages `verification.class_selected` and then, through
+the statespec's own engine (`route/apply.py::commit_action`, savepoint-
+nested), moves the tuple and stages `verification.confirmed` from the
+model's REFINEMENT. The row moves and both words land, or none of the
+three happen.
+"""
+from __future__ import annotations
+
+import json
+
+from packages.spine.reasons import has_visible_character
+from packages.spine.route.apply import commit_action
+from packages.spine.tenancy import assert_session_tenant
+from packages.spine.triage.ratify import RATIFICATION_LITERALS
+
+#: The floor class, as 0005's CHECK spells it. The only class this act
+#: can select — the person-facing two are the sends' (arcs 4b/4c).
+FLOOR_CLASS = "operator_attestation"
+
+
+def attest_verification(conn, *, tenant_id: str, card_id: str,
+                        actor_ref: str, reason_code: str, evidence: str,
+                        override_reason: str | None = None) -> dict:
+    """A NAMED OPERATOR attests that the work holds, under a ratified
+    reason code, with typed evidence — and the card's resolve axis takes
+    its last edge.
+
+    Raises `LookupError` when no such card is readable in this tenant (the
+    acting route answers its flat 404), `ValueError` for every refusal
+    with its own sentence: a blank name or evidence; a card not at
+    `('active', 'work_done')`; a reason code outside the six rows; no
+    ratified leaf, or a leaf the map has no row for (`unknown`); a
+    weakening with no override reason, or an override reason where the
+    map's class is already the floor.
+    """
+    if not has_visible_character(actor_ref):
+        raise ValueError(
+            "an attestation is a HUMAN act and carries the human's name — "
+            "verified work that nobody vouched for is paperwork, which "
+            "§5.4 says never mints verified_resolved")
+    if not has_visible_character(evidence):
+        raise ValueError(
+            "an attestation carries its evidence — what was tested, how, "
+            "and what was observed. A blank line is not evidence; it is the "
+            "absence of any wearing the shape of a field, and paperwork "
+            "alone never mints verified_resolved (§5.4)")
+    actor = {"type": "human", "ref": actor_ref}
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            # THE LOCK: once, strongest, first.
+            cur.execute("SELECT base, resolve FROM spine.cards WHERE "
+                        "tenant_id = %s AND card_id = %s FOR UPDATE",
+                        (tenant_id, card_id))
+            row = cur.fetchone()
+            if row is None:
+                raise LookupError(
+                    f"no card {card_id!r} is readable in this campus")
+            if tuple(row) != ("active", "work_done"):
+                # commit_action's own CAS would refuse this a beat later
+                # with the same shape; refusing here, before anything is
+                # read or staged, says so in this act's own words.
+                raise ValueError(
+                    "an attestation expected the card in ('active', "
+                    f"'work_done') and found {tuple(row)!r}: §5.4's "
+                    "verification classes gate work_done → verified_resolved "
+                    "and no other edge, and attesting work that is not "
+                    "recorded done would be the paperwork that never mints "
+                    "verified_resolved")
+            # THE CLOSED SET, READ — never a Python literal. 0005's six
+            # `reason` rows; a release that seats others moves this act.
+            cur.execute(
+                "SELECT key FROM spine.verification_params WHERE "
+                "release_id = 'verification-map/v0' AND kind = 'reason' "
+                "ORDER BY key")
+            codes = [r[0] for r in cur.fetchall()]
+            if reason_code not in codes:
+                raise ValueError(
+                    f"{reason_code!r} is not one of the ratified attestation "
+                    f"reason codes ({' · '.join(codes)}; verification-map/v0, "
+                    "D-058). Each of those is a reason a person-facing class "
+                    "was UNAVAILABLE — an inconvenient ride-back window is "
+                    "not among them, and attestation is the floor, never a "
+                    "convenience downgrade")
+            # THE LEAF, off the chain: newest ratification wins
+            # (`worker.py::_ratified_claims`'s rule), read from staging
+            # (arc 3b's reasoning — the fold never removes a staged row).
+            cur.execute(
+                "SELECT payload->>'issue_class' FROM spine.event_staging "
+                "WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
+                "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+                (tenant_id, card_id, list(RATIFICATION_LITERALS)))
+            found = cur.fetchone()
+            if found is None or not found[0]:
+                raise ValueError(
+                    "this card carries no ratified issue class on its chain, "
+                    "and a verification class is per issue type (§5.4): the "
+                    "machine-confident path seals U2's leaf nowhere a card "
+                    "reader can see, so a named human ratifies the leaf "
+                    "first — this act will not guess one")
+            leaf = found[0]
+            cur.execute(
+                "SELECT default_class FROM spine.verification_map WHERE "
+                "release_id = 'issue-taxonomy/v0' AND leaf = %s", (leaf,))
+            mapped = cur.fetchone()
+            if mapped is None:
+                raise ValueError(
+                    f"{leaf!r} has no verification class in the ratified map: "
+                    "`unknown` cannot inherit a generic verification class "
+                    "(D-058 — a named human selects a supported plan before "
+                    "verification can begin, which here means re-ratifying "
+                    "the card's leaf), and a leaf outside issue-taxonomy/v0 "
+                    "has no row to read")
+            mapped = mapped[0]
+            payload = {
+                "class": FLOOR_CLASS,
+                "leaf": leaf,
+                "reason_code": reason_code,
+                # AS TYPED — `triage/ratify.py`'s law: refuse or accept,
+                # never silently mutate a line about to be sealed.
+                "evidence": evidence,
+                "actor": actor_ref,
+                "_actor": actor,
+            }
+            if mapped != FLOOR_CLASS:
+                if override_reason is None or not has_visible_character(
+                        override_reason):
+                    raise ValueError(
+                        f"the map verifies {leaf!r} by {mapped!r}; attesting "
+                        "it instead is a WEAKENING to the floor class, and "
+                        "D-058 records a class override with its old and new "
+                        "class, the actor, a reason and the evidence — no "
+                        "override reason was given. Attestation is never a "
+                        "convenience downgrade: say, in your own words, why "
+                        "the people this class would have asked could not be")
+                payload["override"] = {
+                    "old": mapped, "new": FLOOR_CLASS, "actor": actor_ref,
+                    "reason": override_reason, "evidence": evidence}
+            elif override_reason is not None:
+                raise ValueError(
+                    f"the map already verifies {leaf!r} by {FLOOR_CLASS!r}: "
+                    "there is no class to override, and a reason recorded "
+                    "against a change that did not happen is a false record")
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES "
+                "(%s, %s, 'verification.class_selected', %s)",
+                (tenant_id, card_id, json.dumps(payload)))
+        # §5.9's last resolve transition, through the statespec's engine:
+        # the CAS re-asserts the tuple this transaction read under its
+        # lock, and `verification.confirmed` is REFINEMENT's own word.
+        commit_action(conn, tenant_id, card_id, "resolve_verified",
+                      {"class": FLOOR_CLASS, "leaf": leaf,
+                       "reason_code": reason_code, "_actor": actor},
+                      expect_base="active", expect_resolve="work_done")
+    return {"card_id": str(card_id), "resolve": "verified_resolved",
+            "class": FLOOR_CLASS, "attested_by": actor_ref}

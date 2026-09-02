@@ -105,8 +105,12 @@ foreign `in_progress`, and by `acknowledge` when that status came first;
 re-amended the same day, arc 3: `resolve_work_done` (`in_progress →
 work_done`) is fired by `record_poll` on a recorded foreign `closed`, and
 by `acknowledge` when their close came first (arc 3b, the same day);
-`resolve_verified` still has no caller**, so the
-CONCLUSION survives — `resolved` stays unreachable): the
+~~`resolve_verified` still has no caller~~ re-amended the same day, arc
+4a: `resolve_verified` (`work_done → verified_resolved`) is fired by
+`verification.py::attest_verification`, a named operator's attestation
+— §5.4's floor class — through the same one-axis `expect_resolve=`**, so
+the CONCLUSION survives on the PROTECT leg alone — `resolved` stays
+unreachable because nothing advances `cards.protect`): the
 ~~only two writers of those columns~~ **writers of those columns — still
 those two** (`route/apply.py::commit_action` and `walk.py`) both write
 `after.resolve.value` / `after.protect.value` recomputed from
@@ -114,7 +118,8 @@ those two** (`route/apply.py::commit_action` and `walk.py`) both write
 ever write `none`/`none` unless an action's own effect moves them — and the
 actions whose effects do have no callers~~ **(the resolve edge above adds
 the caller-ASSERTED resolve to that fiction, CAS-checked, nothing read), so
-past ~~`acknowledged`~~ **`work_done`** they can still only write what a
+past ~~`acknowledged`~~ ~~`work_done`~~ **`verified_resolved`** they can
+still only write what a
 caller-less effect would**. The CHECK is the THIRD line of
 defence, and crediting it was crediting the wrong layer, which is the exact
 mistake `console_api.py` and `triage/ratify.py` each already have a
