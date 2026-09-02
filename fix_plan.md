@@ -16,6 +16,75 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-02 · THE FREEZE MECHANISM LANDED — `boot.sh` CAN NOW VERIFY A
+> STAMP IT WRITES; THE STAMP IS HIS.** His ruling ② (correct §7, then freeze)
+> had its correction land as PR #102; his ruling 18 (he stamps after a door
+> confirms, in the landing after) names the act that remains his. The wrinkle
+> the #97 records door found and `exchange/PROGRAM_2026-09-02.md` recorded:
+> `crucible/boot.sh` held `CRUCIBLE_TIP` as a literal and its act 1 refused
+> unless HEAD equalled it, so the boot could pass at no commit, and its act 2
+> was a sketch. ONE maker built the cure and ONE door drove it, maker never
+> checker. **THE MECHANISM:** act 1 verifies that the tip is an ancestor of
+> HEAD, that nothing bound moved since it (`git diff --quiet` from the tip to
+> HEAD excluding only `boot.sh` and `BOOK_0_MANIFEST.md`, so the stamp commit
+> may touch those two and nothing else), and that the tree is clean, refusing
+> loudly in the file's own voice on each; act 2 recomputes `MANIFEST_SHA256`
+> over the §4 block before believing a row, then checks every bound file by
+> size first and hash second, then both directions against the bind list
+> derived from the manifest's own §2 (54 entries by the maker's parse, 49
+> bound and 5 optional, the door's own parser written from §1's reading rule
+> agreeing byte for byte, order included; 51 rows expected at a freeze of this
+> tree, two of them absent — §2.7's `DEPLOY_COUNCIL.md` and
+> `DEPLOY_RUNBOOK.md`, which live under `sheets/` — so the real freeze refuses
+> until that row is corrected, a records landing before his stamp); `bash
+> crucible/boot.sh --verify` runs acts 1–2 read-only and exits 0 or 1; `bash
+> crucible/boot.sh --freeze` regenerates the §4 block and writes the tip
+> literal from `git rev-parse HEAD` alone, no flag or variable able to point
+> it elsewhere, writing its own tip literal before any row is hashed so its
+> own row is true; acts 3–5 are byte-identical to before and still the
+> skeleton the file says they are, while the default mode, no flag, now stops
+> at a refusal box with exit 64 before any act — the skeleton guard moved
+> inside `main`, nineteen lines by the door's count, so the boot cannot fall
+> into its own sketches (Book III by measurement, the launch prompt, the Codex
+> exec — the pass-opening's work, with the founder's letter by interview and
+> the Codex flags against `--help` still owed there). **THE WITNESS, per the
+> door's report:** `packages/spine/tests/test_crucible_boot.py`, fifteen cases
+> each in its own throwaway repo from a copy of the real `boot.sh`, green on
+> 3.14 and 3.12, discovered by the shard runner (113 modules by the door's
+> count), no database: it passes at a stamp and refuses a same-length tamper
+> (HASH), a longer one (SIZE first), a tampered manifest row (the self-check,
+> before any row is believed), a post-stamp commit on a bound path, a dirty
+> tree, a missing bound file, an unlisted bound file, an unbound row,
+> `boot.sh` edited beyond its stamp line, §2 edited after the stamp, an
+> unstamped boot, a freeze on an absent bound path, a freeze on a dirty tree,
+> and foreign arguments; the tamper is hidden from act 1 by `git update-index
+> --assume-unchanged`, the honest way to prove act 2 has teeth of its own; the
+> witness went red twice for real on the way (a `$*` inside a function; a
+> header line counted as a row); it does not remove its temp directories — a
+> leak the door found, to be cured before the stamp. **THE DOOR'S DRIVES:**
+> one door with its own fixture and its own parser: twenty-six tamper and
+> misuse cases in its matrix, every listed tamper refused with the sentence
+> the code carries, a root with spaces included; the maker's two additions
+> held — the (b′) guard that the stamp commit may touch nothing but the tip
+> line and the §4 block, sound as a shape check and not a security boundary (a
+> rewrite that also removes the guard passes; the hedge carried verbatim), and
+> three manifest prose edits ruled within the arc; the maker's clone captures
+> were of a sibling `boot.sh`, redone by the door with the tree's own — 51
+> rows, 51 of 51 verified; the door named routes the mechanism cannot see —
+> `git replace`, `GIT_DIR`-class variables, a `PATH` shim, an index flag on an
+> unbound tracked file, a second tip line — each of the environment, local-git
+> or self-replacement class, docketed with one-line cures to land BEFORE the
+> stamp, since after it the guard turns any hardening into a re-freeze. **THE
+> REAL REPO:** `--verify` at HEAD refuses with the tip sentence and writes
+> nothing; `--freeze` was never run on it; the manifest's §4 still holds its
+> placeholder header. **THE STAMP, HIS:** `bash crucible/boot.sh --freeze` at
+> main, landed through the gate as its own commit, by his hand or on his word;
+> the loop asks nothing further. A records door refused this banner's first
+> landing (PR #103, closed unmerged) for saying the default mode was untouched
+> — this hand had relayed its brief's intent over the maker's report;
+> corrected here, the three doored files unchanged by sha. The ⟢ RULING ②
+> banner below stands; this supersedes it as the pointer.
+
 > **⟢ 2026-09-02 · RULING ② CORRECTED — BOOK V §7 RE-RANKED AGAINST THE ELEVEN
 > DRIVES; ITS DEAD CITES REPAIRED; THE SECOND §7 IS NOW §9. THE FREEZE FOLLOWS
 > AS ITS OWN ARC; THE STAMP IS HIS.** His ruling ② of 2026-09-01 (correct §7,
