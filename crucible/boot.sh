@@ -36,6 +36,16 @@ set -uo pipefail
 # `fix_plan.md` records twice (the discarded nohup exit code; the pipe whose
 # last command was `tail`).  We read RESULTS, never exit codes.
 
+# git is act 1's witness, and where the witness looks must be OURS to say.
+# These six variables aim git at another repository, index, or object store
+# while $ROOT on disk is something else; a `git replace` ref hangs another
+# commit's content on the tip's sha while the literal below stays true.
+# Drop them all before the first git call.  (The runtime itself — PATH,
+# the git and shasum binaries — the verifier trusts; that is docketed.)
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
+      GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR
+export GIT_NO_REPLACE_OBJECTS=1
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 CRUCIBLE="$ROOT/crucible"
 MANIFEST="$CRUCIBLE/BOOK_0_MANIFEST.md"
@@ -160,7 +170,13 @@ rewrite() {
 act_1_verify_tip() {
   printf '\n[1/5] THE TIP\n'
 
-  local head dirty
+  local head dirty flagged top
+  # bash keeps the LAST assignment, and (b′) below strips every such line
+  # before comparing: a second CRUCIBLE_TIP= line could aim this verifier
+  # at another commit with the founder's line untouched above it.
+  [ "$(grep -c '^CRUCIBLE_TIP=' "$BOOT" | tr -d ' ')" = 1 ] \
+    || fail "crucible/boot.sh must carry exactly one CRUCIBLE_TIP= line."
+
   printf '%s\n' "$CRUCIBLE_TIP" | grep -Eq '^[0-9a-f]{40}$' \
     || fail "NOT STAMPED.  CRUCIBLE_TIP in crucible/boot.sh reads
         $CRUCIBLE_TIP
@@ -169,6 +185,20 @@ act_1_verify_tip() {
 
   head="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" \
     || fail "not a git repo at $ROOT"
+
+  # git answers for the tree IT was pointed at.  `core.worktree`, `core.bare`
+  # or any other redirection makes every question act 1 asks below a
+  # question about some other tree than the one act 2 reads from disk.  In
+  # the real repo `pwd -P` and `--show-toplevel` are one path, so this holds
+  # at the stamp.
+  top="$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null)"
+  [ "$top" = "$ROOT" ] \
+    || fail "GIT IS NOT LOOKING AT \$ROOT.
+        root      $ROOT
+        toplevel  ${top:-(none — git has no work tree here)}
+      core.worktree, core.bare or another redirection has aimed git at a
+      different tree than the one on disk.  Nothing act 1 asks git would
+      be about this tree."
 
   git -C "$ROOT" cat-file -e "$CRUCIBLE_TIP^{commit}" 2>/dev/null \
     || fail "TIP UNKNOWN.  $CRUCIBLE_TIP is not a commit this clone has."
@@ -183,8 +213,10 @@ act_1_verify_tip() {
       re-freeze.  Do not proceed."
 
   # (b) nothing bound moved since the tip — only the two stamp files may
-  #     differ, and (b′) those only on their stamp lines.
-  git -C "$ROOT" diff --quiet "$CRUCIBLE_TIP" "$head" -- . \
+  #     differ, and (b′) those only on their stamp lines.  --no-ext-diff:
+  #     an external diff helper (GIT_EXTERNAL_DIFF, diff.external) whose
+  #     exit code git is told to trust would otherwise answer for the diff.
+  git -C "$ROOT" diff --quiet --no-ext-diff "$CRUCIBLE_TIP" "$head" -- . \
       ':(exclude)crucible/boot.sh' ':(exclude)crucible/BOOK_0_MANIFEST.md' \
     || fail "BOUND PATHS MOVED SINCE THE TIP.  Only the two stamp files may
       change after $CRUCIBLE_TIP, and these did:
@@ -204,11 +236,61 @@ $(git -C "$ROOT" diff --stat "$CRUCIBLE_TIP" "$head" -- . \
       After $CRUCIBLE_TIP only the §4 hash table may change.  The bind list
       is frozen with everything it binds."
 
-  # (c) a dirty tree is drift too — the manifest hashes committed bytes.
-  dirty="$(git -C "$ROOT" status --porcelain)"
+  # (c) git's eyes are open.  An `--assume-unchanged` or `--skip-worktree`
+  #     flag hides an edit and a deletion from `status` and `diff` alike —
+  #     on a bound path, and on the tracked code tree that the tip sha
+  #     alone binds and no §4 row enumerates.  Nothing act 1 asks git can
+  #     see behind such a flag, so a flagged index is refused outright.
+  #     A failed git call is not a clean answer; and the grep is a second
+  #     step because under pipefail a pipe would report grep's no-match 1
+  #     over git's failure.
+  flagged="$(git -C "$ROOT" ls-files -v)" \
+    || fail "git could not answer \`ls-files\`.  An empty answer is not a clean one."
+  flagged="$(printf '%s\n' "$flagged" | grep -E '^[a-zS]')"
+  [ -z "$flagged" ] \
+    || fail "INDEX FLAGS SET.  git has been told not to look at these tracked paths
+      (\`update-index --assume-unchanged\` / \`--skip-worktree\`), and an edit or
+      a deletion behind such a flag is invisible to every question act 1 asks:
+$flagged
+      Clear them: \`git update-index --no-assume-unchanged --no-skip-worktree <path>\`."
+
+  # (d) a dirty tree is drift too — the manifest hashes committed bytes.
+  #     core.trustctime and core.checkStat are forced: with ctime distrusted,
+  #     a same-size in-place edit whose mtime was put back matches the stat
+  #     cache and status says nothing.  A failed status is not a clean one.
+  #     CEILING, stated not cured: an ignored file is outside the record BY
+  #     DESIGN — `.git/info/exclude` with `*` and a planted untracked file
+  #     verifies, exactly as the real repo's `.gitignore`d files do; so does
+  #     `status.showUntrackedFiles=no` with the same plant — the same
+  #     clothing, one config key over.
+  dirty="$(git -C "$ROOT" -c core.trustctime=true -c core.checkStat=default status --porcelain)" \
+    || fail "git could not answer \`status\`.  An empty answer is not a clean one."
   [ -z "$dirty" ] \
     || fail "WORKING TREE NOT CLEAN.  The manifest pins committed bytes.
 $dirty"
+
+  # (e) the two stamp files on disk ARE the ones committed at HEAD.  Act 2
+  #     reads the §4 block from DISK — it may change after the tip by design
+  #     — so an UNCOMMITTED re-seat of a row had only (d) between it and a
+  #     green, and (d) asks a `status` that a sleeping `core.fsmonitor` hook
+  #     or a `filter=` whose clean side hands back HEAD's bytes can silence.
+  #     `git show` reads the object store; no hook, filter or stat cache
+  #     stands in that path.  This file too, for the same reason: it is the
+  #     verifier, and it runs from disk.
+  #     This pins the DISK to HEAD, and no more.  A re-seat that was
+  #     COMMITTED — by plumbing past the sleeping hook (`hash-object -w`,
+  #     `update-index --cacheinfo`, `commit-tree`), or by `-c filter.pin.
+  #     clean=cat add` past the filter — passes here by construction, the
+  #     disk being the commit.  That half is act 2(a′)'s: every row is read
+  #     back against the TIP's blob, not HEAD's.
+  cmp -s "$MANIFEST" <(git -C "$ROOT" show "$head:crucible/BOOK_0_MANIFEST.md") \
+    || fail "crucible/BOOK_0_MANIFEST.md ON DISK IS NOT THE ONE COMMITTED AT HEAD.
+      Act 2 reads the §4 table from disk, so the disk must be the commit —
+      an uncommitted re-seat of a row would bless a tampered bound file."
+  cmp -s "$BOOT" <(git -C "$ROOT" show "$head:crucible/boot.sh") \
+    || fail "crucible/boot.sh ON DISK IS NOT THE ONE COMMITTED AT HEAD.
+      The verifier runs from disk, so the disk must be the commit — a
+      verifier edited after the stamp verifies nothing."
 
   note "tip $CRUCIBLE_TIP"
   note "HEAD $head — descends from the tip; nothing bound moved; clean"
@@ -222,9 +304,10 @@ $dirty"
 #   file is drift.  The manifest verifies ITSELF first, so a tampered
 #   manifest cannot bless its own table.
 #
-#   Why this exists beside act 1: git is the tip's witness, and git can be
-#   made to look away (`update-index --assume-unchanged` hides an edit and a
-#   deletion from `status` and `diff` alike).  The hashes cannot.
+#   Why this exists beside act 1: git is the tip's witness, and git has a
+#   content contract act 1 cannot see past — an `eol=` or `filter=`
+#   attribute puts bytes on disk that differ from the index BY DESIGN, and
+#   git calls that clean.  The hashes read the disk.
 #
 #   Precedent: exchange/sealed-lane/MANIFEST.sha256, re-verified 9/9 OK
 #   before any report was read (DECISIONS.md D-054) — report-only proven
@@ -256,6 +339,33 @@ act_2_verify_wholeness() {
   rows="$(manifest_rows | wc -l | tr -d ' ')"
   [ "$count" = "$rows" ] \
     || fail "FILE_COUNT SAYS $count, THE TABLE HAS $rows ROWS."
+
+  # (a′) every row names the TIP's bytes — read from the object store, so a
+  #      row re-seated after the freeze, committed or not, cannot bless a
+  #      tampered file.  boot.sh's row is the exception by construction: its
+  #      literal is written after the tip; (b′) and act 1(e) pin it instead.
+  #      The freeze's own step 5 passes here too: it runs at a clean HEAD
+  #      that IS the tip, and a clean tip's disk is its blobs — the real
+  #      repo carries no .gitattributes, no core.autocrlf/eol, and no
+  #      attribute binding a path to a filter (the door checked, read-only),
+  #      so nothing rewrites bytes between the object store and the disk
+  #      the rows were hashed from.
+  local tsha sha bytes path
+  while read -r sha bytes path; do
+    [ "$path" = crucible/boot.sh ] && continue
+    git -C "$ROOT" cat-file -e "$CRUCIBLE_TIP:$path" 2>/dev/null \
+      || fail "A §4 ROW NAMES A PATH THE TIP DOES NOT HAVE.  $path has a row and no blob at $CRUCIBLE_TIP.
+      A failed \`git show\` hashes to the empty-input sha, so an EMPTY plant
+      at an optional path the tip lacks would match a row of zero bytes and
+      pass the check below.  A row pins the tip's bytes; the tip has none here."
+    tsha="$(git -C "$ROOT" show "$CRUCIBLE_TIP:$path" 2>/dev/null | shasum -a 256 | cut -d' ' -f1)"
+    [ "$tsha" = "$sha" ] \
+      || fail "A §4 ROW DOES NOT DESCRIBE THE TIP.  $path's row was re-seated after the freeze.
+        row  $sha
+        tip  $tsha
+      The table pins the tip's bytes, and a row naming any others blesses
+      a file the freeze never hashed.  The tree is not the frozen record."
+  done < <(manifest_rows)
 
   # (b) every row: size first (louder, faster), then hash.
   #     Size-then-hash is deliberate: it catches the same-length,
