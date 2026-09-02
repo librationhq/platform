@@ -427,7 +427,9 @@ The build implements NEITHER option below.
   window. Cost: ambiguity (two open asks on one number; a shared phone),
   brittle parsing on the channel the tripwire already struggles with, and a
   collision with STOP/START/HELP handling in the same webhook — a new
-  free-text classification surface on a safety channel. Buys: no new page.
+  free-text classification surface on a safety channel; driven at `bee235f`,
+  `sms_inbound` already treats a bare `YES` as a START synonym, so the natural
+  affirmative reply is pre-empted by consent handling. Buys: no new page.
 
 **Recommendation.** First: **(A)** — high confidence on engineering
 grounds; it is the only option that cannot attach a person's answer to the
