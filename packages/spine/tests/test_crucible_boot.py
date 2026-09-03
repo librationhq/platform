@@ -8,16 +8,20 @@ repo built from a COPY of the real `crucible/boot.sh` and a minimal manifest
 of the real one's shape — never the real repo, whose stamp is the founder's
 act.
 
-WHY THE ACT-2 TAMPERS GO THROUGH `.git/info/attributes`: act 1 asks git
-whether anything moved (ancestry, `diff --quiet`, no index flag, a clean
-tree), and a plain edit, a deletion, or an `--assume-unchanged` flag is
-caught THERE, before a hash is read. What act 1 cannot see is git's own
-content contract: an `eol=` or `filter=` attribute makes the bytes on disk
-differ from the bytes in the index BY DESIGN, and git calls that clean. The
-verifier hashes the disk. That is the only way act 2's hashes are ever the
-last line, and the reason act 2 exists beside act 1. (`.git/info/attributes`
-is inside `.git`, so it is neither tracked nor untracked: status never
-shows it.)
+WHY THE ACT-2 WITNESSES CALL ACT 2 BY NAME: act 1 asks git whether anything
+moved (ancestry, `diff --quiet`, no index flag, a clean tree), and a plain
+edit, a deletion, or an `--assume-unchanged` flag is caught THERE, before a
+hash is read. The routes act 1 could not see — git's own content contract,
+an `eol=` or `filter=` attribute putting bytes on disk that differ from the
+index BY DESIGN, and a `status` silenced by a sleeping `core.fsmonitor` hook
+— are now refused at act 1(f), which hashes EVERY tracked file at the tip
+from the raw disk (`git hash-object --no-filters`). So act 2's SIZE, HASH
+and MISSING are driven with act 1 not run: the boot's dispatch sits behind
+a BASH_SOURCE guard, and `Scratch.call` sources the fixture's copy and calls
+`act_2_verify_wholeness` (or `act_1f_tracked_disk`) in that shell — act 2
+still refuses by its own eyes, and the same fixtures show `--verify`
+refusing at (f) first. (`.git/info/attributes` is inside `.git`, so it is
+neither tracked nor untracked: status never shows it.)
 
 No DB, no SPINE_TEST_WORKER, no db_util, no psycopg. Needs bash, git and
 shasum on PATH — the shard's ubuntu and this machine both carry them — and
@@ -105,8 +109,8 @@ BOUND = ["covenant.md", "crucible/boot.sh", "docs/a.md", "docs/b.md"]  # C order
 class Scratch:
     """A throwaway repo with a copy of the REAL boot.sh."""
 
-    def __init__(self):
-        self.root = pathlib.Path(tempfile.mkdtemp(prefix="libration-freeze-"))
+    def __init__(self, prefix="libration-freeze-"):
+        self.root = pathlib.Path(tempfile.mkdtemp(prefix=prefix))
         self.env = dict(
             os.environ,
             GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull,
@@ -142,6 +146,36 @@ class Scratch:
     def boot(self, *args, **env):
         return subprocess.run(["bash", "crucible/boot.sh", *args], cwd=self.root,
                               env=dict(self.env, **env), capture_output=True, text=True)
+
+    def call(self, shell):
+        """One act by name, the others not run: `source` this fixture's boot
+        — its dispatch is behind a BASH_SOURCE guard, so a source defines
+        and runs nothing, and ROOT resolves from BASH_SOURCE to this
+        fixture — then run `shell` in that shell (`act_2_verify_wholeness`;
+        `CRUCIBLE_TIP=<sha>; act_1f_tracked_disk` for an unstamped tree)."""
+        return subprocess.run(["bash", "-c", "source crucible/boot.sh; " + shell], cwd=self.root,
+                              env=self.env, capture_output=True, text=True)
+
+    def asleep(self):
+        """A sleeping `core.fsmonitor` hook — a token and NO changed paths,
+        trusted after two priming runs: status then says clean whatever the
+        disk holds (an edit of any size, a deletion, a retargeted link)."""
+        hook = self.root / ".git" / "fsmonitor-asleep"
+        hook.write_text("#!/bin/sh\nprintf 'asleep\\0'\n")
+        hook.chmod(0o755)
+        # quoted: git runs the hook through a shell, and a root with spaces
+        # (the (vi) fixture) would split the bare path and never be silenced
+        self.git("config", "core.fsmonitor", f"'{hook}'")
+        self.git("update-index", "--fsmonitor")
+        self.git("status"); self.git("status")                  # prime — now trusted
+
+    def pin(self):
+        """`* filter=pin` with `filter.pin.clean = git show HEAD:%f`: git gets
+        the committed bytes whenever it re-hashes a file, so a SAME-SIZE
+        edit matches the index and status says clean (size is checked
+        before any filter runs, so a longer edit is caught at (d))."""
+        self.git("config", "filter.pin.clean", "git show HEAD:%f")
+        self.attributes("* filter=pin")
 
     def attributes(self, line):
         """`.git/info/attributes` — read by git, never shown by status."""
@@ -208,14 +242,15 @@ class FreezeCase(unittest.TestCase):
     """--freeze writes what --verify reads, and the founder's commit is the
     only thing between them."""
 
-    def scratch(self):
-        s = Scratch()
+    def scratch(self, **kw):
+        s = Scratch(**kw)
         self.addCleanup(shutil.rmtree, s.root, ignore_errors=True)
         return s
 
-    def stamped(self):
-        """A scratch repo frozen at its tip and committed: the stamp commit."""
-        s = self.scratch()
+    def stamped(self, s=None):
+        """A scratch repo frozen at its tip and committed: the stamp commit.
+        `s`: a scratch with more committed at its tip (its `tip` re-set)."""
+        s = s or self.scratch()
         r = s.boot("--freeze")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         s.stamp = s.commit("stamp")
@@ -261,15 +296,32 @@ class FreezeCase(unittest.TestCase):
         # …and nothing outside §4 in the manifest
         self.assertIn("prose that must survive a freeze untouched", s.read(MANIFEST_REL))
 
-    # -- act 2's own teeth: routes act 1 genuinely cannot see ---------------
-    #    Each asserts git's verdict (clean) BEFORE the boot's, so a green
-    #    here proves the drift was invisible to act 1 and caught by act 2.
+    # -- act 2's own teeth, called by name ------------------------------------
+    #    Each route here was one act 1 could not see; act 1(f) now refuses
+    #    all three first, so each case asserts git's verdict (clean), then
+    #    `--verify`'s refusal at (f), then calls act 2 DIRECT with act 1 not
+    #    run — proving SIZE, HASH and MISSING still refuse by act 2's own eyes.
+
+    def test_act_2_and_act_1f_called_by_name_pass_at_the_stamp(self):
+        """The direct route can go green, so its refusals below mean what
+        they say: at the stamp, act 2 alone verifies 4/4, and (f) alone
+        finds the fixture's four non-stamp files on disk (covenant.md,
+        docs/a.md, docs/b.md, loose.md — the two stamp files aside)."""
+        s = self.stamped()
+        r = s.call("act_2_verify_wholeness")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("4/4 bound files verified", r.stdout)
+        self.assertNotIn("[1/5]", r.stdout)                      # act 1 not run
+        r = s.call("act_1f_tracked_disk")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("4 tracked files at the tip are on disk", r.stdout)
 
     def test_a_line_ending_rewrite_git_calls_clean_is_SIZE(self):
         """`text eol=crlf` in .git/info/attributes and a fresh checkout: git
         writes CRLF to disk and, reading it back through the same attribute,
         sees LF — clean, no flag, no diff. 14 bytes against a row that says
-        13."""
+        13. Re-shaped: `--verify` now refuses this at act 1(f) — `--no-filters`
+        hashes the 14 raw bytes — so act 2 is called by name."""
         s = self.stamped()
         s.attributes("covenant.md text eol=crlf")
         s.recheckout("covenant.md")
@@ -277,13 +329,18 @@ class FreezeCase(unittest.TestCase):
         self.assertEqual(len((s.root / "covenant.md").read_bytes()), 14)
         r = s.boot("--verify")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("TRACKED FILES DRIFTED FROM THE TIP ON DISK", r.stderr)
+        self.assertIn("EDITED   covenant.md", r.stderr)
+        r = s.call("act_2_verify_wholeness")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("SIZE     covenant.md", r.stdout)
         self.assertIn("MANIFEST DRIFT", r.stderr)
 
     def test_a_same_length_rewrite_through_a_filter_git_calls_clean_is_HASH(self):
         """A `filter=` pair in .git/config: smudge upper-cases, clean
         lower-cases, the round trip is exact — git sees the index bytes,
-        the disk holds 13 other ones."""
+        the disk holds 13 other ones. Re-shaped as SIZE's is: (f) refuses
+        first, act 2 is called by name."""
         s = self.stamped()
         s.git("config", "filter.shout.smudge", "tr a-z A-Z")
         s.git("config", "filter.shout.clean", "tr A-Z a-z")
@@ -292,6 +349,10 @@ class FreezeCase(unittest.TestCase):
         self.assertEqual(s.git("status", "--porcelain").stdout, "")
         self.assertEqual(s.read("covenant.md"), "THE COVENANT\n")   # 13 bytes, as before
         r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("TRACKED FILES DRIFTED FROM THE TIP ON DISK", r.stderr)
+        self.assertIn("EDITED   covenant.md", r.stderr)
+        r = s.call("act_2_verify_wholeness")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("HASH     covenant.md", r.stdout)
         self.assertNotIn("SIZE", r.stdout)
@@ -327,49 +388,29 @@ class FreezeCase(unittest.TestCase):
         self.assertIn("WORKING TREE NOT CLEAN", r.stderr)
 
     def test_a_deletion_under_a_sleeping_fsmonitor_is_MISSING(self):
-        """act 2's MISSING branch, re-driven through core.fsmonitor. (The old
-        route here — core.worktree — is now refused by act 1's toplevel check,
-        so it can no longer reach act 2.) A query-fsmonitor hook that answers
-        with a token and NO changed paths tells git nothing moved; after two
-        priming runs git trusts it, and `rm docs/b.md` then leaves status
-        clean and `ls-files -v` unflagged — act 1 passes, and act 2 reads the
-        disk and finds the bound file gone. The (d) cure's `-c core.trustctime`
-        flags do not disable fsmonitor, and the (e) cure `cmp`s only the two
-        stamp files — neither of which an `rm docs/b.md` touches — and act
-        2(a′) reads b.md's row against the tip's blob, which the `rm` left
-        true; so the deletion is still hidden from act 1 and still caught at
-        MISSING, on the pre- and post-cure boot alike.
-        THE REMAINDER, docketed not closed — the next arc's design call, not
-        this one's: an edit of an UNBOUND tracked file (`loose.md`) still
-        VERIFIES — any size under this same sleeping fsmonitor, same-size
-        under a `filter=` whose clean side hands back HEAD's bytes — because
-        act 1's only witness to an unbound edit is `status`, which both
-        silence, and no §4 row and no (e) `cmp` covers it. A BOUND file is
-        out of that remainder for real: act 2(a′) pins every row to the
-        TIP's blob (boot.sh's aside, which (b′) and (e) pin) and refuses any
-        row for a path the tip has no blob at, so an optional bound path the
-        tip lacks cannot be planted empty behind a zero-byte row (the round-5
-        witness); (e) pins the disk manifest to HEAD's, and act 2(b) pins
-        the disk to the rows — so a re-seat, committed or not, cannot bless
-        a tampered bound file, nor a row a planted one.
-        The call: `-c core.fsmonitor=false` on act 1's status closes the
-        fsmonitor half but strands THIS witness (the `rm` would be caught at
-        (d) and never reach MISSING); the filter half has no config switch —
-        `$GIT_DIR/info/attributes` is always read, and a refuse-if-present
-        check on it would strand the SIZE and HASH witnesses above (the door
-        searched); or §2.9's "bound by TREE, not by file" is the stated
-        ceiling."""
+        """act 2's MISSING branch, driven through core.fsmonitor: a
+        query-fsmonitor hook that answers with a token and NO changed paths
+        tells git nothing moved; after two priming runs git trusts it, and
+        `rm docs/b.md` then leaves status clean and `ls-files -v` unflagged.
+        Re-shaped: act 1(f) now finds the file MISSING on disk first — the
+        deletion the hook hid is caught at act 1 — so act 2 is called by
+        name, and reads the disk and finds the bound file gone.
+        THE REMAINDER this docstring used to docket — an edit of an UNBOUND
+        tracked file (`loose.md`) verifying behind this same hook or the pin
+        filter, because act 1's only witness to it was `status` — is CLOSED
+        by (f), the founder's ruling of the four closures the door tabled:
+        every tracked file at the tip, hashed from the raw disk. Its
+        witnesses are the `_at_1f` cases below."""
         s = self.stamped()
-        hook = s.root / ".git" / "fsmonitor-asleep"
-        hook.write_text("#!/bin/sh\nprintf 'asleep\\0'\n")
-        hook.chmod(0o755)
-        s.git("config", "core.fsmonitor", str(hook))
-        s.git("update-index", "--fsmonitor")
-        s.git("status"); s.git("status")                    # prime — now trusted
+        s.asleep()
         (s.root / "docs" / "b.md").unlink()
         self.assertEqual(s.git("status", "--porcelain").stdout, "")   # hook hides it
         self.assertEqual(s.git("ls-files", "-v").stdout.count("\nS"), 0)
         r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("TRACKED FILES DRIFTED FROM THE TIP ON DISK", r.stderr)
+        self.assertIn("MISSING  docs/b.md", r.stderr)
+        r = s.call("act_2_verify_wholeness")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("MISSING  docs/b.md", r.stdout)
         self.assertIn("MANIFEST DRIFT", r.stderr)
@@ -660,12 +701,7 @@ class FreezeCase(unittest.TestCase):
         sentence = "crucible/BOOK_0_MANIFEST.md ON DISK IS NOT THE ONE COMMITTED AT HEAD"
         with self.subTest(silencer="sleeping core.fsmonitor, any-size edit"):
             s = self.stamped()
-            hook = s.root / ".git" / "fsmonitor-asleep"
-            hook.write_text("#!/bin/sh\nprintf 'asleep\\0'\n")
-            hook.chmod(0o755)
-            s.git("config", "core.fsmonitor", str(hook))
-            s.git("update-index", "--fsmonitor")
-            s.git("status"); s.git("status")                    # prime — now trusted
+            s.asleep()
             s.write("docs/a.md", "a, edited while the hook sleeps\n")
             s.rerow("docs/a.md")                                # uncommitted, on purpose
             self.assertEqual(s.git("status", "--porcelain").stdout, "")
@@ -674,8 +710,7 @@ class FreezeCase(unittest.TestCase):
             self.assertIn(sentence, r.stderr)
         with self.subTest(silencer="filter=pin clean=git show HEAD:%f, same-size edit"):
             s = self.stamped()
-            s.git("config", "filter.pin.clean", "git show HEAD:%f")
-            s.attributes("* filter=pin")
+            s.pin()
             width = len(s.read(MANIFEST_REL).encode())
             s.write("docs/a.md", "A\n")                          # 2 bytes, as "a\n" was
             s.rerow("docs/a.md")                                # uncommitted, same width
@@ -711,16 +746,13 @@ class FreezeCase(unittest.TestCase):
         The cure, act 2(a′): every row but boot.sh's is read back against
         `git show $CRUCIBLE_TIP:$path` — the object store at the TIP, where
         no hook, filter, index or stat cache stands. Each subTest asserts
-        git's verdict (clean) before the boot's."""
+        git's verdict (clean) before the boot's. Re-shaped: `--verify` now
+        refuses both routes at act 1(f) — docs/a.md on disk is not the
+        tip's blob — so (a′) is driven by calling act 2 by name."""
         sentence = "A §4 ROW DOES NOT DESCRIBE THE TIP"
         with self.subTest(route="sleeping core.fsmonitor, any-size edit, committed by plumbing"):
             s = self.stamped()
-            hook = s.root / ".git" / "fsmonitor-asleep"
-            hook.write_text("#!/bin/sh\nprintf 'asleep\\0'\n")
-            hook.chmod(0o755)
-            s.git("config", "core.fsmonitor", str(hook))
-            s.git("update-index", "--fsmonitor")
-            s.git("status"); s.git("status")                    # prime — now trusted
+            s.asleep()
             s.write("docs/a.md", "a, edited while the hook sleeps\n")
             s.rerow("docs/a.md")
             blob = s.git("hash-object", "-w", MANIFEST_REL).stdout.strip()
@@ -737,12 +769,15 @@ class FreezeCase(unittest.TestCase):
             self.assertEqual(s.git("rev-list", "--count", f"{s.tip}..HEAD").stdout.strip(), "2")
             r = s.boot("--verify")
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("TRACKED FILES DRIFTED FROM THE TIP ON DISK", r.stderr)
+            self.assertIn("EDITED   docs/a.md", r.stderr)
+            r = s.call("act_2_verify_wholeness")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             self.assertIn(sentence, r.stderr)
             self.assertIn("docs/a.md's row was re-seated after the freeze", r.stderr)
         with self.subTest(route="filter=pin clean=git show HEAD:%f, same-size edit, staged with clean=cat"):
             s = self.stamped()
-            s.git("config", "filter.pin.clean", "git show HEAD:%f")
-            s.attributes("* filter=pin")
+            s.pin()
             width = len(s.read(MANIFEST_REL).encode())
             s.write("docs/a.md", "A\n")                          # 2 bytes, as "a\n" was
             s.rerow("docs/a.md")                                # same width
@@ -753,6 +788,10 @@ class FreezeCase(unittest.TestCase):
             self.assertIn(f'CRUCIBLE_TIP="{s.tip}"', s.read("crucible/boot.sh"))
             self.assertEqual(s.git("rev-list", "--count", f"{s.tip}..HEAD").stdout.strip(), "2")
             r = s.boot("--verify")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("TRACKED FILES DRIFTED FROM THE TIP ON DISK", r.stderr)
+            self.assertIn("EDITED   docs/a.md", r.stderr)
+            r = s.call("act_2_verify_wholeness")
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             self.assertIn(sentence, r.stderr)
             self.assertIn("docs/a.md's row was re-seated after the freeze", r.stderr)
@@ -799,6 +838,251 @@ class FreezeCase(unittest.TestCase):
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn(sentence, r.stderr)
                 self.assertIn(f"{plant} has a row and no blob at {s.tip}", r.stderr)
+
+    # -- the remainder, closed: an UNBOUND tracked file behind a silenced status
+    #    (i)–(iii) each said VERIFIED against the round-5 boot.sh with the
+    #    founder's literal untouched — act 1's only witness to an unbound
+    #    edit was `status`, and no §4 row and no (e) `cmp` covers the file;
+    #    (iv) was refused there at act 2, not act 1; (v) and (vi) verified
+    #    their tampers. Act 1(f) is the cure: every tracked file at the tip,
+    #    hashed from the raw disk against the tip's blob.
+
+    def test_an_unbound_file_edited_larger_under_a_sleeping_fsmonitor_is_refused_at_1f(self):
+        """(i) `loose.md` is tracked and bound by the tip sha alone. The
+        sleeping hook hides an edit of any size from (d)."""
+        s = self.stamped()
+        s.asleep()
+        s.write("loose.md", "tracked but not bound — and edited, longer, while the hook sleeps\n")
+        self.assertEqual(s.git("status", "--porcelain").stdout, "")
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("TRACKED FILES DRIFTED FROM THE TIP ON DISK", r.stderr)
+        self.assertIn("EDITED   loose.md", r.stderr)
+
+    def test_an_unbound_file_edited_same_size_under_a_pinning_filter_is_refused_at_1f(self):
+        """(ii) same size behind the pin filter: the size matches the index
+        and the clean side hands git HEAD's bytes, so (d) is silent;
+        `hash-object --no-filters` reads the disk's own bytes."""
+        s = self.stamped()
+        s.pin()
+        before = s.read("loose.md")
+        s.write("loose.md", before.upper())
+        self.assertEqual(len(s.read("loose.md")), len(before))
+        self.assertEqual(s.git("status", "--porcelain").stdout, "")
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("TRACKED FILES DRIFTED FROM THE TIP ON DISK", r.stderr)
+        self.assertIn("EDITED   loose.md", r.stderr)
+
+    def test_an_unbound_file_deleted_under_a_sleeping_fsmonitor_is_refused_at_1f(self):
+        """(iii) the deletion the hook hides, on the UNBOUND file no §4 row
+        reads back — MISSING, at act 1."""
+        s = self.stamped()
+        s.asleep()
+        (s.root / "loose.md").unlink()
+        self.assertEqual(s.git("status", "--porcelain").stdout, "")
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("TRACKED FILES DRIFTED FROM THE TIP ON DISK", r.stderr)
+        self.assertIn("MISSING  loose.md", r.stderr)
+
+    def test_a_bound_file_edited_under_a_silenced_status_is_now_refused_at_ACT_1(self):
+        """(iv) the same two silencers on the BOUND `docs/a.md`, no re-seat:
+        the round-5 boot refused these at act 2 (SIZE / HASH under MANIFEST
+        DRIFT); act 1(f) now refuses them first, by its own sentence, and
+        act 2 is never reached."""
+        for silencer, silence, text in (("sleeping core.fsmonitor, any size", Scratch.asleep,
+                                         "a, edited while the hook sleeps\n"),
+                                        ("filter=pin, same size", Scratch.pin, "A\n")):
+            with self.subTest(silencer=silencer):
+                s = self.stamped()
+                silence(s)
+                s.write("docs/a.md", text)
+                self.assertEqual(s.git("status", "--porcelain").stdout, "")
+                r = s.boot("--verify")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("TRACKED FILES DRIFTED FROM THE TIP ON DISK", r.stderr)
+                self.assertIn("EDITED   docs/a.md", r.stderr)
+                self.assertNotIn("MANIFEST DRIFT", r.stderr)
+                self.assertNotIn("[2/5]", r.stdout)                 # act 2 never ran
+
+    def test_a_symlink_at_the_tip_intact_passes_and_retargeted_refuses(self):
+        """(v) mode 120000: git's blob for a symlink is its target, byte for
+        byte, and `hash-object --stdin-paths` would FOLLOW the link and hash
+        the target's content — so (f) hashes `readlink -n`'s answer. A link
+        to `covenant.md` committed at the tip: the stamp and `--verify` pass,
+        the link counted; retargeted to `docs/a.md` behind the sleeping hook
+        it is EDITED, by name; retargeted to `covenant.md<LF>` likewise (the
+        door's F3, a false green of the round-1 boot)."""
+        s = self.scratch()
+        os.symlink("covenant.md", s.root / "link.md")
+        s.tip = s.commit("a symlink at the tip")
+        self.assertEqual(s.git("ls-files", "-s", "link.md").stdout.split()[0], "120000")
+        s = self.stamped(s)
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("5 tracked files at the tip are on disk", r.stdout)
+        s.asleep()
+        (s.root / "link.md").unlink()
+        os.symlink("docs/a.md", s.root / "link.md")
+        self.assertEqual(s.git("status", "--porcelain").stdout, "")
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("TRACKED FILES DRIFTED FROM THE TIP ON DISK", r.stderr)
+        self.assertIn("EDITED   link.md  (a symlink, retargeted)", r.stderr)
+        # the door's F3: retargeted to `covenant.md<LF>` — dangling, and a
+        # `$(readlink …)` strips the newline back to the tip's target, so the
+        # round-1 boot VERIFIED; `readlink -n` reads the target byte for byte
+        (s.root / "link.md").unlink()
+        os.symlink("covenant.md\n", s.root / "link.md")
+        self.assertEqual(s.git("status", "--porcelain").stdout, "")
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("EDITED   link.md  (a symlink, retargeted)", r.stderr)
+
+    def test_a_root_and_a_path_with_spaces_pass_1f_and_are_read_not_skipped(self):
+        """(vi) a fixture root with spaces and a tracked `docs/with space.md`:
+        `--verify` passes with the file counted — and, so a pass is not a
+        skip, the same file edited behind the sleeping hook is EDITED by its
+        spaced name."""
+        s = self.scratch(prefix="libration freeze ")
+        self.assertIn(" ", str(s.root))
+        s.write("docs/with space.md", "spaced\n")
+        s.tip = s.commit("a path with spaces at the tip")
+        s = self.stamped(s)
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("5 tracked files at the tip are on disk", r.stdout)
+        s.asleep()
+        s.write("docs/with space.md", "spaced, edited\n")
+        self.assertEqual(s.git("status", "--porcelain").stdout, "")
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("EDITED   docs/with space.md", r.stderr)
+
+    def test_a_tracked_path_git_must_quote_is_refused_not_guessed(self):
+        """Renamed from `…with_a_newline…`: the newline guard is now one
+        case of a wider one, the door's F1/F2. `hash-object --stdin-paths`
+        reads one path per line, C-unquotes a line beginning with `"` and
+        drops a CR before the LF — so for `"q".md` or `cr.md<CR>` the batch
+        opened `q` / `cr.md`, some OTHER path: a clean tree refused (a false
+        red), and with an excluded plant at that other path holding the
+        tip's bytes, the tracked file edited under the sleeping hook said
+        VERIFIED against the round-1 boot. (f) now refuses, by name, at the
+        stamp and regardless of tamper, every path git itself must quote
+        under `core.quotePath=false` — a double quote, a backslash, a
+        control byte — a newline path among them. Over-wide on purpose (a
+        tab or a mid-name quote would have read true): one rule, no guess.
+        `--freeze` runs act 2 only, so the stamp itself passes. Each subTest
+        plants the door's shape where there is one and asserts git's verdict
+        (clean) before the boot's."""
+        for name, other, quoted in (('"q".md', "q", r'"\"q\".md"'),
+                                    ("cr.md\r", "cr.md", r'"cr.md\r"'),
+                                    ("new\nline.md", None, r'"new\nline.md"')):
+            with self.subTest(path=name.encode()):
+                s = self.scratch()
+                s.write(name, "tip bytes\n")
+                s.tip = s.commit("a path git must quote, at the tip")
+                s = self.stamped(s)
+                if other:                                    # the false-green shape
+                    s.write(other, "tip bytes\n")            # the OTHER path, the tip's bytes
+                    s.write(".git/info/exclude", other + "\n")
+                    s.asleep()
+                    s.write(name, "edited while the hook sleeps\n")
+                    self.assertEqual(s.git("status", "--porcelain").stdout, "")
+                r = s.boot("--verify")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("A TRACKED PATH AT THE TIP MUST BE QUOTED", r.stderr)
+                self.assertIn("  " + quoted, r.stderr)
+
+    def test_a_gitlink_at_the_tip_is_refused_A_SUBMODULE(self):
+        """mode 160000 names another repository's commit, whose content is
+        outside this record: (f) refuses the entry outright, by name. With
+        an empty `sub/` on disk — an uninitialised submodule's shape — the
+        stamp passes (`--freeze` runs act 2 only) and `--verify` refuses at
+        (f) through the front door. (The round-1 draft drove this by name,
+        saying (d) saw a bare gitlink as ` D` first — true only with `sub/`
+        absent; the door's L5.)"""
+        s = self.scratch()
+        s.git("update-index", "--add", "--cacheinfo", f"160000,{s.tip},sub")
+        (s.root / "sub").mkdir()
+        s.tip = s.commit("a gitlink at the tip")
+        s = self.stamped(s)
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("A SUBMODULE AT THE TIP", r.stderr)
+        self.assertIn("sub is a gitlink (mode 160000)", r.stderr)
+
+    # -- round 2, the door's findings: three false greens in its fixture and
+    #    two ceilings closed, each a line or two in act_1f_tracked_disk.
+    #    F1/F2 live in the quote-class case above and F3 in the symlink case;
+    #    the rest are here. Each said VERIFIED — or, for the LF target,
+    #    refused a clean tree — against the round-1 boot.
+
+    def test_a_symlink_whose_target_ends_in_a_newline_is_read_byte_for_byte(self):
+        """The converse of F3: a tip symlink whose target is
+        `covenant.md<LF>` — dangling, and legal — read EDITED on the round-1
+        boot because `printf '%s' "$(readlink …)"` stripped the newline
+        before hashing: a false red. `readlink -n | hash-object --stdin`
+        reproduces the blob git stores; intact, it passes and is counted."""
+        s = self.scratch()
+        os.symlink("covenant.md\n", s.root / "lf.md")
+        s.tip = s.commit("a symlink whose target ends in a newline")
+        s = self.stamped(s)
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("5 tracked files at the tip are on disk", r.stdout)
+
+    def test_the_executable_bit_flipped_under_a_sleeping_fsmonitor_is_MODE(self):
+        """The bit git records as 100755 against 100644 — a stated ceiling
+        of round 1, closed (the door's L1). Flipped under the sleeping hook
+        — 755→644 on a tracked `bin/run.sh`, 644→755 on `loose.md` — the
+        round-1 boot VERIFIED; (f) now compares the tip's mode with `-x` on
+        disk and names the path. Under `core.fileMode=false` — git's own
+        word that this filesystem cannot hold the bit — the comparison is
+        skipped; that is the ceiling that remains, stated in the file."""
+        def exe(s):
+            s.write("bin/run.sh", "#!/bin/sh\n"); (s.root / "bin" / "run.sh").chmod(0o755)
+            s.tip = s.commit("an executable at the tip")
+            self.assertEqual(s.git("ls-files", "-s", "bin/run.sh").stdout.split()[0], "100755")
+            return self.stamped(s)
+        for path, tip_mode, chmod, disk_mode in (("bin/run.sh", "100755", 0o644, "100644"),
+                                                 ("loose.md", "100644", 0o755, "100755")):
+            with self.subTest(flip=f"{path} {tip_mode} -> {disk_mode}"):
+                s = exe(self.scratch())
+                s.asleep()
+                (s.root / path).chmod(chmod)
+                self.assertEqual(s.git("status", "--porcelain").stdout, "")
+                r = s.boot("--verify")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(f"MODE     {path}  (tip {tip_mode}, on disk {disk_mode})", r.stderr)
+        with self.subTest(ceiling="core.fileMode=false"):
+            s = exe(self.scratch())
+            s.git("config", "core.fileMode", "false")
+            (s.root / "bin" / "run.sh").chmod(0o644)
+            self.assertEqual(s.git("status", "--porcelain").stdout, "")   # git ignores the bit too
+            r = s.boot("--verify")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_tracked_directory_that_is_a_symlink_on_disk_is_LINKED(self):
+        """`docs/` at the tip replaced on disk by a symlink to an untracked
+        copy holding the same bytes — the link and the copy hidden by
+        `.git/info/exclude` (bare, (d) prints `?? docs` even under the hook),
+        the two leaves' disappearance by the sleeping hook: the leaves hash
+        true THROUGH the link, so the round-1 boot VERIFIED (the door's L2).
+        (f) now reads every directory at the tip (`ls-tree -r -d`) and
+        refuses one that is a symlink on disk, by name."""
+        s = self.stamped()
+        shutil.copytree(s.root / "docs", s.root / "docs.real")
+        s.write(".git/info/exclude", "docs\ndocs.real\n")
+        s.asleep()
+        shutil.rmtree(s.root / "docs")
+        os.symlink("docs.real", s.root / "docs")
+        self.assertEqual(s.git("status", "--porcelain").stdout, "")
+        self.assertEqual((s.root / "docs" / "a.md").read_text(), "a\n")      # the bytes still serve
+        r = s.boot("--verify")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("LINKED   docs/  (a directory at the tip; a symlink on disk)", r.stderr)
 
 
 if __name__ == "__main__":
