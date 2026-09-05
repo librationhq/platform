@@ -1,0 +1,16 @@
+ledger: arc 3 of the back half landed; F-009 opened; F-008 text corrected
+
+Append-at-top banner to fix_plan.md recording that resolve_work_done gained its
+production caller (PR 86, bee235f) with canon quoted as exact spans, the
+walk-through from acknowledged judged lawful by the door, why our own close does
+not fire and the F-008 fork it opens, record_poll's unfed reach restated, the
+residue the door found (a late acknowledgment on a closed work order strands the
+card) docketed as arc 3b, and arc 4a determined as the build after it. In the
+same landing: F-009 (how a ride-back reply reaches its card) opens in FORKS.md
+with the founder's seating act paired to it; two text nits in F-008 are
+corrected (a one-word adaptation inside a quoted canon span made verbatim; the
+inventory clause given F-007's "Today's build is neither" tail). Prior pointer
+superseded, not erased.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

@@ -1,0 +1,40 @@
+arc 2 of the back half: a recorded in_progress advances the resolve axis
+
+resolve_start — §5.9's second transition (acknowledged → in_progress) — gains its
+production callers. Canon makes the work-order projection drive the resolve track
+("their record wins on status"; a CMMS closed advances the track to work_done);
+before this, workorder/store.py recorded the foreign status and never moved the
+card.
+
+- packages/spine/workorder/store.py::record_poll — the final _move now runs in
+  one outer transaction whose first act is the card lock (FOR UPDATE, never
+  upgraded), then the row + workorder.status_changed seal, then
+  commit_action("resolve_start", expect_base="active", expect_resolve="acknowledged")
+  iff the recorded status is in_progress and the card read ('active','acknowledged').
+  Axis and seal land together or not at all. Reach today: record_poll has no
+  production caller (Phase 2's tracker feeds it), and the ack path below fires
+  only on a status_synced row nothing in production creates yet — both edges
+  are live in the code canon names and unfed until then; said plainly.
+- packages/spine/assign/store.py::acknowledge — ordering (a): after resolve_ack,
+  same transaction, same lock, fires resolve_start iff the card's live work order
+  already reads status_synced (a foreign in_progress that arrived before the
+  owner's word; the status event never re-fires). A merely-linked work order
+  does not count — no status was recorded. Both orderings driven.
+- packages/spine/route/apply.py::commit_action — the arc-1 CAS-miss sentence is
+  restored byte-for-byte for legacy callers (expect_resolve=None); write
+  semantics untouched (door's 16-scenario probe: arc 2 adds 0 write diffs and
+  restores 3 messages; the one PRE→NEW write diff is arc 1's landed INTERNAL
+  branch on a base-only call no production site makes).
+- packages/spine/tests/test_workorder.py — the arc's witness (reds without either
+  caller: one RED per caller), and two existing witnesses re-labelled honestly
+  because their general-form claims were falsified by the arc.
+- packages/spine/tests/test_console_holds.py — the arc-1 header amendment
+  re-amended in its own F8/F9 strike form; its conclusion stands.
+
+Corrected on the record: work_orders.foreign_status does not exist — 0048's
+header credits it to 0040 and 0049 names that credit wrong; the foreign status
+lives in record_poll's seal payload and the row's state. The arc-2 brief relayed
+0048 as fact; the maker verified against the schema.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP
