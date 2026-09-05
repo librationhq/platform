@@ -165,7 +165,8 @@ rewrite() {
 # ACT 1 · VERIFY THE TIP
 #   The frozen record is a commit, not a mood.  The tip is an ancestor of
 #   HEAD; nothing bound moved between them; the two stamp files moved ONLY
-#   on their stamp lines; the tree is clean.  Refuse loudly on each.
+#   on their stamp lines; the tree is clean; every tracked file on disk is
+#   the tip's blob, byte for byte.  Refuse loudly on each.
 # ---------------------------------------------------------------------------
 act_1_verify_tip() {
   printf '\n[1/5] THE TIP\n'
@@ -292,8 +293,112 @@ $dirty"
       The verifier runs from disk, so the disk must be the commit — a
       verifier edited after the stamp verifies nothing."
 
+  # (f) EVERY tracked file at the tip, its raw bytes on disk against the
+  #     tip's blob.  The tip sha binds the whole tree (§2.9) and no §4 row
+  #     enumerates the unbound part of it, so act 1's only witness to an
+  #     edit of an UNBOUND tracked file was (d)'s `status` — which the
+  #     sleeping hook silences at any size and the pinning filter at the
+  #     same size.  Its own function, so it can be run alone with
+  #     CRUCIBLE_TIP set by hand against a tree that is not stamped.
+  act_1f_tracked_disk
+
   note "tip $CRUCIBLE_TIP"
   note "HEAD $head — descends from the tip; nothing bound moved; clean"
+}
+
+# The whole tracked tree at the tip, hashed from the raw bytes on disk.
+#   `git ls-tree` reads the object store for the tip's blobs; `git
+#   hash-object --no-filters` reads each file as it is — no clean filter,
+#   no attribute, no line-ending conversion, no fsmonitor hook and no stat
+#   cache stands in that path — and a path missing on disk is refused by
+#   name, so a deletion the hook hid is caught here.  The two stamp files
+#   are excepted: (b′) and (e) pin them, and they differ from the tip by
+#   design after the stamp.  A symlink is hashed by its target, byte for
+#   byte (`readlink -n`), which is the blob git stores for one —
+#   `--stdin-paths` would follow the link, and a `$(...)` would strip a
+#   trailing newline from the target; a gitlink is refused, a submodule's
+#   content being another repository's; a directory that is a symlink on
+#   disk is refused, its leaves being served through the link; the
+#   executable bit is compared unless git itself ignores it here
+#   (`core.fileMode=false`: a filesystem that cannot hold the bit).  A path
+#   git itself must quote — a double quote, a backslash, or a control byte
+#   such as a newline, a tab or a carriage return in the name — is refused
+#   rather than guessed at: `hash-object --stdin-paths` reads one path per
+#   line, C-unquotes a line beginning with `"` and drops a CR before the
+#   LF, and would open some other file than the one queued.
+#   CEILINGS, stated not cured: an untracked plant is outside the record by
+#   design, as (d) says; `core.fileMode=false` set by hand hides a bit flip,
+#   as git's own status would; `-x` is the caller's access — the owner's
+#   bit for the owner, as git's 100755 is; and a tip that legitimately used
+#   `text eol=`, `ident`, `filter=` or `working-tree-encoding` attributes,
+#   or a sparse checkout, would refuse here — right for this record, whose
+#   tip carries no attributes.
+act_1f_tracked_disk() {
+  local tab tree line mode sha path paths shas hashed drifted counted filemode disk
+  tab=$'\t'
+  # core.quotePath=false: git quotes only what it MUST, so once the quoted
+  # class is refused every path read below is raw and one per line.
+  tree="$(git -C "$ROOT" -c core.quotePath=false ls-tree -r "$CRUCIBLE_TIP")" \
+    || fail "git could not answer \`ls-tree\` at the tip.  An empty answer is not a clean one."
+  case "$tree" in *"$tab\""*)
+    fail "A TRACKED PATH AT THE TIP MUST BE QUOTED.  git itself has to quote these
+      names (a double quote, a backslash, or a control byte such as a newline
+      or a carriage return), and \`hash-object --stdin-paths\` would read such
+      a line as some other path — the record will not guess at them:
+$(printf '%s\n' "$tree" | grep "$tab\"" | cut -f2- | sed 's/^/  /')" ;;
+  esac
+
+  drifted=""
+  # a tracked directory that is a symlink on disk serves its leaves through
+  # the link: the bytes below may match, the tree does not
+  while IFS= read -r path; do
+    [ ! -L "$ROOT/$path" ] || drifted="$drifted"$'\n'"  LINKED   $path/  (a directory at the tip; a symlink on disk)"
+  done < <(git -C "$ROOT" -c core.quotePath=false ls-tree -r -d --name-only "$CRUCIBLE_TIP")
+
+  filemode="$(git -C "$ROOT" config --bool core.fileMode)" || filemode=true
+  paths=""; shas=""; counted=0
+  while IFS= read -r line; do
+    path="${line#*$tab}"; mode="${line%% *}"; sha="${line%%$tab*}"; sha="${sha##* }"
+    case "$path" in crucible/boot.sh|crucible/BOOK_0_MANIFEST.md) continue ;; esac
+    counted=$((counted+1))
+    case "$mode" in
+      100644|100755)
+        if   [ -L "$ROOT/$path" ]; then drifted="$drifted"$'\n'"  EDITED   $path  (a symlink where the tip has a file)"
+        elif [ ! -f "$ROOT/$path" ]; then drifted="$drifted"$'\n'"  MISSING  $path"
+        else
+          paths="$paths$path"$'\n'; shas="$shas$sha"$'\n'
+          disk=100644; [ -x "$ROOT/$path" ] && disk=100755
+          [ "$filemode" = false ] || [ "$disk" = "$mode" ] \
+            || drifted="$drifted"$'\n'"  MODE     $path  (tip $mode, on disk $disk)"
+        fi ;;
+      120000)
+        if   [ ! -L "$ROOT/$path" ]; then drifted="$drifted"$'\n'"  MISSING  $path  (a symlink at the tip; none on disk)"
+        elif [ "$(readlink -n "$ROOT/$path" | git -C "$ROOT" hash-object --stdin)" != "$sha" ]; then
+             drifted="$drifted"$'\n'"  EDITED   $path  (a symlink, retargeted)"
+        fi ;;
+      160000)
+        fail "A SUBMODULE AT THE TIP.  $path is a gitlink (mode 160000), and a
+      submodule's content is another repository's — outside this record." ;;
+      *) fail "AN ENTRY OF UNKNOWN MODE AT THE TIP.  $mode $path" ;;
+    esac
+  done <<< "$tree"
+
+  if [ -n "$paths" ]; then
+    hashed="$(printf '%s' "$paths" | git -C "$ROOT" hash-object --no-filters --stdin-paths)" \
+      || fail "git could not hash the tracked files on disk.  An empty answer is not a clean one."
+    [ "$(printf '%s\n' "$hashed" | wc -l | tr -d ' ')" = "$(printf '%s' "$paths" | wc -l | tr -d ' ')" ] \
+      || fail "git hashed a different number of files than it was given; nothing below would align."
+    drifted="$drifted$(paste <(printf '%s' "$shas") <(printf '%s\n' "$hashed") <(printf '%s' "$paths") \
+      | awk -F'\t' '$1 != $2 { sub(/^[^\t]*\t[^\t]*\t/, ""); printf "\n  EDITED   %s", $0 }')"
+  fi
+
+  [ -z "$drifted" ] \
+    || fail "TRACKED FILES DRIFTED FROM THE TIP ON DISK.  The tip sha binds every
+      tracked path (§2.9), and these are not the tip's on disk:$drifted
+      No §4 row and no \`status\` stands between an unbound tracked file and
+      the record; this comparison does.  The tree is not the frozen record."
+
+  note "$counted tracked files at the tip are on disk, byte for byte (the two stamp files aside)"
 }
 
 
@@ -307,7 +412,10 @@ $dirty"
 #   Why this exists beside act 1: git is the tip's witness, and git has a
 #   content contract act 1 cannot see past — an `eol=` or `filter=`
 #   attribute puts bytes on disk that differ from the index BY DESIGN, and
-#   git calls that clean.  The hashes read the disk.
+#   git calls that clean.  The hashes read the disk.  Act 1(f) now reads
+#   the raw disk too, tree-wide; act 2 stays the §4 table's own witness —
+#   the rows against the tip and against the disk, both directions — and
+#   is what `--freeze` runs on what it just wrote.
 #
 #   Precedent: exchange/sealed-lane/MANIFEST.sha256, re-verified 9/9 OK
 #   before any report was read (DECISIONS.md D-054) — report-only proven
@@ -708,19 +816,29 @@ REFUSAL
 # ---------------------------------------------------------------------------
 # Exactly one mode.  No other argument is accepted, so nothing can point the
 # boot at a tip: --freeze reads HEAD, --verify reads the literal above.
+#   Behind a source guard: `source crucible/boot.sh` defines everything
+#   above and dispatches nothing, so the witness can call one act by name
+#   on a fixture whose boot is a copy of this file — ROOT resolves from
+#   BASH_SOURCE, so the copy answers for the fixture.  What a source DOES
+#   run is everything above the first function: `set -uo pipefail`, the
+#   six unsets, the one export, and the assignments.  An `if`, not `&&`,
+#   so a source returns 0.
 # ---------------------------------------------------------------------------
-case "$#:${1-}" in
-  0:)
-    main ;;
-  1:--verify)
-    act_1_verify_tip
-    act_2_verify_wholeness
-    printf '\n  VERIFIED — the tree is the frozen record at %s\n\n' "$CRUCIBLE_TIP"
-    exit 0 ;;
-  1:--freeze)
-    freeze
-    exit 0 ;;
-  *)
-    fail "usage: bash crucible/boot.sh [--verify | --freeze]
+dispatch() {
+  case "$#:${1-}" in
+    0:)
+      main ;;
+    1:--verify)
+      act_1_verify_tip
+      act_2_verify_wholeness
+      printf '\n  VERIFIED — the tree is the frozen record at %s\n\n' "$CRUCIBLE_TIP"
+      exit 0 ;;
+    1:--freeze)
+      freeze
+      exit 0 ;;
+    *)
+      fail "usage: bash crucible/boot.sh [--verify | --freeze]
       No other argument is accepted.  The tip is never a parameter." ;;
-esac
+  esac
+}
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then dispatch "$@"; fi
