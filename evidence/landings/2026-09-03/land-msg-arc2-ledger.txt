@@ -1,0 +1,11 @@
+ledger: arc 2 of the back half landed; a schema mis-credit corrected
+
+Append-at-top banner to fix_plan.md recording that resolve_start gained its two
+production callers (PR 84, 4b34610), record_poll's zero-caller reach stated
+plainly, the legacy sentence restored, the work_orders.foreign_status mis-credit
+(0048 → corrected by 0049; relayed as fact by the orchestrator, caught by the
+maker), F-007 widening by one edge, and the next transition. Prior pointer
+superseded, not erased.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

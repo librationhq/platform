@@ -1,0 +1,18 @@
+You are a MAKER building the front door's second arc, D-06, in /Users/deepankerseth/Work/Libration AI Platform. Verify `git rev-parse --short HEAD` = `__HEAD__` and `git status --porcelain` empty before starting; if either fails, STOP and say so. You WRITE code for this one arc; an independent door checks you afterward (maker ≠ checker) — leave your change in the working tree; do NOT commit, land, push, open a PR, or `git stash`. Your final text is returned to the coordinator as data — return the full report.
+
+## THE ARC — the queued reporter gets no reference (the record's D-06, confirmed; the founder's ruled second front-door arc)
+The facts, re-derived against HEAD on 2026-09-02 (cite by file + symbol, never by line): under §5.0's damper a deferred submit returns from `intake/damper.py` as `{"disposition": "overflowed", "overflow_id": …}`; `api/app.py::create_report` turns that into `ReportOut(disposition="queued", …)` with `card_id` and `report_id` null — the `overflow_id` that existed one frame up is dropped at the boundary; the web's `Result` type in `web/src/ReportPage.tsx` carries `card_id`/`report_id` (nullable) and renders a queued banner whose mortality honesty is already ratified (W2-A1). Error class in the record: the value existed; the DTO dropped it.
+
+## WHAT TO BUILD — the smallest honest slice; NO NEW WORDS unless drafted for his ratification
+1. `ReportOut` gains `reference: str | None` — the overflow id for a queued disposition (and, for an admitted one, whichever id the reporter already receives — determine what the receipt already shows and do not duplicate it); `create_report` fills it from the damper's return; nothing else in the API changes.
+2. The web `Result` type gains `reference`; the queued banner renders it as a bare token (the id, selectable, with `aria-label` reusing an existing ratified word if one exists — search `web/src` and the lexicon for a ratified label; if none exists, render the token alone and write the candidate label sentence into your report under NEEDS RATIFICATION, not into the page).
+3. Guards: an admitted disposition's rendering unchanged; a queued disposition with no reference (a legacy shape) renders as today.
+4. Tests (mutant-testable): (i) the API — a deferred submit's `ReportOut` carries the damper's `overflow_id` as `reference` (drive through the real damper's overflow path as the existing damper tests do); sabotage: drop the field → FAILS; (ii) the web — a queued result with a reference renders the token, without one renders as today; sabotage → FAILS; (iii) the existing report/damper/a11y suites green.
+5. NOTHING ELSE. No migration; no change to the damper; no new sentence on the page.
+
+## LAW (absolute)
+- Edit only what this arc needs under `packages/spine/api/`, `packages/spine/tests/`, `web/src/`. Never touch `sheets/`, `crucible/ANSWERS*`, any `DOSSIER`, `.env`, `exchange/founder-lane/`; never a §22-sealed path; never a migration.
+- DB tests: `export SPINE_TEST_WORKER=__WORKER__` FIRST; workers 1–6 are the gate's; SERIALLY; NEVER `run_shard()`; reap only your own container (`docker ps -a --filter name=spine-intake-test-pg-__WORKER__`). Web tests from `web/` with its own runner. NO compound `&` chains; captures under `/private/tmp/claude-501/-Users-deepankerseth-Downloads-O1-A-Docs/867fb47a-6af1-4091-a5bc-23ad94775163/scratchpad/`. Cite by file+symbol; shas hex. DRIVE any claim; carry every hedge verbatim. Smallest diff; strike-and-amend, never erase.
+
+## RETURN
+Files + symbols changed and why; what the receipt already shows for an admitted report; the RED/GREEN proof; each witness and its sabotage; the candidate label sentence under NEEDS RATIFICATION if any; `git diff --numstat` and sha256 of each changed file; your container gone.

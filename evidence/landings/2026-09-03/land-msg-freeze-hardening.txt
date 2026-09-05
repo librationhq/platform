@@ -1,0 +1,42 @@
+the freeze hardened in five rounds: git replace, GIT_DIR-class variables, index flags, a second tip line, another work tree, external diff helpers, ctime tricks, a git that cannot answer, a silenced status, rows re-seated by plumbing, and rows for paths the tip never had now refuse; the witness cleans up after itself
+
+Before the founder's stamp, in five doored rounds (the fifth on his word),
+the routes the freeze mechanism's door (PR 104) and the hardening's own door
+drove to a false green are closed in crucible/boot.sh:
+GIT_NO_REPLACE_OBJECTS is set at the top; the GIT_DIR-class variables are
+unset; act 1 requires git rev-parse --show-toplevel to equal the root
+(core.worktree, core.bare); it refuses any tracked file carrying an
+assume-unchanged or skip-worktree index flag; its quiet diff runs with
+--no-ext-diff; its status runs with core.trustctime on and core.checkStat at
+default; a git that cannot answer ls-files or status is a refusal, not a
+clean answer; both stamp files on disk are compared against the objects
+committed at HEAD, so a silenced status cannot bless an uncommitted re-seat
+of a row, and every row but boot.sh's must equal the blob at the tip, so a
+re-seat committed by plumbing cannot bless a tampered bound file either, and
+every row must name a path the tip has a blob for, so an empty file planted
+at an absent optional path cannot pass on the empty-input hash; --verify
+refuses unless exactly one CRUCIBLE_TIP line exists. The witness
+packages/spine/tests/test_crucible_boot.py removes its throwaway repos and
+its act-2 cases reach act 2 by routes act 1 cannot see: a line-ending
+rewrite through .git/info/attributes for SIZE, a same-length rewrite through
+a clean/smudge filter for HASH, and a deletion under a sleeping
+core.fsmonitor hook for MISSING. Twenty-six cases, each its own throwaway
+repo, green twice on 3.14 and twice on 3.12 by the door's runs, no temp
+directory left behind; a governed test-growth addition from fifteen to
+twenty-six, disclosed here per CAMPAIGN_CONTRACT Amendment 1. The door
+refused four times on routes it drove to a false green and held the fifth
+round: no bound path present at the tip, and neither stamp file, drives to a
+false green on this script. Acts 3 to 5 byte-identical; --verify still
+writes nothing; --freeze still takes the tip from HEAD alone; the manifest
+untouched; the real repo's --verify still refuses NOT STAMPED. One remainder
+is docketed for the next arc: an edit of an unbound tracked file under a
+silenced status still verifies; the door put four closures on the table for
+it, enumerated in the banner. Re-landed twice: a records door refused the
+first landing for a count of four closures that enumerated three, and a
+second refused the next for a pointer to that enumeration that pointed the
+wrong way. Two routes remain inherent: a PATH shim for the tools the
+verifier trusts, and a verifier that replaces itself. fix_plan.md: one
+append-at-top banner. The stamp itself remains the founder's act.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

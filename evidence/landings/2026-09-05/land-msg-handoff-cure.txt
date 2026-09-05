@@ -1,0 +1,46 @@
+the boot package's checker is pinned to a commit, its self-test made real, and section 1.1 re-measured
+
+The records door of PR 116 returned SAFE with one refuted item: the checker
+that landed with the boot package read the working tree, so its four
+repository counts were true of the commit before it and false in the commit
+that created it. It read 62 of 66 and ruled that the document was wrong and
+the repository right. It also found the selftest vacuous: it falsified a row
+that was already failing, so the guard passed on unrelated failures.
+
+Cured here. Every repository count is now read at the pinned commit c1e30c2
+through git show and git ls-tree, proved by discrimination rather than by
+reading: on the refused attempt's own tree the checker printed 30 and 42
+banners while that tree held 31 and 43. On a clean tree at the pin the two
+agree, which is what a pin is for. The capture rows no longer assert a total
+that grows every landing; they assert the six recorded kills by name, each
+present and each without a RESULT line, warn on anything else lacking a
+verdict, and print the held total as information. The selftest falsifies a
+row it has just watched pass, requires that row to turn red, and exits 2
+with SELFTEST INVALID if the row was already failing. A failed git call now
+exits with a sentence saying the pin needs moving. Each count row carries
+the section that actually claims it, and a row was added for fix_plan.md's
+line count. The checker reads 71 of 71 on this machine.
+
+The package changes in six hunks and the banner enumerates every content of
+all six, down to the one word that changes from that to the beneath the
+table and the whole-file banner count moving from 41 to 42. Section 1.1's
+closed-unmerged row moves to 16, the sixteenth being PR 117; its main row is
+split so that the commit the numbers are measured at is named separately
+from a main that this landing itself moves; and the new paragraph names the
+four rows the checker cannot reach, the three pull-request counts and the
+working tree, so it certifies only what the instrument covers.
+
+This is the second attempt. PR 117 was closed unmerged on its records door's
+DO NOT LAND, for three defects of its own: a bold sentence certifying every
+count at the new pin over a row still carrying the old one, a banner
+claiming two paragraphs changed where six hunks did, and an inversion of the
+116 door's ruling in both the banner and the checker's comment. All three
+existed because the hand gated that banner without a banner door, judging
+the cure too narrow to need one. The door ruled that wrong and the hand
+accepts it.
+
+No production code, no test, no sealed path, nothing of his touched.
+fix_plan.md: one append-at-top banner. The stamp is next, on his word.
+
+Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01YFfPWDSsYgctqBHAZnwTs1

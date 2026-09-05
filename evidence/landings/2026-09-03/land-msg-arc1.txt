@@ -1,0 +1,39 @@
+arc 1 of the back half: the owner's acknowledgment advances the resolve axis
+
+resolve_ack — the transition that opens §5.9's resolve track (owner_assigned →
+acknowledged) — gains its first production caller. Before this, no running
+process advanced any card's resolve axis; the acknowledgment landed in the
+assignment row and its seal while the card tuple stayed frozen at owner_assigned
+(the "anatomy with no heartbeat" the blind investigation named as D-12/D-29).
+
+- packages/spine/assign/store.py::acknowledge — takes the card lock ONCE, FOR
+  UPDATE, as the transaction's first act (via _refuse_a_terminal_card, which now
+  names its lock and returns the (base, resolve) it read), then after the
+  assignment CAS and the assign.acknowledged seal fires
+  commit_action("resolve_ack", expect_base="active", expect_resolve="owner_assigned")
+  iff the card is ('active','owner_assigned'). Row, seal, clock, and axis land
+  together or not at all; any other tuple is left honestly alone. The first
+  draft locked FOR SHARE then upgraded — an inversion the door drove to a
+  DeadlockDetected against every concurrent sibling act, with the assignee's own
+  acknowledgment as the victim; cured, and every interleaving now matches HEAD
+  with deadlocks empty. The console route needed no change.
+- packages/spine/route/apply.py — the statespec engine widened by one axis,
+  opt-in: _guard_and_effect(..., resolve_now) and commit_action(..., expect_resolve).
+  Legacy callers are byte-equivalent (driven: 0 diffs across 15 scenarios). When
+  expect_resolve is passed, protect rides COALESCE(NULL) so the guard fiction's
+  default cannot clobber the real protect axis; INTERNAL_ACTIONS stage nothing
+  and refuse literal=. The docstring names the one foot-gun this leaves.
+- packages/spine/tests/test_assignment.py — a test that REDS on the old code
+  (resolve stays owner_assigned) and greens on the new, plus the pre-track twin.
+- packages/spine/tests/test_console_holds.py — the header's "no production
+  writer ever advances cards.resolve" struck-and-amended in its own F8/F9 form;
+  its conclusion (resolved still unreachable; resolve_start+ callerless) stands.
+- FORKS.md / FORK_INVENTORY.md — F-007 opened: whether a proxy acknowledgment
+  (acknowledge_on_behalf, the dispatcher's own act per 0122) opens the resolve
+  track is the founder's to rule. Driven consequence under this build: after an
+  on-behalf close the card is stuck — row assignee_acknowledged, tuple
+  owner_assigned, and second-assign, reassign, and the owner's own ack all
+  refused. Both options priced; the build takes neither.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

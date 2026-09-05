@@ -1,0 +1,40 @@
+arc 3 of the back half: a recorded close finishes the resolve track
+
+resolve_work_done — §5.9's third transition (in_progress → work_done) — gains its
+production caller, and F-008 opens on the founder's desk. Canon §5.3 makes the
+work-order projection drive the resolve track and names this edge directly: a
+CMMS closed advances the resolve track to work_done only, never to
+verified_resolved (ARCHITECTURE.md:327-331). Before this, a recorded foreign
+closed moved the projection and never the card.
+
+- packages/spine/workorder/store.py::record_poll — in the same transaction as
+  the workorder.closed seal, card lock FOR UPDATE first (arc 1's law; the branch
+  extended, no second locked read): a foreign closed at ('active','in_progress')
+  fires resolve_work_done; at ('active','acknowledged') — a fast job that closed
+  between polls, no in_progress ever polled — walks through resolve_start then
+  resolve_work_done in that same transaction (both INTERNAL; the seal and the
+  projection's clock are the record); at owner_assigned or any non-active base
+  the tuple is left alone, the projection closes, the lease releases. Docstring
+  struck-and-amended; the "next arc's question" it named is answered here.
+- packages/spine/workorder/store.py::close_work_order — no code change,
+  determined not to fire: our own close is a system_job lease release admitted
+  from status_synced for a CMMS that went quiet; the row cannot tell that close
+  from a finished one (0042's abandoned marks only never-crossed releases; both
+  rows read closed/false, driven); the resolve track has no backward edge; zero
+  production callers. The cost on a no-CMMS campus is the founder's: F-008.
+- packages/spine/statespec/model.py — the INTERNAL_ACTIONS "(out of scope)"
+  comment, stale since arc 1, struck-and-amended (docketed from arc 2); the
+  generated table unchanged.
+- packages/spine/workorder/contract.py, packages/spine/tests/test_console_holds.py
+  — docstrings the arc falsified, struck-and-amended in their own form.
+- packages/spine/tests/test_workorder.py — three witnesses (finish from
+  in_progress; walk-through from acknowledged; the unacknowledged twin), the
+  first two RED on the old code; two existing witnesses re-labelled honestly,
+  assertions unchanged.
+- FORKS.md / FORK_INVENTORY.md — F-008 opened: on a campus with no CMMS, does
+  our own store's close finish the work? (A) a typed cause on close_work_order,
+  a finished close fires the edges; (B) only a lease release, the card waits for
+  the AC-7 console close. Both priced; the build takes neither.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

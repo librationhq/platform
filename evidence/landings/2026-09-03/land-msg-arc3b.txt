@@ -1,0 +1,38 @@
+arc 3b of the back half: a late acknowledgment on their close is walked to work_done
+
+The residue arc 3's door found: when their record closed the work order BEFORE
+the owner acknowledged, record_poll correctly left the card at owner_assigned,
+and the owner's later acknowledge fired resolve_ack and nothing more — the card
+sat at acknowledged under a closed projection forever, because record_poll
+refuses closed rows and no later event re-fires. Canon §5.3 names their close's
+destination (work_done) with no source-state qualifier; the model has no direct
+edge; composing its own edges is the only lawful path (arc 3's door judged the
+walk lawful).
+
+- packages/spine/assign/store.py::acknowledge — the status-first probe now
+  reads the card's LATEST work order row; when it is ('closed', false) it reads
+  the most recent workorder.closed seal for that order from event_staging and
+  walks resolve_start then resolve_work_done in the ack's own transaction, under
+  the FOR UPDATE card lock already held, ONLY when that seal's actor is
+  workorder.record_poll — their record. Our own close_work_order seals the actor
+  workorder.close and leaves a row-identical ('closed', false); it walks
+  nothing: F-008, the founder's, stays untaken, and a twin test exists solely to
+  guard that. An abandoned release walks nothing. INTERNAL edges seal nothing;
+  the ack's own two seals are the record. Arc 2's status_synced probe was
+  reshaped to the same latest-row read (equivalent under 0040's lease).
+- Why event_staging and not spine.events: _seal stages there; the fold is a
+  later act that marks folded and never deletes; a spine.events read would
+  silently not walk whenever the ack beats the fold.
+- packages/spine/tests/test_workorder.py — three witnesses: their close before
+  the ack is walked (RED on old code), our own close before the ack walks
+  nothing (the F-008 guard; fails under the first-draft row-keyed rule, driven),
+  an abandoned release walks nothing.
+- packages/spine/tests/test_console_holds.py — the caller enumeration
+  completed, additively.
+
+Reach, said plainly: this walk is fed only by an ack on a card whose latest
+work order was closed by record_poll, which has zero production callers until
+Phase 2's tracker.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

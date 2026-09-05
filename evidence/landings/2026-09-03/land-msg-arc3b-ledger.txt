@@ -1,0 +1,31 @@
+ledger: arc 3b of the back half landed; F-009 filed in its batch and sharpened
+
+Append-at-top banner to fix_plan.md recording that a late acknowledgment on a
+work order closed by their record now walks the card to work_done (PR 88,
+177c234) — keyed on the workorder.closed seal's actor, never the row, so our own
+untyped close stays untaken (F-008, the founder's) and an own-close twin guards
+it. The door returned twice: once on the build, once on the two edits it
+prescribed; on the landed bytes both of its mutations fail the right twins, and
+it drove six ways that an abandoned order can never carry a record_poll seal
+(0042's CHECK; record_poll's own refusals). The seal read from event_staging
+judged the right store (the fold marks, never deletes; the runtime role cannot
+delete there). The redundant abandoned predicate my brief imposed was deleted
+before landing. One door's zero-callers claim for acknowledge corrected: the
+own-act route exists through the alias acknowledge_assignment; the walk is fed
+only by record_poll, which has no production caller until Phase 2's tracker.
+Docketed P3: the latest-row read orders by created_at (transaction start).
+Docketed, test infra: db_util.py::stop_db never reads the exit status of
+docker rm -f -v (_run has no check; line 64's test belongs to start_db), a
+silent container-and-volume leak — a candidate cause of the orphan roster
+beside this campaign's killed agents, which cause made which orphan not
+measured. In the same landing: the F-009 inventory clause moved from the
+COMPOSITION tail into Batch 2 beside F-007 and F-008 (a window-script filing
+error, corrected); one driven sentence added to F-009 option (B) — sms_inbound
+already treats a bare YES as a START synonym, so the natural affirmative reply
+is pre-empted by consent handling; and the arc-3 banner's "admitted from
+status_synced" for close_work_order corrected to the code's
+("linked","status_synced"). Arc 4a — operator attestation, the verification
+floor — named next. Prior pointer superseded, not erased.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

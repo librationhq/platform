@@ -1,0 +1,28 @@
+records: the drafts for the founder's ratification and the day's instruments moved from the scratchpad into exchange
+
+Five new files under exchange/, none of them live, and one append-at-top
+banner to fix_plan.md naming them: the seating drafts (twelve ride-back
+questions with polarity, the sample question, the reporter's return
+sentences and the appeal, the two verification headlines), the D-02 tripwire
+stems draft (English and Spanish, phrase gates and known collisions named),
+the sealed-workflow change for his hand (Q9 and Q12, two hunks, re-derived
+from the workflow's own text), the twenty-two rulings of 2026-09-02 verbatim
+with two amendments marked in place, and the program in his order with its
+scrub notes and a finding for ruling 2's arc: the crucible's boot script
+holds its tip as a literal inside itself and, as written, can pass at no
+commit. Re-landed after a records door refused the first draft of this
+landing: the stems draft had misread the Q11 ruling as loosening every
+stem's leading anchor and dropped bare rape on phantom collisions (struck,
+amended, the stem restored); the program's Q14 note named the comparator's
+wrong branch (amended to the want-is-None short-circuit the adjudication
+record already held); the banner's paraphrase of the proposal is replaced by
+its words. A second door refused the second attempt (bare rape claimed to
+cover raping; the banner's D-02 clause still on the refuted premise); both
+cured, its lesser findings folded in. A third door refused the third attempt
+(a stem wrongly reported as already present at base); cured, and every stem
+claim was then driven by script against the tripwire's pattern. The
+scratchpad does not survive a session roll; the record does. Prior pointer
+superseded, not erased.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP
