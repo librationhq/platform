@@ -16,6 +16,39 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-05 · THE BOOT PACKAGE'S CHECKER PINNED TO A COMMIT, AND ITS
+> SELF-TEST MADE REAL — the cure the records door of PR #116 named.** The
+> package landed at `c1e30c2` with an instrument that read the working tree,
+> so the four counts it asserts about the repository — tracked files, the two
+> ⟢ banner counts, and the captures held — were true of the commit before it
+> and false the moment its own landing existed. The records door found it
+> exactly there: **62 of 66, four rows red, the document right and the tree
+> moved**, in the very commit that created the instrument. It called the cost
+> real, because the incoming hand's first prescribed act would have returned
+> exit 1. It also found the `--selftest` vacuous: it falsified the
+> tracked-file row, which was already red, so the guard passed on four
+> unrelated failures and would have printed SELFTEST OK even with the
+> falsification deleted. **THE CURE:** every repository count is now read at a
+> pinned commit through `git show` and `git ls-tree` rather than from the
+> working tree, so a later landing cannot red the instrument for the campaign
+> making progress; the capture rows no longer assert a total that grows every
+> landing, and instead assert **the six recorded kills by name** — each
+> present, each without a `RESULT:` line — with anything else lacking a
+> verdict raised as a WARN telling the reader to check the PR before counting
+> a seventh, and the held total printed as information rather than a claim;
+> and `--selftest` now falsifies a row it has just watched pass, requires
+> **that** row to turn red, and refuses with SELFTEST INVALID if the row it
+> chose was already failing. The checker reads **70 of 70** and its self-test
+> turns exactly one green row red. `§1.1` now names `c1e30c2` as the commit
+> its numbers are measured at and says so; `§9.2b` says a green run is 70 of
+> 70, that the counts are pinned, and that if a later landing reds them the
+> pin needs moving and that is a finding. **NOTHING ELSE MOVED:** no code, no
+> test, no sealed path, nothing of his; the twelve sections and every law,
+> ceremony and adjudication in them are byte-identical apart from the two
+> paragraphs named here. **NEXT, ON HIS WORD:** the stamp (ruling 2), then the
+> docket in §1.4 of the package. The ⟢ BOOT PACKAGE banner below stands; this
+> supersedes it as the pointer.
+
 > **⟢ 2026-09-05 · THE CAMPAIGN'S BOOT PACKAGE ENTERS THE REPOSITORY — THE
 > HANDOFF TO A CODEX LINEAGE, WITH THE STATE DRIVEN, THE LAWS CARRYING THE
 > LANDINGS THEY COST, THE CEREMONY VERBATIM, AND A CHECKER THAT DOORS THE

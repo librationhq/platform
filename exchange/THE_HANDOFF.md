@@ -150,18 +150,25 @@ this section if they ever disagree.*
 | | |
 |---|---|
 | path | `/Users/deepankerseth/Work/Libration AI Platform` |
-| main | `e5291be` (`e5291be2f61a598a54c6159fd386bf4ec82fdd12`) |
+| main | `c1e30c2` (`c1e30c23705155a9d3942912bb70498ea010efbc`) — the commit that carries this file |
 | working tree | clean |
 | open pull requests | 0 |
-| tracked files | 689 |
-| merged pull requests to date | 100 |
+| tracked files | 692 |
+| merged pull requests to date | 101 |
 | pull requests closed unmerged | 15 — every one a door's refusal, none a revert |
 | migrations | 123, `db/migrations/0001`–`0123`, immutable; **next number 0124** |
-| `fix_plan.md` | 18,834 lines, append-only; **29** ⟢ banners between the `## Now` heading and the next `##` heading, **41** in the file as a whole |
+| `fix_plan.md` | 18,834 lines, append-only; **30** ⟢ banners between the `## Now` heading and the next `##` heading, **42** in the file as a whole |
 | adjudication records | 121 files under `evals/records/` |
 | corpus | `CASES_ON_DISK = 179` in `packages/spine/tests/test_corpus.py` |
 
-**On that banner count, because it is the kind of number this campaign loses
+**Every count above is measured at that commit, not in your working tree**, and
+`exchange/check_handoff.py` re-derives each one there through `git show`. That
+matters: an earlier version of the checker read the working tree and therefore
+failed four rows in the very commit that created it, which a records door
+caught. An instrument that reds because the campaign made progress teaches its
+reader to ignore it.
+
+**On the banner count, because it is the kind of number this campaign loses
 landings over.** A cold agent examining this document caught me writing "40
 banners under `## Now`" when 40 was the whole-file count and only 28 sat under
 the heading. Two definitions, one number. Both are given above, each with its
@@ -199,8 +206,8 @@ The last three landings, all complete:
 
 **This file, `exchange/CODEX_BOOT.md` and `exchange/check_handoff.py` are the
 last three files the outgoing hand lands.** If you are reading this from the
-repository, that landing succeeded and the checker in §9.2b will show every
-path green. If you are reading it from
+repository, that landing succeeded — it is `c1e30c2` — and the checker in §9.2b
+should read **70 of 70**. If you are reading it from
 `/Users/deepankerseth/Work/libration-campaign/THE_HANDOFF.md` and those three
 paths fail the checker, you are reading the pre-landing copy and the landing
 either has not run or did not finish — measure the tree, read the top banner of
@@ -1503,11 +1510,14 @@ the two are the same file.)
 
 It tests every sealed path in §2.1, every location in §7.2, the two phantom
 paths that must stay absent, and every count in §1.1 — each row naming the
-section that claims it and how the number was measured. `--selftest` deliberately
-falsifies one claim and requires the checker to red, because a check that cannot
-fail is not a check. **Run it before you trust §1, §2 or §7, and again after any
-landing, because a landing moves the numbers.** A FAIL is a fact about the
-document, not about you: report it.
+section that claims it and how the number was measured. `--selftest` falsifies a row it
+has just seen pass and requires that row to turn red, because a check that
+cannot fail is not a check — and because an earlier selftest was falsifying a
+row that was already failing, which proved nothing. **Run both before you trust
+§1, §2 or §7.** A green run is `70 of 70`. The repository counts are read at the
+pinned commit `c1e30c2` rather than in your tree, so a later landing will not
+red them; if one does, the pin needs moving and that is a finding. A FAIL is a
+fact about the document, not about you: report it.
 
 ### 9.3 Read, in this order
 
