@@ -1,0 +1,48 @@
+the freeze remainder closed: act 1 hashes every tracked path at the tip against the raw disk; thirty-eight witnesses
+
+Ruling 4 as recorded sequenced this arc after the stamp; the hand built it
+first and disclosed the re-order only when a banner door caught it; the
+founder re-sequenced it before the stamp the same day (ruling 30). On the
+founder's ruling 4 of 2026-09-03 (the third of the four closures the
+hardening's door had put on the table), crucible/boot.sh's act 1 gains step
+(f), act_1f_tracked_disk: the tip's tree is read under core.quotePath=false
+and any entry git must quote is refused (MUST BE QUOTED); the two stamp
+files are skipped; a symlink where the tip has a file, a path that is not a
+regular file on disk, and an executable bit unlike the tip's (unless
+core.fileMode is false) refuse as EDITED, MISSING and MODE; a symlink at the
+tip is read byte for byte with readlink -n and hashed through git hash-
+object --stdin; a gitlink and an unknown mode refuse; a tracked directory
+that is a symlink on disk refuses as LINKED; then one batch of git hash-
+object --no-filters --stdin-paths over every remaining path, its output
+count checked against its input, is compared to the tip's blobs and any
+difference is EDITED. This closes the hardening's one docketed remainder: an
+unbound tracked file edited behind a silenced status. The boot's top-level
+dispatch is now dispatch() behind a BASH_SOURCE guard so the witness can
+call act_2_verify_wholeness direct; the SIZE, HASH, MISSING and committed
+re-seat cases assert both act 1's refusal through --verify and act 2's
+through the direct call. packages/spine/tests/test_crucible_boot.py grows
+from twenty-six to thirty-eight cases (nine from the maker's first round,
+three from the second), each its own throwaway repo, green on 3.14 and on
+3.12 by the maker's runs and again by the door's, on bash 3.2, no temp
+directory left behind; a governed test-growth addition disclosed here per
+CAMPAIGN_CONTRACT Amendment 1. The door refused the first round on three
+false greens it drove in its own fixture, none reachable in this tree (a
+path beginning with a double quote, a path ending in a carriage return, a
+symlink retargeted to its target plus a newline), and one docstring claim;
+all cured in one resume together with the executable-bit and directory-as-
+symlink ceilings; the second round is SAFE, with seven lesser findings none
+of which blocks, enumerated in the banner. Nothing weakened: acts 3 to 5 and
+the seventeen shared functions byte-identical to HEAD, act_1_verify_tip
+differing only by the nine lines that call (f); --verify writes nothing and
+still refuses NOT STAMPED on this repo, the porcelain and both stamp files'
+sha256 unchanged after; --freeze still takes the tip from HEAD alone; the
+manifest untouched. On a fresh clone of main at b1084c1 the new step finds
+all 655 tracked files (657 less the two stamp files) on disk byte for byte
+in about half a second; the stamp's --verify meets this step at a later
+main. The hand's own brief had named a newline guard that could not detect a
+newline; the maker said so, the door confirmed it, and the quote guard
+superseded it. fix_plan.md: one append-at-top banner. The stamp itself is
+next, on his word.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

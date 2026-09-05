@@ -1,0 +1,9 @@
+AI code review (advisory)|completed|success
+console witnesses (vitest)|completed|success
+shard 1 of 6|completed|success
+shard 2 of 6|completed|success
+shard 3 of 6|completed|success
+shard 4 of 6|completed|success
+shard 5 of 6|completed|success
+shard 6 of 6|completed|success
+success-condition (the oracle)|completed|success

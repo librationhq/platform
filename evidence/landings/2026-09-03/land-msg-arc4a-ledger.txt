@@ -1,0 +1,21 @@
+ledger: arc 4a of the back half landed; F-010 opened
+
+Append-at-top banner to fix_plan.md recording that a named operator's
+attestation now carries a card from work_done to verified_resolved (PR 90,
+0051dfb): the act, its route and guard, the six reason rows read as data, the
+leaf from the newest ratification seal, the map's default class, the weakening
+override, the two seals; the HUMAN seating of both verification words in the
+fold, caught by the door after the maker seated them MIXED; the first ending
+driven through the real route; the tuple guard kept with the witness that
+makes it a check; the five disclosures named as unenforced; the door's
+figures per its report; the residues docketed; what I got wrong. In the same
+landing: F-010 opened in FORKS.md after F-009, in F-007's form — how does a
+machine-routed card get its issue class for verification? — with the door's
+drive of the stuck card, the maker's hedge verbatim, options (A) the
+machine's class stands, sealed with its source, and (B) a human names the
+class first, recommendation (A) then (B), confidence moderate; the header
+count 3 to 4; the inventory clause beside F-009 on the Batch-2 line. Prior
+pointer superseded, not erased.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

@@ -1,0 +1,45 @@
+the campaign's boot package enters the repository: the handoff to a Codex lineage, doored by two cold agents
+
+On the founder's order of 2026-09-05 the campaign moves from Claude Code to
+Codex. Three files enter exchange/: THE_HANDOFF.md, the boot package in
+twelve sections, carrying: what you must read first; state driven from the
+repository with every count carrying its definition; the walls; the
+doctrine, each law beside the landing it cost; the ceremony verbatim
+including how a maker and a door are briefed and how a RED differs from a
+killed gate; eight adjudications worked, including where he and where a door
+overruled the hand; the translation tool by tool against the installed CLI;
+durability; the errors ledger in the first person; the first five minutes;
+the reverse direction back to Claude Code; and the one command.
+CODEX_BOOT.md, the founder's charter, which that command inlines into the
+prompt at shell level because no document at the repository root can outrank
+AGENTS.md, which Codex loads whole and automatically. check_handoff.py,
+which tests every path and count the package asserts against this
+repository, each row naming the section that claims it, with a --selftest
+that falsifies one claim and requires the checker to red.
+
+The conflict this had to resolve was the founder's to rule and he ruled it:
+AGENTS.md is sealed and tells a foreign-lineage tool it is report-only and
+must write only under exchange/, while CLAUDE.md's D-074 makes a session
+under his direct command the accountable hand. A Codex session is both. He
+ruled it the accountable hand by his charter in the boot command, which is
+the mechanism AGENTS.md itself names; the charter grants that one role and
+every other law in AGENTS.md binds unchanged.
+
+Two live defects are recorded, neither cured here: crucible/boot.sh act 5
+invokes Codex with --reasoning, which no subcommand of the installed CLI
+accepts, so it dies at argument parsing (the cure belongs to the acts 3 to 5
+arc, since the boot is doored and about to be stamped); and the founder's
+own saved Codex prompt named handoff still fires the retired EXCHANGE
+mandate, which the hand did not overwrite.
+
+The package was doored: a cold agent with no history, given only the boot
+command, was examined on twenty-two questions and found seven wrong claims
+and six hedged answers; all were cured, or are cured by this landing, and a
+second cold agent re-examined the result on twenty-seven questions and found
+five more, of which the sharpest would have put two agents on one database.
+No production code, no test, no sealed path, nothing of his touched — though
+the checker is executable Python; fix_plan.md one append-at-top banner. The
+stamp is next, on his word.
+
+Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01YFfPWDSsYgctqBHAZnwTs1

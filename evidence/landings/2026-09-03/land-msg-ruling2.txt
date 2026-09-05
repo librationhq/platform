@@ -1,0 +1,25 @@
+ruling 2: Book V section 7 re-ranked against the eleven drives and its dead cites repaired; the second section 7 is now section 9
+
+The founder's ruling 2 (correct Book V section 7, then freeze), the
+correction only; the freeze follows as its own mechanism arc and the stamp
+is his. crucible/BOOK_V_THE_GAP_LIST.md, built by a records maker and
+checked by an independent records door: the first section 7 table keeps
+every row, its row 1 (CI fails open on a missing gate) annotated FALSE AT
+HEAD (evals/run_evals.py run_command_list sets ok False on a missing gate,
+amended 2026-08-19, D-39); beneath it a dated block re-ranks the fifteen
+rows against the eleven drives of 2026-09-01 with each row's standing and
+its ranking inputs stated; every cite in both section-7 blocks and the
+eighteen Where-target blocks checked by the door for support, thirteen new
+anchors graded OK by the checker, two dead cites on the founder's flagged
+lines amended beneath the line with the line byte-identical, the checker's
+AMBER count unchanged at 25 with thirteen untouched legacy cites and one
+dead cite outside the targets docketed; the maker's disclosed deviation
+(three rows the book itself marks closed, unranked on its own sources) ruled
+sound by the door and left to the founder to strike; the second section
+numbered 7 is renumbered 9 by strike-and-amend with its reason beneath; the
+founder's marks unmoved (14 and 9 on 23 lines, before and after).
+fix_plan.md: one append-at-top banner. Nothing else changes; supersede,
+never erase.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

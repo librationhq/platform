@@ -1,0 +1,83 @@
+arc 5b of the back half: a declaration revoked during a hold now withholds at release, and the roster-moved corner has its witness
+
+Arc 5 taught the drive to re-read consent; it did not teach it to re-read a
+withdrawal. The mint in packages/spine/notify/send.py::run_send derives the
+withdrawn set from the notice's signed snapshot: the traces' reason_refs,
+joined through the guarded mirror to spine.declared_dependencies twice, every
+signed person and those whose declaration is not revoked, so that a member
+who revoked is minted endpoint_suppressed with the why declaration_revoked.
+The drive called the consent helper with no withdrawn set, so a member who
+revoked during a quiet-hours hold was sent the message at release. Canon's
+own words in criteria/people.py: A REVOKED DECLARATION DOES NOT NOTIFY
+(E10.6); the module's own words in run_send: a revocation that only bound
+future assessments would be a lie to the person who performed it. Arc 5's
+door found it (its finding F-1).
+
+The cure, in one place: the derivation is moved verbatim from run_send into
+_signed_audience, which returns the signed people, the live members and the
+withdrawn; run_send calls it with the belt it always had; _drive_queued reads
+the notice's signed snapshot's inclusion_traces by primary key from the
+artifact's snapshot_id, calls the same helper, and passes the withdrawn set
+to the consent helper, so a revoked member's held row moves queued to
+endpoint_suppressed with declaration_revoked as its detail and
+delivery.endpoint_suppressed sealed in the same transaction, never reaching
+the adapter, counted as withheld, and opening no last-inch task: a person who
+removed themselves is not chased. A revocation is honored regardless of the
+notice's class, at the mint and at the drive alike, by the order of the
+branches in the consent helper. The two release and resume comments that
+said a withdrawal is not re-derived are struck and amended in place. The
+roster-moved corner arc 5's door found load-bearing and unwitnessed now has
+its witness: a held row minted to a number the roster later moved away from,
+a STOP heard on that old number, withheld at release; the mutant that makes
+the drive ask the live address instead sends to the stopped number and fails
+it. No migration, no new state, no new literal; plan_channels and
+restore_reach.py untouched.
+
+Seven witnesses in tests/test_revoked_during_hold.py: the release, the
+resume, the roster-moved corner, one member's revocation leaving another's
+row alone, the mint on an urgent notice, the urgent resume matching the mint,
+and a harm correction to a revoked member opening no last-inch task. On HEAD
+five of them fail by the adapter receiving the revoked member's number. Six
+sabotages redden them, including one that adds the revoked why to the
+last-inch survival set and watches a task open for the person who left. The
+maker's regression ran twenty-five modules green on its worker; the door's
+run on the final bytes is the one that counts.
+
+Reach, said plainly: the release path has zero production executions until
+an adapter is passed to the worker's beat (arc 5), and no production writer
+of a declaration's revocation exists in this tree, only readers, so today no
+member can revoke and the cure waits on two wires. The promise is the code's.
+
+Disclosed, not built: a notice whose signed artifact names no snapshot row is
+now refused at the drive with the mint's own sentence, a shape only a
+hand-minted approval can have; the snapshot read and its two lookups run on
+every drive call; no separate return key distinguishes a revocation from a
+STOP beyond the row's detail and the seal's why.
+
+Doored once by an independent agent on worker 263, SAFE TO LAND with no
+blocker: on HEAD the maker's witnesses fail five ways by the adapter
+receiving the revoked member's number; on the final bytes 486 tests across
+thirty modules pass as the runner printed them (twenty direct importers of
+send.py by the door's definition, the new module among them, plus second-
+order neighbours of the three production importers); every mutant reddens
+its witness, including the door's own branch-order mutant, which shows the
+drive is protected by the order of the consent helper's branches alone;
+adding the revoked why to the last-inch survival set opens a task for the
+person who left, so the absence is the survival set's doing; the drive reads
+the same sealed traces the mint read, and the two reason stores, the
+snapshot store and the approval pointer each refuse the change that could
+make them differ; the roster-withdrawal corner still sends to the frozen
+address, F-011 untaken. The door's findings for the record, carried as its
+own: the drive's revocation window is the STOP window's twin but loop-long,
+a residue named and not cured; the new no-snapshot refusal is unwitnessed in
+the maker's module and, like the four pre-existing artifact refusals, ends
+the whole sweep and every later beat's release for the campus until fixed by
+hand, a pre-existing shape docketed; three statements run per drive call
+with nothing due, an optional one-line guard; no writer of a declaration or
+of its revocation exists in production, the E10.6 surface has readers only
+and no docket line, a desk item for the founder; the maker's counts of 342
+tests and 22 importers could not be re-derived, the door's being 486 and 20
+by its stated definitions.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP
