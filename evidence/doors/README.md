@@ -1,0 +1,116 @@
+# `evidence/doors/` — the independent verifications
+
+## What these files are
+
+Nothing in this campaign checks itself. Every artifact is made by one agent and
+verified by a **different** agent that made none of it. That second agent is
+called a *door*, and these fourteen files are what the doors wrote.
+
+A door is dispatched with a brief (its brief is in `../briefs/`), given only the
+landing and the repository, and told to drive every claim against the tree rather
+than believe the document. It returns a report in a fixed shape: the claims it
+was asked to check, one at a time, each with the command it ran and the output it
+got, then a verdict.
+
+Four kinds are here:
+
+- **records doors** (`records-door-115.md` … `-118.md`,
+  `freeze-remainder-records-door-114.md`, `door-manifest-rows-report.md`) — check a
+  landing against the pull request it opened: every added line, every count, every
+  cited path. **The kind is the method, not the landing**: **five of these
+  six** door a landing whose diff contains source files — every one except the
+  door on pull request #113, whose diff is two records files and nothing else —
+  and they are records doors because of how they check, not because of what the
+  landing touched. *(Criterion, so the number can be re-derived rather than
+  believed: `git show --name-only --format= <sha> | grep -cE '\.(py|sh|ts|tsx|sql)$'`
+  over `b1084c1 ec5fb3d e5291be c1e30c2 d176d10 b677677` — the five merge commits
+  and the branch head of #117, which closed unmerged and has no merge commit —
+  returning 0, 2, 3, 1, 1, 1 in that order. An earlier draft said **two**: two
+  examples a door had named without labelling them a sample, which this hand then
+  wrote down as a count of the population, in the sentence that establishes how
+  the population is classified. **An example offered without its population is an
+  invitation to miscount, and the hand that copies it inherits the error.** The
+  door found it when asked to drive the cure rather than accept it.)*
+- **banner doors** (`banner-door-*.md`, `freeze-remainder-banner-door-report.md`)
+  — check only the `fix_plan.md` banner: does every sentence in it survive being
+  driven against the repository? A banner door refuses sentences, not landings.
+- **code doors** (`freeze-remainder-door-report.md`, `-round2.md`) — check the code
+  a landing changed.
+- **cold exams** (`cold-exam-run1.md`, `-run2.md`) — an agent given nothing but the
+  boot command and the file it names, asked to answer a fixed set of questions and
+  say which it cannot. These are how the boot package was tested on minds with no
+  history.
+
+## How to read one
+
+1. **Find the verdict.** `grep -n 'VERDICT' <file>`. The vocabulary is
+   `SAFE` / `DO NOT LAND` / `BANNER REFUSED` for the landing-level call, and per
+   item `VERIFIED`, `REFUTED`, `FLAGGED`, `CONFIRMED`, `COULD NOT VERIFY`,
+   `NOT ANSWERABLE`.
+2. **Read the refutations first.** A door's value is in what it refused, not what
+   it passed. `grep -n 'REFUTED\|COULD NOT VERIFY\|NOT ANSWERABLE' <file>`.
+3. **Follow the drivers.** Each item names the command that produced its answer.
+   Re-run it against the tree; that is the point of the format.
+
+## What a reader may conclude — and may not
+
+**May:** that on the date of the report, that agent ran those commands against
+that tree and got that output. That a `REFUTED` item is a claim the campaign made
+and a door knocked down — several of this campaign's corrections exist only
+because a door refused a sentence.
+
+**May not:** that `SAFE` means correct. A door verifies the items in its brief; a
+defect nobody thought to ask about passes untouched, and the reports say so in
+their own words. **Nor that a door's finding is final** — a finding that collides
+with a founder ruling is a fork for the founder, never a fix by the door, and
+some items here were later overruled. The `COULD NOT VERIFY` and `NOT ANSWERABLE`
+lines are load-bearing: they mark where the record genuinely stops.
+
+**Nor that a door's hedge is a conclusion.** These reports distinguish
+"consistent with" from "caused by" deliberately. Carry the hedge verbatim if you
+quote one; this campaign has already lost a fact to a hedge that did not survive
+two relays.
+
+## Counted here, with the definitions
+
+**14 files.** *Definition: every file in this directory except this README; one
+file per door run.*
+
+| kind | count | files |
+|---|---|---|
+| records doors | 6 | `freeze-remainder-records-door-114`, `records-door-115` … `records-door-118`, `door-manifest-rows-report` |
+| banner doors | 4 | `banner-door-handoff`, `banner-door-handoff-cure`, `banner-door-letter-records`, `freeze-remainder-banner-door-report` |
+| code doors | 2 | `freeze-remainder-door-report`, `freeze-remainder-door-report-round2` |
+| cold exams | 2 | `cold-exam-run1`, `cold-exam-run2` |
+
+**6 + 4 + 2 + 2 = 14.**
+
+**A split that sums is not a check.** The misfiling recorded below was read by
+every door that came near this file and by the hand that wrote it, and none of us
+opened the file, because 5 + 4 + 3 + 2 came to 14 and 14 was right. **An assertion
+whose verification touches no artifact is a decoy, however true it is** — the
+arithmetic consumed the attention a check would have needed and returned "fine".
+So this paragraph does not tell you the files were opened. It gives you the
+command, and the command is stronger than anyone's word for it. Re-run it
+rather than trust this paragraph, and note that a first line is evidence and not
+proof — the misfiling below was also caught by reading the diff the report
+examines, which was two records files and no code:
+
+```sh
+for f in *.md; do [ "$f" = README.md ] || printf '%-40s %s\n' "$f" "$(head -1 "$f")"; done
+```
+
+Fourteen lines against the fourteen rows above; excluding this README is the
+point, since a recipe that counts itself is how the population errors on this
+landing began.
+
+*`door-manifest-rows-report` was filed as a code door until the records door of
+this landing's second pull request opened it: its own first line reads
+`# Records door — PR #113` and its second says "read-only records door", and the
+diff it checks is two records files and no code. The headline 14 was right and the
+split was wrong, which is how it survived — a reader who checks only the total
+finds nothing. Its name says `report` where every other records door says
+`records-door-`, and that is the whole reason it was misfiled.*
+
+This directory does **not** hold a door for every landing. Where a landing has no
+door report here, that is a gap in the record, not a verdict.

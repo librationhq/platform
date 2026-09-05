@@ -1,0 +1,91 @@
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+console witnesses (vitest)	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274500939	
+shard 1 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501162	
+shard 2 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501107	
+shard 3 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501112	
+shard 4 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501079	
+shard 5 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501103	
+shard 6 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501181	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+console witnesses (vitest)	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274500939	
+shard 1 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501162	
+shard 2 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501107	
+shard 3 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501112	
+shard 4 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501079	
+shard 5 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501103	
+shard 6 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501181	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+shard 1 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501162	
+shard 2 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501107	
+shard 3 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501112	
+shard 4 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501079	
+shard 5 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501103	
+shard 6 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501181	
+console witnesses (vitest)	pass	1m33s	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274500939	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+shard 1 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501162	
+shard 2 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501107	
+shard 3 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501112	
+shard 4 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501079	
+shard 5 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501103	
+shard 6 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501181	
+console witnesses (vitest)	pass	1m33s	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274500939	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+shard 1 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501162	
+shard 2 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501107	
+shard 3 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501112	
+shard 4 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501079	
+shard 5 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501103	
+shard 6 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501181	
+console witnesses (vitest)	pass	1m33s	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274500939	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+shard 1 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501162	
+shard 2 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501107	
+shard 3 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501112	
+shard 4 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501079	
+shard 5 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501103	
+shard 6 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501181	
+console witnesses (vitest)	pass	1m33s	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274500939	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+shard 1 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501162	
+shard 2 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501107	
+shard 3 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501112	
+shard 4 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501079	
+shard 5 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501103	
+shard 6 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501181	
+console witnesses (vitest)	pass	1m33s	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274500939	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+shard 1 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501162	
+shard 2 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501107	
+shard 3 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501112	
+shard 4 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501079	
+shard 5 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501103	
+shard 6 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501181	
+console witnesses (vitest)	pass	1m33s	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274500939	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+shard 1 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501162	
+shard 2 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501107	
+shard 3 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501112	
+shard 4 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501079	
+shard 5 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501103	
+shard 6 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501181	
+console witnesses (vitest)	pass	1m33s	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274500939	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+shard 1 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501162	
+shard 2 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501107	
+shard 3 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501112	
+shard 4 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501079	
+shard 5 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501103	
+shard 6 of 6	pending	0	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274501181	
+console witnesses (vitest)	pass	1m33s	https://github.com/librationhq/platform/actions/runs/33954231630/job/101274500939	
+Post "https://api.github.com/graphql": read tcp 192.168.1.34:59073->20.207.73.85:443: read: connection reset by peer

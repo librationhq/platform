@@ -1,0 +1,29 @@
+records: the manifest binds the two deploy sheets where they live; BOOK_II's stale marker amended; the freeze can now run at the founder's word
+
+Before the founder's stamp, two rows of crucible/BOOK_0_MANIFEST.md section
+2: (1) section 2.7 bound DEPLOY_COUNCIL.md and DEPLOY_RUNBOOK.md at the
+root, where neither has ever lived (both under sheets/ since 8a6a2fb), so
+the freeze mechanism (PR 104), per its maker's report, refused BOUND PATH
+ABSENT on a clone of this tree and wrote nothing; the row now reads
+sheets/DEPLOY_COUNCIL.md with the bare second name inheriting the directory
+by section 1's reading rule. (2) section 2.8 marked
+BOOK_II_THE_RATIFIED_DESIGN.md not yet written though the file exists
+(133860 bytes); the marker is struck and amended; the struck words still
+match the reading rule's substring test, so the row still reads as optional,
+which is harmless while the file exists. Re-landed five times: the records
+door's first pass graded SAFE with a false sentence named (that the row no
+longer read as optional) and the coordinator closed it; its second pass
+refused on a mislabelled ordinal for a killed gate run and a bare
+attribution of the maker's clone freeze; its third refused the account of
+those passes for naming one ground of two and calling the first pass a
+refusal; its fourth refused because this body named one of the third pass's
+two grounds and the banner called the killed run this landing's own first
+run when it was the third attempt's; its fifth refused because the banner
+said the door had checked three times and enumerated four passes. Nothing
+else moves: the section 4 fence and every other row are byte-identical; no
+sheet was read or written; what is bound does not change, only where two
+bound files are found. fix_plan.md: one append-at-top banner. The stamp
+itself remains the founder's act.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

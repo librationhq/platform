@@ -16,6 +16,222 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-05 · THE CAMPAIGN'S EVIDENCE ENTERS THE REPOSITORY — 163 files
+> under `evidence/`, 156 of them moved and 7 written to navigate them, so that
+> a fresh clone in any harness on any machine carries the proof, not just the
+> prose.** On the founder's ruling 3 of 2026-09-05 the gate captures, the door
+> reports and the drafted briefs move out of `~/Work/libration-campaign`,
+> which is outside version control, and into `evidence/`. The ruling's reason
+> is exact: a harness on another machine had none of it, and the campaign's
+> own checker asserted against ten paths it could not see. **WHAT LANDS:** 42
+> gate captures with the killed-gate rule beside them; 14 door reports; 45
+> drafted maker and door briefs and window scripts; the landings' banners and
+> messages, split into dated directories because **two** names collide across
+> those directories with different content and both versions are evidence —
+> the difference between them being the record of what a banner door refused;
+> a third name collided in the source, a window script whose earlier copy
+> points at a wiped scratchpad and guards 2 of the 32 paths it copies, and
+> that one does not land; the spent-worker-id ledger; and a manifest —
+> `MANIFEST.md` for a reader and `manifest.tsv` for a verifier — carrying
+> every file's sha256 and size so the set can be proved un-drifted later.
+> **WHAT DOES NOT LAND, and why, because a migration is only trustworthy if it
+> says what it dropped:** 44 files already in the repository byte for byte,
+> found by hashing 216 source files against all 692 tracked ones rather than
+> by comparing names — which is how a file that had been renamed on its way in
+> was caught; 15 superseded drafts; and one door report misfiled among the
+> briefs, identical to the copy that lands. `handoff-sections/`, the thirteen
+> sectional sources of `exchange/THE_HANDOFF.md`, was proved **exactly**
+> redundant — concatenating them reproduces the landed file byte for byte, the
+> same sha256 — so the recipe is recorded in the manifest and the pieces are
+> dropped. **THE SWEEP:** every candidate file was searched for credentials,
+> private keys, tokens, real e-mail addresses, telephone numbers outside the
+> fictional `555-01xx` register, and hold-close vault content. **Zero
+> credentials, zero person-data, nothing withheld — and one classification in
+> this paragraph was wrong, which the gate caught and this banner records
+> below.** The credential and person-data counts below are over the 172 files
+> considered, not over the 163 that land, so a reader grepping the landed tree
+> will find different totals and the manifest says so. Every hit was read in
+> context and classed: the 29 occurrences of `sk-` are 9 of
+> `--ask-for-approval`, 5 of `disk-full-read-access`, 2 of the word
+> task-completion and 13 door reports quoting the pattern itself; every e-mail
+> hit is one and the same address — the vendor's no-reply commit-trailer
+> address, which reaches nobody and names nobody — 34 occurrences across 32 of
+> the 172 considered, and 35 across 33 of the 163 that land; over the **156
+> moved files**, the population `manifest.tsv` pins and `shasum -c` proves, 42
+> mention the vault in 82 occurrences, of which 72 are the gate's own `vault
+> f17bd89` waiver line replicated across the captures; the two that cite vault
+> **paths** — `CODEX_FACTS.md` and this landing's own manifest — cite paths
+> only, which is the wall. The count is stated over the moved set rather than
+> over all 163 because the manifest is one of the 163 and describes this very
+> sweep, so **stating the count would change the count**. One RFC-1918 address
+> on the founder's own network and one GitHub API address survive inside a
+> single error line of one capture, disclosed and not redacted. **THE COUNTING
+> RULE TRAVELS WITH THE CAPTURES,** because it is the trap this campaign has
+> fallen into twice in one day: a capture with no verdict line is a killed
+> gate **only if no pull request for that landing exists**. There are 43
+> capture files: 42 real runs and one mid-run snapshot named as such. Seven of
+> the 43 carry no verdict; **six of the 42 real runs are kills**, and the
+> seventh no-verdict file is the snapshot. The captures' own note still reads
+> "thirty-seven real runs" — the denominator was right when it was written and
+> five landings have been captured since; it is reproduced as written rather
+> than edited, with the correction stated beside it, **because an evidence
+> file amended after the fact stops being evidence.** **THE COST, measured:**
+> 163 files, of which the **156 moved account for 3,176,619 bytes** — the one
+> figure here that cannot drift, because a manifest row never changes — plus
+> seven navigation files totalling under 80 KB, a bound rather than a figure
+> because the exact total moves every time one of them is edited; tracked
+> files 692 to 855, which is 692 + 163 — a projection the window script makes
+> deterministic by asserting the staged count before it copies; the whole tree
+> gzips to about 0.70 MiB — the exact figure depends on concatenation order,
+> so it is an estimate and not a measurement — and the largest file landing is
+> 79,292 bytes against a `fix_plan.md` of 1,285,736 already tracked. Nothing
+> was worth excluding. **THE MAKER'S OWN ACCOUNTING, four errors it caught and
+> named:** it clobbered three files on its first build by copying without a
+> collision guard, while reading a door report about a window script that
+> copied without a collision guard; it tested for a landed banner with a
+> fragment grep and got a false negative because the banner is hard-wrapped,
+> which is the wrap-safe law failing in its own hand; the corrected search was
+> **still not wrap-safe** — it collapsed whitespace but left in the `> `
+> blockquote prefix the window script itself writes — so it produced a second
+> false negative and a conclusion that is simply untrue; driven properly by
+> this landing's banner door, the 2026-09-05 draft **is** exactly what landed,
+> and 17 of the 18 landed banner drafts match `fix_plan.md` in full, the
+> eighteenth being a superseded draft; and it asserted three sweep counts from
+> `grep -c`, which counts lines and not matches, and all three were wrong.
+> **AND THEN THE GATE REFUSED IT, AND THE GATE WAS RIGHT.** This landing's
+> first run went **RED** on `pii-lint` — the person-data gate the founder
+> himself wired by written amendment — which found that no-reply address in 33
+> of the landing's files and does not admit it, because the fictional register
+> allows only the `example.*` domains. **Both the migration's own sweep and
+> this banner's door had read that address and classed it a safe prose hit.**
+> The guard disagreed and was right to: a human read is exactly what a machine
+> check exists to outlast. It went to the founder as a fork, with three cures
+> and their costs, and he ruled the narrowest — **ruling 6 of 2026-09-05: pin
+> that one address, under that one directory**, in the shape the guard already
+> uses for another office's sealed record, whose stated ground is that this
+> hand may not edit someone else's record to make its own test green. He
+> refused redacting 33 transcripts, and refused dropping them. **So this
+> landing is NOT records-only:** it carries one change to
+> `packages/spine/tests/test_fictional_register.py`, adding a pin that is one
+> address and one tree and blind to everything else — any other address under
+> `evidence/` still fires, that same address anywhere outside `evidence/`
+> still fires, and the domain is not admitted, so every other address at it
+> still fires everywhere. The pin carries its own witness, driven against a
+> nine-mutation kill matrix in which every leg dies to at least one mutation,
+> and `evidence/` keeps being scanned in full so a real leak there fires
+> loudly and routes to the founder rather than to a cure. **The maker of that
+> pin then found the thirty-fourth occurrence, and it was in this banner:**
+> the sweep paragraph above quoted the address in order to say it was safe, in
+> a file that is prose and not a transcript, so the pin correctly left it
+> firing and the prose was reworded instead of the rule widened. **NEXT:** the
+> harness-agnostic architecture — the session instrument, the machine-readable
+> state, the mirrored door files and the per-harness adapters — lands on top
+> of these paths. The ⟢ CHECKER PINNED banner below stands; this supersedes it
+> as the pointer.
+>
+> **THIS LANDING HAS BEEN REFUSED TWICE AND IS THE THIRD ATTEMPT.** Its first
+> pull request, #119, gated GREEN and passed nine of nine CI check runs, and
+> its records door still returned DO NOT LAND on three defects — every one of
+> them in the seven authored navigation files, none in the 156 moved files,
+> and none touching security, provenance or the founder's lanes. The three:
+> `captures/README.md` stated **34** distinct pull requests named across the
+> captures where the number is **35**; `README.md` carried an unfinished edit
+> — a code block with no lead-in and the orphan clause "as part of the
+> landing." — which as it read contradicted the two sentences above it and
+> contradicted the commit; and `landings/README.md` shipped its wrap-safe
+> recipe reflowed into a single paragraph with neither fence at the start of a
+> line, so the recipe did not run — **the third instance of the wrap-safe
+> error, inside the file written to prevent it.** All three are cured by
+> rewriting the whole paragraph rather than patching a phrase, the recipe was
+> run and returns the 17-of-18 it claims, and **#119 is left closed and
+> unmerged as the record of the refusal.** **THE CURES WERE THEN REFUSED IN
+> THEIR TURN, and that round is the more useful record.** A banner door on the
+> cures found three more. First, the corrected pull-request count is one of
+> five in a section whose header declared its population to be **the 50 files
+> in that directory** while the numbers were true of **the 43 gate captures**
+> — so "7 files contain no `RESULT:` line" is 13 over the header's own
+> population. **The door found two of the three, not one:** the no-verdict
+> bullet, and — in the same report — that the pull-request count differs too,
+> 36 over the 50, saved only because its own definition already named the 43.
+> Driving the rest found the third, 35 GREEN being 36 over the 50. Three of
+> the five differ and two do not, which both of us checked separately before
+> it was written down. All three now print both columns. **And two of the
+> three, not all three, were true-of-the-43-under-a-header-declaring-50:** the
+> pull-request bullet at the moment the door refused it read **34**, which is
+> true of neither population and was simply wrong. Second, the cure of the
+> checker paragraph published a command, `git show --name-only HEAD | grep
+> check_handoff`, that returns the path rather than nothing, because `HEAD` is
+> the landing before this one and that landing modified the file — **a recipe
+> that does not run, added in the same round whose own new prose says a recipe
+> that does not run is worse than no recipe**; the command is withdrawn and
+> the fact stated plainly. Third, this banner cited that records door's report
+> as a record when no such file existed for a reader to check: the report was
+> returned as a message, and it is transcribed into `evidence/doors/` by the
+> architecture landing that follows, together with three other kinds of
+> record, and they are not the same kind, which is why the count of them is
+> not the useful part: a raw `codex exec` transcript of the cold exam,
+> carrying its model, its flags and the commit it ran against; the
+> coordinator's records of **three** doors that also returned messages rather
+> than files — the round trip, the door on the mirrored pair and the revised
+> handoff, and this banner door's own five passes — each headed as not the
+> door's file, with the door's words in quotation marks and my corrections
+> marked in place; and **two doors that wrote their own files**, in the first
+> person, which is the ordinary kind and the kind every report already under
+> `evidence/doors/` belongs to. That fourth kind was missing from this
+> sentence one rewrite ago while the count still read correctly, which is
+> worse than reading wrong. **One correction of mine was itself wrong on the
+> way:** the first cure of the pull-request count wrote that the eight
+> captures naming no pull request were the eight with no `RESULT:` line; they
+> are the one RED capture plus the seven with no verdict, the same eight by a
+> different route, and the count now carries that split. **Both doors recorded
+> their own errors in the same reports** — the records door four, including
+> making this campaign's own recurring mistake while checking this banner for
+> exactly that; the banner door two, both wrong numbers it caught before
+> either reached a finding. **THE SECOND ATTEMPT, #120, WAS REFUSED TOO — by a
+> second records door, on two defects the first one did not reach, and both
+> are the same class.** It gated GREEN and passed nine of nine again. First:
+> `MANIFEST.md` states that its post-staging sweep covered *the 161 files that
+> actually land* where **163** land, and three counts stand under that label.
+> The same file says 163 correctly in three other places and the banner states
+> the 163-population figure correctly, so a reader reconciling the two finds
+> the manifest false — **the campaign's own recurring defect, sitting in the
+> one file that records the founder's requirement to sweep every file before
+> the landing**, and two paragraphs above the passage where that same author
+> correctly refuses to state the vault count over the 163 *because stating it
+> would change it*. It is cured by naming the swept population as 161 of the
+> 163, saying which two it excludes and why, and giving the 163-population
+> figures beside it. Second: `doors/README.md` filed
+> `door-manifest-rows-report.md` as a code door where its own first line reads
+> *Records door — PR #113* and the diff it checks is two records files and no
+> code. **The headline 14 was right and the split was wrong**, which is
+> precisely how it survived every door that came near the file: a reader who
+> checks the total finds nothing, and no count of those readings is offered
+> here because none I can construct is true — the point is that **every** one
+> of them stopped at the arithmetic. The split is now records 6 and code 2,
+> and the reason it was misfiled is in the file — its name says `report` where
+> every other records door says `records-door-`. **That misfiling was in this
+> hand's instrument too**: the window script that re-measures the doors README
+> classifies by filename prefix and carried the same wrong rule, so it would
+> have reproduced the error while re-deriving it. The door found the document;
+> finding the instrument was this hand's, and only because the document was
+> found first. **AND THE FIRST CURE OF THE FIRST OF THOSE TWO WAS REFUSED IN
+> ITS TURN, ON THE SHARPEST GROUND OF THE NIGHT.** It restated the manifest's
+> sweep as covering 161 of the 163 and then gave the 163-population figures —
+> and **naming the two patterns it counted put them in the paragraph, so
+> writing that the `sk-` count was 34 made it 35**, and the `token` figure it
+> gave was true of no tree at all. The sentence invalidated its own numbers by
+> existing, three lines below the law it was quoting to explain why the vault
+> count could not be stated. The cure now gives the figures over the **156 the
+> manifest pins**, where `shasum -c` proves the set has not moved and no
+> sentence is inside it — `sk-` 28, `token` 73, e-mail 34 across 32 — and
+> refuses the other two over the 163 rather than state a number that changes
+> when it is written down. **A second correction in the same cure was also
+> wrong:** it said the old label claimed 163 where the sweep covered 161. The
+> old label said **161**; its count was right and its description, *that
+> actually land*, was wrong. Both refusals are one defect in two costumes —
+> **a population named without being measured** — and the second was committed
+> while curing the first.
+
 > **⟢ 2026-09-05 · THE BOOT PACKAGE'S CHECKER PINNED TO A COMMIT, ITS
 > SELF-TEST MADE REAL, AND §1.1 RE-MEASURED — the cure the records door of PR
 > #116 named, re-landed after a records door refused the first attempt for

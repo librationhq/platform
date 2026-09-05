@@ -1,0 +1,22 @@
+ledger: arc 5 of the back half landed; F-011 opened; F-010 (A) named its sealer
+
+Append-at-top banner to fix_plan.md recording that a STOP recorded during a
+quiet-hours hold now stops the send at release (PR 92, c7f4178): the
+consent decision extracted into one helper used at the mint and at the
+drive; a stopped endpoint's held row moved to endpoint_suppressed through the
+lawful edge with its seal in one transaction and counted as withheld; the
+emergency exception identical at the drive; the reach as the maker measured
+it and the door re-derived it (zero production executions before an adapter
+is wired); the door's drives per its report; what I got wrong. In the same
+landing: F-011 opened in FORKS.md after F-010, in F-007's form — does a
+roster withdrawal during a hold withhold the held row? — with the door's
+corner c4, options (A) the roster's word wins at the drive and (B) the row's
+frozen address is the identity, recommendation (A) then (B), confidence
+moderate; the header count 4 to 5; the inventory clause beside F-010; and
+F-010 option (A) amended by strike-and-amend in FORKS.md and the inventory
+clause to name route/apply.py::route_card, not walk.py, as the sealer of
+route.resolved (the #91 records door's precision). Prior pointer superseded,
+not erased.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

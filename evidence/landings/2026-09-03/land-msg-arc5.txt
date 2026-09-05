@@ -1,0 +1,80 @@
+arc 5 of the back half: a STOP recorded during a hold now stops the send at release
+
+The dispatch transaction in packages/spine/notify/send.py::run_send has
+always read each contact's opt-out and the live endpoint suppressions and
+withheld a stopped endpoint's row as endpoint_suppressed with the why sealed
+as delivery.endpoint_suppressed. A row minted queued with a quiet-hours clock
+was later driven by release_deferred (and by resume_send) through the shared
+driver _drive_queued with no consent read at all: release re-verified only
+the hold epoch, and its own comment said suppression was not re-derived
+there. So a member who texted STOP during the hold was sent the message when
+the hold elapsed. Canon's legal floor (an opt-out honored within ten business
+days by automation) was not breached; the code's own promise in run_send,
+that the STOP we heard still stops the send, was. The record's D-24 (F-22),
+door-upheld in the blind investigation.
+
+The cure, in one place: the consent decision is extracted from run_send into
+_consent_why (the member belief per member and channel, the live endpoint
+suppression for exactly the endpoints in play, the emergency override read
+off the notice row, the harm-correction veto, the four-way why), and
+_drive_queued calls it for every due row before the row moves from queued to
+sending, checking the suppression against the address the bytes would go to.
+A row whose endpoint has since stopped moves queued to endpoint_suppressed
+through the edge 0089's delivery_moves_are_lawful already admits, with the
+why as its detail and delivery.endpoint_suppressed sealed in the same
+transaction; it never reaches the adapter; the release and resume returns
+count it as withheld. The emergency exception behaves at the drive exactly as
+at the mint: an emergency's row still reaches a stopped endpoint, a
+harm-correction's row is withheld and the last-inch task opens for a named
+human, and a START after the STOP lets the release send. No migration, no new
+state, no new literal; plan_channels untouched. The two comments that said
+suppression is not re-derived are struck and amended in place.
+
+Seven witnesses in tests/test_stop_during_hold.py: the release, the
+endpoint-alone STOP (Q-37), the belief-alone STOP, the resume, the emergency
+that still sends, the harm correction that is withheld with its last-inch
+task opened, and the START after the STOP. On HEAD five of them fail by the
+adapter receiving a number that said STOP. Each guard was sabotaged once and
+its witness went red. Twenty-four modules ran green on the maker's worker;
+the door's run on the final bytes is the one that counts.
+
+Reach, the maker's finding and carried as its own: worker.py's dispatch organ
+is registered on an adapter seam whose label says no provider exists at T0,
+organ() returns unconfigured when that seam is None, and main calls
+run_forever without an adapter, so the release path has zero production
+executions today; from the day an adapter is passed it runs on every beat.
+resume_send remains an operator's crash-recovery act with no runner.
+
+Residues, named and not built: a declaration revoked during the hold is not
+re-derived at the drive (audience resolution, not consent); the window
+between the drive's consent read and a later row's send is the mint's own
+window, unchanged; the roster-moved corner and a queued row with no address
+are not separately witnessed; test_send_deferral's tearDownClass never calls
+stop_db, the same shape docketed for test_console_holds.
+
+Doored once by an independent agent on worker 260, SAFE TO LAND with no
+blocker: on HEAD the maker's witness fails five ways by the adapter
+receiving a number that said STOP; on the final bytes 297 tests across the
+23 modules that import send.py pass as the runner printed them; every
+sabotage reddens its witness, including one the door added (drop the seal,
+keep the move: five failures on the seal assertion); the trigger refuses the
+move from sending or beyond; a seal failure rolls the row move back; a lost
+CAS race is refused in _move's own sentence and sealed as
+delivery.release_refused; two drivers on the same due rows produce no double
+send, no double seal and no deadlock; a legacy probe of the door's design
+finds every consenting outcome identical to HEAD except the new withheld
+count; the reach finding re-derived: the dispatch organ is unconfigured
+without an adapter and main passes none. The door's findings for the record,
+carried as its own: a declaration revoked during the hold is still driven at
+release, because declared_dependencies.revoked_at is read only at mint, the
+same promise one word over, docketed as the next arc; whether a roster
+withdrawal during the hold should withhold a held row whose frozen address
+the roster no longer attributes to the person is a judgment, filed as a fork
+at the records landing; the roster-moved corner that justifies checking the
+row's own address is load-bearing and unwitnessed in the repo, a one-test
+follow-up; a pre-existing sweep handler writes a release-refused detail onto
+rows a concurrent winner then carries to gateway_accepted; and the
+withhold's CAS-miss sentence is a verbatim copy of _move's.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP
