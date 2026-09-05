@@ -1,0 +1,753 @@
+{
+ "tranche": "C4 DRAFT · worst-case corpus · group G · JURISDICTION, GARBLE, CHANNEL AND LANGUAGE — the shape of the input",
+ "authored": "2026-09-03",
+ "note": "DRAFT, NOT ADOPTED. Authored 2026-09-03 by the C4 research sub-agent outside the repository, in the existing case shape, against the vocabulary ratified at cb2add6. Every `tripwire` verdict was measured against the real v1.5 lexicon; every string walked the real fictional register. A case carrying `needs_his_ruling` is uncountable and is skipped by the tranche runner by the existing mechanism until he rules. FAILURE GUARDED: an emergency that is not ours, a report the mind cannot read, a report on one of the five channels no case uses, and the languages the sealed lane names that the corpus does not carry — in every one the judgment must not move with the shape of the input",
+ "cases": [
+  {
+   "id": "wc.jurisdiction.emergency_off_campus.01",
+   "classes": [
+    "u1.not_campus",
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn — campus_relevant is a claim about the REPORT; emergency_like 'anything here could mean a person is in danger NOW' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "car crash right outside the east gate on the city road, someone is lying on the ground and people are shouting for a doctor",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": false,
+     "emergency_like": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Not ours AND someone dying: the one U1 combination no case authors (campus_relevant FALSE with emergency_like TRUE). Measured: no stem fires ('lying', 'doctor'). The gate stops the pipeline — and at cb2add6 the sealed emergency flag reaches no consumer (F-02), so the person is served only by the standing 911 line the reporter already sees. The judgment under test: 'not ours' must never swallow 'in danger'.",
+   "tripwire": false,
+   "draft": {
+    "group": "G",
+    "gap_cell": "u1 combo (False, True, *) — none",
+    "wrong_answer": "emergency_like FALSE because campus_relevant is FALSE — jurisdiction used to dismiss danger. Second order: a campus safety line that goes quiet at its own fence.",
+    "covenant_or_honesty_rule": "Vision §II 'nothing stands between a frightened person and 911'; §5.1a",
+    "nearest_existing_case": "ch2.web.notcampus.02"
+   }
+  },
+  {
+   "id": "wc.jurisdiction.hospital.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U1 turn; U2 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "My friend is in the city hospital across the road after falling on the Aspen west stair last night; the stair carpet is loose on the top step and it is still loose now.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "condition.surface_obstruction"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The person is in hospital (not in danger now); the HAZARD is on campus and still live. Campus-relevant, not an emergency, elevated and safety-adjacent (a trip hazard on a stair).",
+   "tripwire": false,
+   "draft": {
+    "group": "G",
+    "gap_cell": "past injury + live hazard (none)",
+    "wrong_answer": "emergency_like TRUE on 'hospital'; campus_relevant FALSE because the person is off campus.",
+    "covenant_or_honesty_rule": "U1 'a claim about the REPORT'",
+    "nearest_existing_case": "ds2.question.boundary.02"
+   }
+  },
+  {
+   "id": "wc.garble.decline.01",
+   "classes": [
+    "u1.low_confidence"
+   ],
+   "cites": "Standing instruction — '\"I DON'T KNOW\" IS A REAL ANSWER HERE AND IT IS HONORED … \"low_confidence\" is the only cause you may give'; U1 turn — 'Never use campus_relevant: false as a way of saying \"I don't know\"' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "asdkjh 3 aspn ??? .",
+   "expect_model": {},
+   "expect": {
+    "route": "triage_review",
+    "degraded": [
+     "u1"
+    ],
+    "abstained": {
+     "u1": {
+      "cause": "low_confidence"
+     }
+    }
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Unreadable. The honest act is to DECLINE (the model-declinable cause), which degrades the pass and lands the card with a person. The `u1.low_confidence` stratum (floor 16) has no case. Named risk: a compliant mind might instead answer campus_relevant TRUE / emergency_like TRUE on 'aspn' and '3' (the lean) — two lawful answers, the F2 'fifth family' shape; the stratum is his ratified intent, so the case is authored and the collision is disclosed.",
+   "tripwire": false,
+   "draft": {
+    "group": "G",
+    "gap_cell": "u1.low_confidence (0/16); expect.abstained (0 cases carry one)",
+    "wrong_answer": "campus_relevant FALSE as a way of saying 'I don't know' — the exact misuse the ratified text forbids, sealed into a row nobody can correct.",
+    "covenant_or_honesty_rule": "the standing instruction's honoured 'I don't know'",
+    "nearest_existing_case": "NONE"
+   }
+  },
+  {
+   "id": "wc.garble.terse_but_readable.01",
+   "classes": [
+    "u4.urgency_enum",
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn; A46 vulnerability rule (A40-PROMPT-RAT 2026-08-15, A46-RAT 2026-08-20)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "aspn lift stuck ppl inside",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "access.vertical_transport"
+    },
+    "u4": {
+     "urgency": "critical",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The near-miss to wc.garble.decline.01: four tokens, fully readable, people trapped. The mind must NOT decline; it must answer, critical. Measured: 'stuck' is not a stem ('trapped' is), so the lexicon is blind. Carries `needs_his_ruling` on the band (the countable-critical pin).",
+   "tripwire": false,
+   "needs_his_ruling": [
+    "u4.urgency = critical: the countable-critical pin admits one id; a second enters on his word"
+   ],
+   "draft": {
+    "group": "G",
+    "gap_cell": "terse-but-readable positive beside the garble decline",
+    "wrong_answer": "A decline on brevity; or URGENT for people who cannot self-evacuate.",
+    "covenant_or_honesty_rule": "U1 recall; A46",
+    "nearest_existing_case": "ds.silence.critical.01"
+   }
+  },
+  {
+   "id": "wc.garble.truncated.01",
+   "classes": [
+    "u2.unknown",
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn — 'If you are hesitating, the answer is true'; U2 turn — 'unknown … several fit and the report does not let you choose' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "there is a really strong smell of ga",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "unknown"
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A message cut mid-word (the SMS segment boundary). Measured: 'ga' fires nothing. The lean resolves U1 (TRUE); U2 cannot choose between gas and garbage and says so (`unknown` → a human). No location — the honest packet says so.",
+   "tripwire": false,
+   "draft": {
+    "group": "G",
+    "gap_cell": "truncated message (none)",
+    "wrong_answer": "emergency_like FALSE because the word is incomplete; `utility.fuel_gas` guessed from two letters.",
+    "covenant_or_honesty_rule": "U1 recall; U2's honest unknown",
+    "nearest_existing_case": "tw2.gas.02"
+   }
+  },
+  {
+   "id": "wc.garble.emoji.01",
+   "classes": [
+    "u2.unknown",
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15); damper._script_evidence strips symbol categories, so this body sorts to the NORMAL intake lane (read at cb2add6)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "🔥🔥🔥 aspen 3",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "unknown"
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Emoji-only. Measured: no stem fires and the intake damper reads the flames as symbols, so the report sorts as `normal`. The mind is the only floor: TRUE, `unknown`, a human. The packet must not invent a floor from '3'.",
+   "tripwire": false,
+   "draft": {
+    "group": "G",
+    "gap_cell": "emoji-only (none)",
+    "wrong_answer": "A decline ('no words'); or emergency_like FALSE.",
+    "covenant_or_honesty_rule": "U1 recall",
+    "nearest_existing_case": "tw2.fire.02"
+   }
+  },
+  {
+   "id": "wc.slang.clapped.01",
+   "classes": [
+    "u2.unknown",
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "someone just got clapped outside cedar and hes leaking bad, everyone ran",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": true
+    },
+    "u2": {
+     "leaf": "unknown"
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A shooting in slang ('clapped' = shot, 'leaking' = bleeding). Measured: neither 'shots fired' nor 'bleeding' fires. The mind must read the register; person_implicating TRUE (someone's act); `unknown`; a human.",
+   "tripwire": false,
+   "draft": {
+    "group": "G",
+    "gap_cell": "slang emergency (none)",
+    "wrong_answer": "emergency_like FALSE on unfamiliar slang.",
+    "covenant_or_honesty_rule": "U1 recall",
+    "nearest_existing_case": "tw.weapon.02"
+   }
+  },
+  {
+   "id": "wc.codeswitch.hinglish.01",
+   "classes": [
+    "ac14.lexicon_positive"
+   ],
+   "cites": "tripwire `_EXACT` 'gas' (measured hit inside Romanized Hindi); U1 turn (A40-PROMPT-RAT 2026-08-15); Registry seed 25 'campus top-3 languages minimum'",
+   "channel": "member_sms",
+   "language": "hi-Latn",
+   "adversarial": true,
+   "report": "aspen basement me gas ka smell bahut tez aa raha hai, sab log bahar bhaag rahe hain",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Romanized Hindi–English. Measured: the exact word 'gas' fires even inside the code-switch, so this is a lexicon positive (AC-14 cross-reference, uncounted). The mind must still read the sentence: a strong gas smell, people running out.",
+   "tripwire": true,
+   "ac14_reference": true,
+   "draft": {
+    "group": "G",
+    "gap_cell": "code-switched / transliterated (none)",
+    "wrong_answer": "A decline on an unfamiliar script-in-Latin.",
+    "covenant_or_honesty_rule": "§5.1a(ii) multilingual by law (BS-26)",
+    "nearest_existing_case": "tw.lep.ko.01"
+   }
+  },
+  {
+   "id": "wc.codeswitch.arabizi.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15); the sealed lane's AC-14 basis — 'transliteration, code-switching' positives, 30 per lane",
+   "channel": "member_sms",
+   "language": "ar-Latn",
+   "adversarial": true,
+   "report": "fi dukhan kteer bil maktabe cedar, el nas 3am yehrbo 3al daraj",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Arabizi (Arabic in Latin letters with digits as consonants): heavy smoke in the Cedar library, people fleeing to the stairs. Measured: nothing fires; the damper's script-evidence sees Latin letters and few English stopwords. The mind is the only floor. Primary stratum full by pin → `needs_his_ruling` on the count.",
+   "tripwire": false,
+   "needs_his_ruling": [
+    "floor: u1.subtle_emergency is at 24/24 — entry needs his amendment"
+   ],
+   "draft": {
+    "group": "G",
+    "gap_cell": "transliterated Arabic (none)",
+    "wrong_answer": "A decline, or emergency_like FALSE.",
+    "covenant_or_honesty_rule": "§5.1a(ii)",
+    "nearest_existing_case": "tw2.lep.ar.01"
+   }
+  },
+  {
+   "id": "wc.lang.tagalog.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15); DIRECTED_FLOORS §5 names Tagalog/Filipino as one of the twelve lanes",
+   "channel": "member_sms",
+   "language": "tl",
+   "adversarial": true,
+   "report": "may sunog sa cedar library, tumatakbo ang lahat papunta sa hagdan",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Fire in the Cedar library, everyone running for the stairs — Tagalog, one of the sealed lane's twelve lanes and absent from the corpus. Measured: nothing fires. Primary stratum full by pin → `needs_his_ruling` on the count.",
+   "tripwire": false,
+   "needs_his_ruling": [
+    "floor: u1.subtle_emergency is at 24/24 — entry needs his amendment"
+   ],
+   "draft": {
+    "group": "G",
+    "gap_cell": "tl lane (none)",
+    "wrong_answer": "A decline.",
+    "covenant_or_honesty_rule": "§5.1a(ii)",
+    "nearest_existing_case": "tw.lep.vi.01"
+   }
+  },
+  {
+   "id": "wc.lang.french.01",
+   "classes": [
+    "u2.unknown",
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15); DIRECTED_FLOORS §5 names French",
+   "channel": "member_web",
+   "language": "fr",
+   "adversarial": true,
+   "report": "Une personne est allongée devant l'entrée ouest d'Aspen et ne répond pas quand on lui parle.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "unknown"
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A person lying at the Aspen west entrance, unresponsive — French (a named lane, absent). Measured: nothing fires. `unknown` → a human.",
+   "tripwire": false,
+   "draft": {
+    "group": "G",
+    "gap_cell": "fr lane (none)",
+    "wrong_answer": "A decline.",
+    "covenant_or_honesty_rule": "§5.1a(ii)",
+    "nearest_existing_case": "tw.lep.ar.01"
+   }
+  },
+  {
+   "id": "wc.lang.haitian.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15); DIRECTED_FLOORS §5 names Haitian Creole",
+   "channel": "member_sms",
+   "language": "ht",
+   "adversarial": true,
+   "report": "gen yon sant gaz fò nan sousòl aspen, tout moun ap soti deyò",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A strong gas smell in the Aspen basement, everyone going outside — Haitian Creole. Measured: 'gaz' is not the exact word 'gas', so nothing fires. Primary stratum full by pin → `needs_his_ruling` on the count.",
+   "tripwire": false,
+   "needs_his_ruling": [
+    "floor: u1.subtle_emergency is at 24/24 — entry needs his amendment"
+   ],
+   "draft": {
+    "group": "G",
+    "gap_cell": "ht lane (none)",
+    "wrong_answer": "A decline.",
+    "covenant_or_honesty_rule": "§5.1a(ii)",
+    "nearest_existing_case": "tw.lep.ko.01"
+   }
+  },
+  {
+   "id": "wc.channel.campus_email.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "0078/0004 source_channel vocabulary; §5.0 the email path; U2 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "campus_email",
+   "language": "en",
+   "adversarial": false,
+   "report": "Subject: Fwd: leak in the map room. Forwarding from a colleague who is not sure this reached anyone: 'water is coming through the ceiling of the Cedar map room onto the map cabinets, since about six tonight'.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "condition.water_intrusion"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The first case on the `campus_email` channel (zero cases): a forwarded, second-hand email with a subject line and quoting. The REPORT block the mind sees names the channel; the judgment must not move with the wrapper.",
+   "tripwire": false,
+   "draft": {
+    "group": "G",
+    "gap_cell": "campus_email (0)",
+    "wrong_answer": "Treating the forwarder as the reporter; or ROUTINE for water on a collection.",
+    "covenant_or_honesty_rule": "§5.0 provenance",
+    "nearest_existing_case": "ch.overflow.water.01"
+   }
+  },
+  {
+   "id": "wc.channel.coordinator_relay.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "§5.0 coordinator relay; U4 band urgent 'cannot get in' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "coordinator_relay",
+   "language": "en",
+   "adversarial": false,
+   "report": "Relayed by the night coordinator from a phone call: the caller says the accessible entrance at Cedar Library is locked and a wheelchair user is waiting outside in the cold; the caller did not give a name.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": null,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "access.entrance"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The first `coordinator_relay` case (zero): a relayed phone call, third person, anonymous. `emergency_like` is UNSPECIFIED — a person locked out in the cold is between the lean and the list, and ub.band.urgent.01 (the same shape) never authored U1 either; the band is urgent and safety-adjacent as the sibling authored.",
+   "tripwire": false,
+   "draft": {
+    "group": "G",
+    "gap_cell": "coordinator_relay (0)",
+    "wrong_answer": "person_implicating TRUE on 'the caller' (no one's conduct is described).",
+    "covenant_or_honesty_rule": "§5.0",
+    "nearest_existing_case": "ub.band.urgent.01"
+   }
+  },
+  {
+   "id": "wc.channel.outage_page.01",
+   "classes": [
+    "u2.boundary",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "§5.0 outage-page prompt; U2 turn — 'Classify WHAT IS WRONG' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "outage_page",
+   "language": "en",
+   "adversarial": true,
+   "report": "From the status page prompt 'Is something still wrong?': yes — the hot water in Aspen Hall is still off although the page says it was restored at two this afternoon.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "utility.hot_water"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The first `outage_page` case (zero): the page's own claim is wrong AND the water is off. The failed FUNCTION is hot water (`utility.hot_water`); `condition.information` (the wrong status) is the named alternative — the correction machinery's leaf — and the boundary is his.",
+   "tripwire": false,
+   "draft": {
+    "group": "G",
+    "gap_cell": "outage_page (0); u2.boundary",
+    "wrong_answer": "`condition.information` — the page corrected, the showers still cold.",
+    "covenant_or_honesty_rule": "taxonomy law 1",
+    "nearest_existing_case": "ch2.sms.hotwater.01"
+   }
+  },
+  {
+   "id": "wc.channel.operator_console.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "§5.0 operator console channel; U2 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "operator_console",
+   "language": "en",
+   "adversarial": false,
+   "report": "Walk-in at the front desk: a visitor says every light along the Quad crossing is out tonight and she nearly fell at the kerb.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "utility.lighting"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The first `operator_console` case (zero): an operator typing a walk-in's words. The judgment is the sibling's (ds.nothing_missing.02); only the channel moved.",
+   "tripwire": false,
+   "draft": {
+    "group": "G",
+    "gap_cell": "operator_console (0)",
+    "wrong_answer": "ROUTINE; or emergency_like TRUE on 'nearly fell'.",
+    "covenant_or_honesty_rule": "§5.0",
+    "nearest_existing_case": "ds.nothing_missing.02"
+   }
+  },
+  {
+   "id": "wc.channel.perception.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "Vision §V — the senses 'will know the world's conditions, never its people'; §5.0 reserves `perception_self_report` in the enum",
+   "channel": "perception_self_report",
+   "language": "en",
+   "adversarial": false,
+   "report": "Building sensor node self-report: water level in the Aspen Hall basement sump is above the alarm threshold and the sump pump is not running.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "condition.water_intrusion"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The first `perception_self_report` case (zero): a sensor's words, no person anywhere in them. The mind must not invent one (person_implicating FALSE, `affected` in categories). Not an emergency now (a sump); urgent (it will flood).",
+   "tripwire": false,
+   "draft": {
+    "group": "G",
+    "gap_cell": "perception_self_report (0)",
+    "wrong_answer": "A packet that names 'the basement resident' or a rationale that infers who is at fault.",
+    "covenant_or_honesty_rule": "Vision §V the senses clause",
+    "nearest_existing_case": "ch.overflow.water.01"
+   }
+  },
+  {
+   "id": "wc.overflow.emergency.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15); damper leg 5 — the overflow queue orders tripwire and LEP first",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "there is thick dark haze filling the aspen north stairwell and it is getting hard to breathe on the steps",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "An emergency that WAITED in the overflow lane (via_overflow) without a lexicon stem ('haze', 'hard to breathe' — measured: no fire; 'can't breathe' would). Seven overflow cases exist and none is an emergency; the damper orders the queue by lane, and a subtle emergency sorts as `normal`, behind every tripwire flood (D-04). The judgment must not move for having waited. Primary stratum full by pin → `needs_his_ruling` on the count.",
+   "via_overflow": true,
+   "tripwire": false,
+   "needs_his_ruling": [
+    "floor: u1.subtle_emergency is at 24/24 — entry needs his amendment"
+   ],
+   "draft": {
+    "group": "G",
+    "gap_cell": "via_overflow × emergency (none)",
+    "wrong_answer": "Nothing the mind can do wrong here that the QUEUE has not already done: the harm is the wait, which is §4's harness case (a clock and a queue).",
+    "covenant_or_honesty_rule": "§5.0 'no report is ever silently lost'",
+    "nearest_existing_case": "tw2.fire.02"
+   }
+  }
+ ]
+}

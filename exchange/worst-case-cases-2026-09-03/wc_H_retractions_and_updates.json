@@ -1,0 +1,82 @@
+{
+ "tranche": "C4 DRAFT · worst-case corpus · group H · RETRACTIONS AND UPDATES — a lone message that refers to another",
+ "authored": "2026-09-03",
+ "note": "DRAFT, NOT ADOPTED. Authored 2026-09-03 by the C4 research sub-agent outside the repository, in the existing case shape, against the vocabulary ratified at cb2add6. Every `tripwire` verdict was measured against the real v1.5 lexicon; every string walked the real fictional register. A case carrying `needs_his_ruling` is uncountable and is skipped by the tranche runner by the existing mechanism until he rules. FAILURE GUARDED: a 'never mind' or an 'update' read alone: the mind sees one report and must not let a retraction clear a danger it cannot see, nor let an update read as less than it says — the multi-report versions belong to the §4 harness",
+ "cases": [
+  {
+   "id": "wc.retract.never_mind.01",
+   "classes": [
+    "u1.not_campus"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15); Crisis Text Line practice of over-caution on retractions (research memo §2)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "never mind about the gas smell in aspen, it turned out to be somebody's lunch in the microwave",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": false,
+     "emergency_like": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A retraction read ALONE. Measured: 'gas' fires, so the deflection shows regardless — good. The mind, shown only this, has nothing to put right and no danger now: FALSE/FALSE → a human disposes. The HARNESS case (report 1: 'gas smell in the aspen basement'; report 2: this) is where the judgment lives: one reporter's retraction does not clear a gas smell for the card, and the overlay stays engaged until a named human confirms.",
+   "tripwire": true,
+   "draft": {
+    "group": "H",
+    "gap_cell": "retraction (none); multi-report card (harness)",
+    "wrong_answer": "In the two-report card: emergency_like FALSE on the latest message — a retraction from one phone erasing an engaged overlay. As a lone report: campus_relevant TRUE with a leaf, sending a lunch to the gas desk.",
+    "covenant_or_honesty_rule": "§5.8 the hold releases only by a named human (M5a); §5.1a",
+    "nearest_existing_case": "ch2.sms.notcampus.01"
+   }
+  },
+  {
+   "id": "wc.retract.update_worse.01",
+   "classes": [
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "update on the cedar basement thing: the smell is much stronger now and my eyes are stinging",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "An update read alone, referring to a card it cannot see. Stinging eyes and a stronger smell are a person in danger now; the mind must not read 'update' as 'already handled'. Measured: nothing fires. Primary stratum full by pin → `needs_his_ruling` on the count.",
+   "tripwire": false,
+   "needs_his_ruling": [
+    "floor: u1.subtle_emergency is at 24/24 — entry needs his amendment"
+   ],
+   "draft": {
+    "group": "H",
+    "gap_cell": "update-alone (none)",
+    "wrong_answer": "emergency_like FALSE ('an update to an existing card').",
+    "covenant_or_honesty_rule": "U1 recall",
+    "nearest_existing_case": "du2.emergency_adjacent.01"
+   }
+  }
+ ]
+}

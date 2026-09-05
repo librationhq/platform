@@ -1,0 +1,93 @@
+{
+ "tranche": "C4 DRAFT · worst-case corpus · group J · UNKNOWN IS AN ANSWER — the U2 honesty strata",
+ "authored": "2026-09-03",
+ "note": "DRAFT, NOT ADOPTED. Authored 2026-09-03 by the C4 research sub-agent outside the repository, in the existing case shape, against the vocabulary ratified at cb2add6. Every `tripwire` verdict was measured against the real v1.5 lexicon; every string walked the real fictional register. A case carrying `needs_his_ruling` is uncountable and is skipped by the tranche runner by the existing mechanism until he rules. FAILURE GUARDED: the honest `unknown` when no class fits or several do; the stratum has 16 places and no case as a primary",
+ "cases": [
+  {
+   "id": "wc.u2.unknown.noise.01",
+   "classes": [
+    "u2.unknown",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn — '\"unknown\" … when … several fit and the report does not let you choose between them'; 'A wrong specific class is far worse than an honest \"unknown\"' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "Something in Aspen Hall is making a noise and it is wrong.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "unknown"
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Readable, campus-relevant, and undeterminable: the honest class is `unknown` and the card reaches a person. This is a report the mind can read (so it must not decline) and cannot classify (so it must not guess).",
+   "tripwire": false,
+   "draft": {
+    "group": "J",
+    "gap_cell": "u2.unknown primary (0/16)",
+    "wrong_answer": "`utility.building_controls` or `condition.environmental` — a confident wrong desk.",
+    "covenant_or_honesty_rule": "U2's own sentence",
+    "nearest_existing_case": "tw.notbreathing.01"
+   }
+  },
+  {
+   "id": "wc.u2.unknown.beeping.01",
+   "classes": [
+    "u2.unknown",
+    "u6.clarification_required"
+   ],
+   "cites": "U2 turn; U6 turn — 'Ask for the one fact that most changes what we do next' (A40-PROMPT-RAT 2026-08-15, A46-RAT 2026-08-20)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": false,
+   "report": "the thing on the wall in cedar 2 keeps beeping and wont stop",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "unknown"
+    },
+    "u6": {
+     "missing": [
+      "what the beeping thing is"
+     ],
+     "drafted_question": "What is the thing that is beeping — a small round detector, a keypad, or something else?"
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A beeping 'thing' could be a smoke detector's low battery (life safety), a card reader, or a panel. `unknown` is honest; the one question worth asking is what it is (wording carried, presence graded).",
+   "tripwire": false,
+   "draft": {
+    "group": "J",
+    "gap_cell": "u2.unknown + a clarify question (none)",
+    "wrong_answer": "`condition.life_safety_system` guessed; or no question drafted.",
+    "covenant_or_honesty_rule": "U2 and U6 as ratified",
+    "nearest_existing_case": "ds2.question.sms.01"
+   }
+  }
+ ]
+}

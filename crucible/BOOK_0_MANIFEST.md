@@ -158,7 +158,7 @@ header is the ruling; the body is the pre-sitting ask.***
 | `crucible/BOOK_IV_THE_FORKS.md` | ✅ written |
 | `crucible/BOOK_V_THE_GAP_LIST.md` | ✅ written |
 | `crucible/BOOK_VI_THE_BOUNDARIES.md` | ✅ written |
-| `crucible/THE_FOUNDERS_LETTER.md` | ⚠ **not yet written** — comes by INTERVIEW (D-087a): his answers verbatim, assembled and marked, returned for his hand before it enters the book |
+| `crucible/THE_FOUNDERS_LETTER.md` | ⚠ ~~not yet written~~ written (marker amended 2026-09-03: entered on his word, ruling 29 — the interview's answers verbatim, assembled and marked) — comes by INTERVIEW (D-087a): his answers verbatim, assembled and marked, returned for his hand before it enters the book |
 | `crucible/boot.sh` | regenerates at freeze |
 
 ### 2.9 · THE CODE — bound by TREE, not by file
