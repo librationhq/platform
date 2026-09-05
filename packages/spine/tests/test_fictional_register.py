@@ -116,6 +116,82 @@ _VENDOR = frozenset({"node_modules", ".next", "dist", "build", ".venv",
 _SEALED_FOREIGN = {("exchange/sealed-lane/EXAM2_HORIZON.md",
                     b"route-agent-7@example.app")}
 
+#: ONE ADDRESS IN ONE TREE — `_SEALED_FOREIGN`'s FORM *AND* ITS REASON,
+#: ruled by the founder on 2026-09-05 (ruling 6) the hour the evidence
+#: landing went RED on 33 files at once and he refused the two wider cures.
+#:
+#: **WHAT THE HIT IS:** `noreply@anthropic.com`, the address a commit
+#: trailer carries, quoted inside gate captures and door reports that
+#: `evidence/` holds verbatim. It is a NO-REPLY ROBOT ADDRESS — it reaches
+#: nobody, it names nobody, and it is person-data in no sense this register
+#: means. `anthropic.com` is registrable and real, so it does not join
+#: `_ALLOWED_DOMAINS`; widening the register for it would exempt every
+#: address at that domain in every tree, which is three widenings past what
+#: was ruled.
+#:
+#: **WHY THE FILES ARE NOT EDITED INSTEAD — the cure two sweeps would have
+#: reached for.** These are TRANSCRIPTS OF WHAT HAPPENED. A gate capture
+#: with a line redacted is no longer a record of the run: the thing that
+#: makes it evidence is that nothing was changed after the fact, and the
+#: hand that wants the green would be the hand rewriting the record. That
+#: is the conflict of interest `_VERBATIM_RECORD` refuses one screen down
+#: and the one every guard in this file exists to refuse.
+#:
+#: **AND BOTH SWEEPS THAT READ IT SAID IT WAS FINE.** The migration's own
+#: credential sweep and its banner door each read this address and classed
+#: it a safe prose hit; the guard disagreed and was right to. That is the
+#: whole reason this is a NAMED PIN CARRYING A WITNESS rather than a line
+#: in the register: a human read is what the machine check exists to
+#: outlast.
+#:
+#: **THE PIN IS ONE ADDRESS AND ONE TREE, AND IT IS DELIBERATELY BLIND TO
+#: EVERYTHING ELSE.** *Not the domain* — any other local part at
+#: `anthropic.com`, anywhere, still fires. *Not the directory* — any other
+#: address under `evidence/` still fires. *Not the address at large* — this
+#: exact address at any path outside `evidence/` still fires, and that is
+#: not a hypothetical: it is the one refusal this pin was written knowing
+#: it would leave standing. `evidence/` keeps being scanned in full, so a
+#: REAL leak there fires loudly and routes to the founder rather than to a
+#: cure — the property `_SEALED_FOREIGN` was pinned narrowly to keep, and
+#: the only property that makes an exemption survivable. Driven rather than
+#: claimed: `test_the_COMMIT_TRAILER_pin_is_ONE_ADDRESS_IN_ONE_TREE` runs
+#: each of those three widenings against this rule and each one REDS.
+#:
+#: **BY LITERAL, NOT BY DIGEST, AND THE DIFFERENCE IS THE REASON.**
+#: `_VERBATIM_RECORD` hides its value because copying a non-fiction-range
+#: telephone number into a second file would COMMIT the leak it is pinning.
+#: There is nothing to leak here, and a pin a door cannot read is a pin a
+#: door cannot falsify.
+_COMMIT_TRAILER = {("evidence/", b"noreply@anthropic.com")}
+
+
+def _exempt_email(rel: str, hit: bytes) -> bool:
+    """**THE EMAIL SCAN'S NAMED EXCEPTIONS, IN ONE PLACE** — so the witness
+    can drive the rule the scan actually applies instead of a copy of it.
+    Both rows are pins and neither is a rule: one address at one path, one
+    address under one tree. Every other address on this tree, in every other
+    file, answers to `registered_email` alone.
+
+    Inlined in the scan until 2026-09-05, which meant `_SEALED_FOREIGN`
+    could be widened with nothing to notice. **~~"A widening now has to
+    come through this function, and this function has a test."~~ — STRUCK
+    THE SAME DAY IT WAS WRITTEN, REFUTED BY A DOOR BY CONSTRUCTION.**
+    Dropping the sealed pin's PATH half exempts `route-agent-7@example.app`
+    in all sixteen trees, and the whole oracle returned `GREEN ran=24`: no
+    leg named the sealed address or its path, and the mutation cited in
+    support was `return True`, which every exemption shape catches. **A
+    FOLD IS NOT A WITNESS.** The legs are, and they are named here so the
+    claim is one grep from falsifiable:
+    `test_the_SEALED_FOREIGN_pin_is_ONE_ADDRESS_AT_ONE_PATH` (that pin's
+    narrowness), `test_the_COMMIT_TRAILER_pin_is_ONE_ADDRESS_IN_ONE_TREE`
+    (this one's), and `test_THE_EXEMPTION_TABLES_HOLD_EXACTLY_THESE_ROWS`
+    (what may be IN either table, which is the half no logic leg can
+    reach)."""
+    return ((rel, hit) in _SEALED_FOREIGN
+            or any(hit == addr and rel.startswith(tree)
+                   for tree, addr in _COMMIT_TRAILER))
+
+
 #: ONE NUMBER IN ONE FILE — `_SEALED_FOREIGN`'s FORM, and deliberately NOT
 #: its reason. Saying which half is borrowed is the point.
 #:
@@ -648,7 +724,7 @@ class FictionalRegisterTest(unittest.TestCase):
         for path in _files():
             rel = path.relative_to(ROOT).as_posix()
             for hit in _EMAIL.findall(path.read_bytes()):
-                if _registered_email(hit) or (rel, hit) in _SEALED_FOREIGN:
+                if _registered_email(hit) or _exempt_email(rel, hit):
                     continue
                 bad.append(rel)
         self.assertEqual(sorted(set(bad)), [],
@@ -915,6 +991,219 @@ class FictionalRegisterTest(unittest.TestCase):
                                 "spelling reads as a clean witness. Add a row "
                                 "whose binding is reachable ONLY through that "
                                 "arm, or delete the arm")
+
+    def test_the_COMMIT_TRAILER_pin_is_ONE_ADDRESS_IN_ONE_TREE(self):
+        """**THE EXEMPTION, DRIVEN — because an exemption nobody drives is a
+        hole with a comment over it.**
+
+        **AND THE HONEST THING ABOUT THESE LEGS FIRST, because this file has
+        been beaten four times by tests that could not fail.** Three of the
+        four below CANNOT RED ON THE FILE THIS REPLACED. Before the pin
+        nothing under `evidence/` was exempt, so *"a different address there
+        still fires"* was true for free, and a witness that passes on the
+        state it was written to distinguish is the vacuous shape this
+        module's own header records. **What they discriminate is not
+        before-and-after, it is NARROW-FROM-WIDE** — each is one of the two
+        cures the founder refused, or the domain widening he was never
+        offered, written as a refusal. They were driven that way and only
+        that way: each loosening substituted at runtime for `_exempt_email`,
+        one at a time, against these legs.
+
+            hit == addr (drop the tree)          -> RED on `fix_plan.md`
+            rel.startswith(tree) (drop the addr) -> RED on the planted one
+            hit.endswith(b"@anthropic.com")      -> RED on the other local
+            return True                          -> RED on all three
+
+        The FIRST leg is the only one that dies on the old file, and it is
+        here because without it the three refusals are all satisfied by an
+        exemption that does nothing at all."""
+        pinned = b"noreply@anthropic.com"
+        # A local part that could not be anybody, at the same real domain.
+        other = b"not-the-pinned-address@anthropic.com"
+        inside = "evidence/captures/land-capture-arc1.txt"
+
+        self.assertTrue(
+            _exempt_email(inside, pinned),
+            "the pin does not exempt the address it was written for, so "
+            "every refusal below is satisfied by an exemption that does "
+            "nothing — and the transcripts under `evidence/` red the gate")
+        self.assertFalse(
+            _exempt_email(inside, other),
+            "NOT THE DOMAIN. A different local part at `anthropic.com` is "
+            "exempt under `evidence/`, so the pin has become a domain and "
+            "every address that domain can mint travels with it")
+        self.assertFalse(
+            _exempt_email(inside, b"j.smith@realuniversity.edu"),
+            "NOT THE DIRECTORY. Any address at all is exempt under "
+            "`evidence/`, so 163 files have left the person-data scan and "
+            "a real leak dropped into one of them is now silent")
+        self.assertFalse(
+            _exempt_email("fix_plan.md", pinned),
+            "NOT THE ADDRESS AT LARGE. The pinned address is exempt "
+            "OUTSIDE `evidence/`, which is the whole repo wider than what "
+            "was ruled — and the founder was shown this exact path")
+        # **BYTE-EXACT, AND NARROWER THAN THE REGISTER ON PURPOSE.**
+        # `registered_email` lowercases its domain; this pin does not, so a
+        # case spelling of the pinned address FIRES. Nothing said so until a
+        # door widened the pin to `hit.lower() == PIN` and all 24 tests
+        # passed — the report had claimed "the exact bytes" as a property no
+        # leg held, which is this file's first recorded defect wearing a
+        # different hat.
+        for variant in (b"NoReply@anthropic.com", b"noreply@Anthropic.com",
+                        b"NOREPLY@ANTHROPIC.COM"):
+            with self.subTest(variant=variant.decode()):
+                self.assertFalse(
+                    _exempt_email(inside, variant),
+                    "a CASE VARIANT of the pinned address is exempt, so the "
+                    "pin is no longer the exact bytes it was ruled to be and "
+                    "every spelling of that local part travels with it")
+        # `evidence/` IS A TREE, NOT A SUBSTRING. `startswith` is the
+        # cheapest right answer and these are the three ways it is got
+        # wrong: a root file whose name starts with the word, a sibling
+        # tree whose name starts with it, and the word appearing deeper.
+        for elsewhere in ("evidence.md", "evidence-lane/x.md",
+                          "packages/spine/evidence/x.md"):
+            with self.subTest(rel=elsewhere):
+                self.assertFalse(
+                    _exempt_email(elsewhere, pinned),
+                    "this path is NOT under the pinned tree and the pin "
+                    "reached it anyway — `evidence/` has become a name "
+                    "match rather than a directory")
+        # THE SCAN'S WHOLE DECISION, not just its exemption half. This leg
+        # is the one that reds if the cure is moved into `pii.py` instead —
+        # `ALLOWED_DOMAINS += (b"anthropic.com",)` leaves every leg above
+        # green and exempts that domain in all 16 trees at once.
+        self.assertFalse(
+            _registered_email(other) or _exempt_email(inside, other),
+            "the scan's whole decision — the register OR the pins — admits "
+            "a non-register address under `evidence/`. If `anthropic.com` "
+            "was added to the register, that is a widening of the whole "
+            "repo wearing this pin's clothes")
+
+    def test_the_SEALED_FOREIGN_pin_is_ONE_ADDRESS_AT_ONE_PATH(self):
+        """**THE OLDER PIN, DRIVEN AT LAST — and it took a door to notice it
+        never had been.** `_SEALED_FOREIGN` has been unwitnessed since it was
+        written: the scan's live run proves the pinned pair is SKIPPED, and
+        nothing at all proved it is skipped NOWHERE ELSE. Driven: dropping
+        its path half (`hit in {addr for _, addr in _SEALED_FOREIGN}`) makes
+        a foreign examiner's address exempt in all sixteen trees with the
+        full oracle GREEN at 24 tests.
+
+        Three legs, one per half plus the positive that stops the other two
+        being satisfied by a pin that does nothing. This is `_COMMIT_TRAILER`'s
+        test one shape down — one address at ONE PATH rather than under one
+        tree — and it is written here rather than folded into that one
+        because a test whose name claims one pin and whose body drives two
+        is the prose-vs-code gap this file exists to refuse."""
+        sealed_path = "exchange/sealed-lane/EXAM2_HORIZON.md"
+        sealed_addr = b"route-agent-7@example.app"
+        self.assertTrue(
+            _exempt_email(sealed_path, sealed_addr),
+            "the sealed-lane pin does not exempt the pair it was written "
+            "for — another office's sealed record reds this gate, and the "
+            "two refusals below are satisfied by a pin that does nothing")
+        self.assertFalse(
+            _exempt_email("evidence/x.md", sealed_addr),
+            "NOT THE ADDRESS AT LARGE. The sealed examiner's address is "
+            "exempt OUTSIDE its own sealed record, so `example.app` now "
+            "travels the whole repo on one office's waiver")
+        self.assertFalse(
+            _exempt_email(sealed_path, b"j.smith@realuniversity.edu"),
+            "NOT THE FILE. Any address at all is exempt inside the sealed "
+            "record, so the one lane whose whole purpose is to keep being "
+            "scanned has left the person-data scan")
+
+    def test_THE_EXEMPTION_TABLES_HOLD_EXACTLY_THESE_ROWS(self):
+        """**A PIN ON THE PINS — because every leg above constrains the
+        exemptions' LOGIC and not one of them constrains their CONTENTS.**
+
+        A door drove what that permits: adding the row `("packages/",
+        b"j.smith@realuniversity.edu")` to `_COMMIT_TRAILER` exempts a
+        REAL-LOOKING PERSON ADDRESS under `packages/` with **every leg in
+        this module green**, and so does `("evidence/",
+        b"careers@anthropic.com")`. Three other rows it tried do red — but
+        only because they collide with the probe pairs L2 and L4 happen to
+        use, which is accident, not coverage.
+
+        **AND THE ROUTE IN WAS THIS PIN'S OWN STATED VIRTUE.** The change
+        that added `_COMMIT_TRAILER` argued that a second pin the founder
+        later rules is *"a data row, not a logic edit"* — which is exactly
+        the property that lets an exemption be widened by a hand that reads
+        this pin as a licence. So the table is pinned to its bytes: a row
+        added, removed or altered REDS here until the same hand changes this
+        assertion too. That is this file's own idiom — *the change is made
+        twice, deliberately, and it shows in the diff* — and it is what the
+        founder's *"one address, under one directory"* means as a machine
+        check rather than as a sentence.
+
+        **ALL THREE TABLES, not the one the door named.** `_SEALED_FOREIGN`
+        and `_VERBATIM_RECORD` carry the identical exposure today; pinning
+        two of three would leave the class open at the row nobody looked at.
+        A NEW pin is not forbidden by this — it is made VISIBLE, which is the
+        whole of what a ruled exemption needs."""
+        self.assertEqual(
+            _SEALED_FOREIGN,
+            {("exchange/sealed-lane/EXAM2_HORIZON.md",
+              b"route-agent-7@example.app")},
+            "`_SEALED_FOREIGN` no longer holds exactly the one pair the "
+            "EXAM 2 waiver covers. If a row was added, say whose ruling "
+            "added it, in the comment above it, and change this assertion "
+            "in the same commit")
+        self.assertEqual(
+            _COMMIT_TRAILER, {("evidence/", b"noreply@anthropic.com")},
+            "`_COMMIT_TRAILER` no longer holds exactly the one row the "
+            "founder ruled on 2026-09-05 — ONE address under ONE tree. A "
+            "row here exempts a person-shaped string from the whole "
+            "person-data scan under whatever prefix it names; it is his to "
+            "rule, and it must show in the diff twice")
+        self.assertEqual(
+            _VERBATIM_RECORD,
+            {("research/FORK_SWEEP_RAW.md",
+              "a28583fa6bb7d64371561ad4c4d8beef22b78b808ea89665d4cc01aee6a4105d")},
+            "`_VERBATIM_RECORD` no longer holds exactly the one digest the "
+            "verbatim-record carve-out covers. Same rule as its two "
+            "siblings: a row is a ruling, and a ruling shows in the diff")
+
+    def test_the_EMAIL_scan_is_NOT_VACUOUS_AND_THE_PIN_DID_NOT_SWALLOW_IT(self):
+        """**THE EMAIL HALF NEVER HAD THE LEG ITS TELEPHONE SIBLING HAS**,
+        and an exemption is exactly the change that makes the absence
+        matter. A door proved the telephone half entirely vacuous once —
+        zero matches across 60 files — and nothing in this file would have
+        said a word if the email half went the same way. An
+        `_exempt_email` that returned True for everything leaves every
+        other assertion here GREEN and the person-data scan dead.
+
+        Two floors, no number typed, no slack in either: the pattern must
+        find SOMETHING on this tree, and something it finds must still be
+        answered by the REGISTER rather than by a pin. A count with slack in
+        it is the instrument this file has retired four times over."""
+        seen = by_register = 0
+        for path in _files():
+            rel = path.relative_to(ROOT).as_posix()
+            for hit in _EMAIL.findall(path.read_bytes()):
+                seen += 1
+                # **~~`seen - exempted > 0`~~ — RETIRED THE DAY IT WAS
+                # WRITTEN.** A door read the prose beside it (*"answered by
+                # the REGISTER rather than by a pin"*) against the code and
+                # found a REFUSED hit satisfies that subtraction just as
+                # well: with `registered_email` answering nothing, 52 files
+                # became refused and the leg still held. The main assertion
+                # reds loudly there, so nothing hid — but a leg that says
+                # REGISTER and computes NOT-A-PIN is the prose-vs-code gap
+                # this module is a monument to. It now counts the thing it
+                # names.
+                if _registered_email(hit) and not _exempt_email(rel, hit):
+                    by_register += 1
+        self.assertGreater(seen, 0,
+                           "the EMAIL pattern matches NOTHING in this repo "
+                           "— it is vacuous, not clean, and the register "
+                           "assertions above are asserting about nobody")
+        self.assertGreater(by_register, 0,
+                           "NOT ONE email hit on this tree is answered by "
+                           "the fictional REGISTER: either the pins have "
+                           "swallowed the scan or the register predicate "
+                           "has stopped answering, and the assertions above "
+                           "are green about nobody")
 
     def test_a_PLANTED_violation_is_caught(self):
         """And that it would actually fire. Asserting a clean tree is

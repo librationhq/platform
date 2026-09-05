@@ -1,0 +1,75 @@
+arc 4a of the back half: operator attestation, the verification floor, carries a card to verified_resolved
+
+The first act in this tree that moves a card past work_done. A named
+operator, on a card at (active, work_done), records an attestation:
+packages/spine/verification.py::attest_verification, reached through
+POST /cards/{card_id}/attest-verification in console_api.py, guarded to a
+named seat by require_operator exactly as its siblings are; the actor is the
+session's operator handle and nobody the body could name. In one transaction,
+card lock FOR UPDATE first: the reason_code is validated against the six
+reason rows of spine.verification_params under verification-map/v0 (read as
+data, never a Python literal; a seventh row inserted in a test is accepted);
+the card's leaf is read from its newest claim.ratified or claim.reratified
+seal in spine.event_staging; the leaf's default_class is read from
+spine.verification_map, and a leaf with no row (unknown) is refused; a mapped
+class that is not operator_attestation is a WEAKENING and is refused without
+a typed override_reason, else recorded as override{old, new, actor, reason,
+evidence}; verification.class_selected is sealed, then
+commit_action(resolve_verified, expect_base=active, expect_resolve=work_done)
+stages verification.confirmed from the model's own REFINEMENT. Evidence is
+sealed as typed; blank or invisible-only evidence is refused at the route and
+the store. This is the first reader of either map table and the first
+producer of any verification.* literal.
+
+Both new words are seated HUMAN in store/fold.py::HUMAN_ACT_LITERALS on
+claim.ratified's precedent (HUMAN until a machine producer exists): the door
+drove that, unseated, an _actor-less staging of either word folded as a
+system_job act, unattributed, for the deed that ends a card's work. D-058's
+machine halves (a ride-back promoted to a sample; a sample confirmed on the
+completion floor) are arcs 4b/4c, which re-seat with their producer and
+evidence. tests/test_human_act_actor.py classifies both words HUMAN, with
+the maker's MIXED reasoning struck and amended in place, and witnesses that
+an unattributed staging of either word is quarantined by the fold.
+
+Ten tests in tests/test_verification.py: the RED witness (a card at
+work_done could not reach verified_resolved on HEAD), the six ratified
+guards, the CMMS-closed-alone case (arc 3's work_done stays work_done without
+this act, driven on the real road), the route guard, an in-flight notice not
+blocking the edge, the tuple guard's own leg (an off-tuple card with no
+ratification receives the tuple sentence, which the door drove the CAS alone
+would not say), and the blank-actor guard at the store. Each guard was
+sabotaged once and failed its test. The console_api.py header's route count
+is re-measured 22 to 23. tests/test_console_holds.py's docstring and
+workorder/store.py::record_poll's docstring are struck-and-amended:
+resolve_verified now has a caller. No console button: lexicon.ts maps every
+event:verification.* to null and a button needs founder-seated sentences.
+
+Disclosed as unenforced, at the site: never-the-default-where-a-person-can-be-
+asked cannot be enforced until the ride-back send exists (arc 4b, waiting on
+F-009); the two-evidence-legs rule for safety-adjacent or contractor assets
+is not marked by the map and rests on the operator; floor-1 scrutiny for a
+weakening reuses the §5.2 override shape (named human, typed reason, old and
+new recorded) and claims nothing more; a card with no ratification seal (a
+machine-routed card) is refused with its own sentence. The door drove that
+such a card reaches work_done on the live path and then has no lawful exit,
+the F-007 shape; that is the founder's fork, F-010, filed at this arc's
+records landing and built neither way here.
+
+Doored twice by an independent agent on worker 257. The first pass returned
+SAFE TO LAND with four corrections (the tuple guard's witness, the blank-
+actor witness, the record_poll docstring, the HUMAN seating); the maker
+applied exactly those in its one resume; the second pass returned SAFE TO
+LAND on the new bytes: each correction has a witness that goes red under its
+mutant, the seating drives as claim.ratified's precedent drives (an
+unattributed staging quarantined, an explicit system_job actor folded
+faithfully), a blank actor is impossible through the route (0092's handle
+CHECK) so that witness guards non-route callers only, and 169 tests across
+seven suites pass as the runner printed them. The door also found the tuple
+guard's mutant surviving the original nine tests, the two words absent from
+the fold's human-act set, the map rows by class (18 affected_sample, 6
+operator_attestation, 12 reporter_ride_back over 36 rows), the route table
+40 against 39, and no diff off the arc's path in an 18-scenario legacy probe
+of its own design; those figures are the door's, per its report.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

@@ -1,0 +1,10 @@
+ledger: arc 1 of the back half landed; F-007 opened
+
+Append-at-top banner to fix_plan.md recording that resolve_ack gained its first
+production caller (PR 82, fc5d53b), the lock-order deadlock the door found and
+cured before landing, the F-007 fork now on the founder's desk with its driven
+consequence, the cosmetic 409-detail polish docketed for arc 2, and the next
+transition. The prior Now pointer is superseded, not erased.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

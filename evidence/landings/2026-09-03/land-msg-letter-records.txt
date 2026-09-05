@@ -1,0 +1,28 @@
+records: the founder's letter enters the book; the interview's memos, the worst-case cases and rulings 15 to 30 land
+
+The letter interview of Book I, conducted in chat on the founder's rulings
+8 and 13 of 2026-09-03, is complete: sixteen questions, six unanswered by
+his choice, one in his own words, nine drafts he adopted verbatim, each
+marked. On his ruling 29 the assembled letter enters
+crucible/THE_FOUNDERS_LETTER.md exactly as it returned for his hand, and
+the manifest's row for it is amended from not-yet-written to written (one
+line). Into exchange/: RULINGS_2026-09-03.md (thirty rulings, sixteen of
+them this sitting); HONESTY_AT_THE_FRONTIER_2026-09-03.md (C2's research:
+the soul-check by that name is the demo's lint, the platform typed the law
+four layers deep with no single instrument; the mind's honesties are
+checked by the paid tranche alone; the recommendation he ruled and eleven
+forks); THE_WORST_CASE_CORPUS_2026-09-03.md with
+worst-case-cases-2026-09-03/ (twelve files, 97 draft cases adopted as v0
+with 14 held for his ruling and 11 for a word; the gap table; twelve
+forks); D1_EVIDENCE_2026-09-03.md (seventy rows of his rulings tagged by
+nine markers of his own uncertainty); AUTONOMY_BY_PRESENCE_2026-09-03.md
+(the C3 memo he ruled as the direction); LETTER_FORKS_2026-09-03.md (the
+fourteen forks the letter opened); letter-drafts-2026-09-03/ (the answers
+as recorded, four drafts with their footing, three research briefs).
+Records only: no code, no test, no sealed path, nothing of his touched;
+fix_plan.md one append-at-top banner; the manifest one row. The hand's
+errors of the sitting are named in the banner. The stamp is next, on his
+word, on the boot the freeze remainder cured (PR #__PR__, __SHA__).
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP

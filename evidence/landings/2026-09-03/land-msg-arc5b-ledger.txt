@@ -1,0 +1,30 @@
+ledger: the founder's twenty-two rulings of 2026-09-02 recorded; arc 5b of the back half landed; F-011's migration credit amended
+
+Five records files, re-landed twice: a records door refused the first draft
+for overstating his desk and leaving three residues unasked (two were asked
+and are ruled here; Q14's widening once the pin is re-authored was not asked
+and stays his), and a second door refused the second draft for counting
+those residues as two and for a headline count reproducible from nowhere;
+both cured. fix_plan.md: two append-at-top banners, the first recording the
+founder's twenty-two rulings of 2026-09-02, asked in six rounds and each
+taken on its first recommendation (F-007, F-008, F-009, F-010 and F-011 all
+ruled A, F-010's backfill residue ruled neither-now and made provable; the
+next lane the front door; the wire rehearsed pre-provider; Q9 through Q14
+ruled, Q10's sharper fork ruled derive everything, Q14's later widening
+deferred, not asked, his; D-02, E10.6, the console lane, HELP, ruling 2's
+freeze and the seating act disposed; what stays his named, his ruling on the
+timing of his own facts counted as the twenty-second), the second recording
+that a declaration revoked during a quiet-hours hold now withholds at
+release (PR 94, 1452382) and that the roster-moved corner has its witness.
+FORKS.md: F-007, F-008, F-009, F-010 and F-011 marked RULED 2026-09-02 with
+a ruling paragraph beneath each in the founder's name; the header moving to
+no open forks and eleven ruled; F-011's four spans crediting 0070/0073 for
+the address freeze struck and amended to 0071-0073. FORK_INVENTORY.md: the
+five clauses marked RULED. The questions file of 2026-08-30: a ruling
+paragraph appended at the end of each of Q9 through Q14, each disclosing
+that its lane declined to recommend. The blind investigation record: an
+addendum section naming the rulings and where each stands. Prior pointer
+superseded, not erased.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP
