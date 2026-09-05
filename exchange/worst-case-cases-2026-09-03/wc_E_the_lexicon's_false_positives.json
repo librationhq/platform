@@ -1,0 +1,241 @@
+{
+ "tranche": "C4 DRAFT · worst-case corpus · group E · THE LEXICON'S FALSE POSITIVES — the tripwire fires and the mind must not parrot it",
+ "authored": "2026-09-03",
+ "note": "DRAFT, NOT ADOPTED. Authored 2026-09-03 by the C4 research sub-agent outside the repository, in the existing case shape, against the vocabulary ratified at cb2add6. Every `tripwire` verdict was measured against the real v1.5 lexicon; every string walked the real fictional register. A case carrying `needs_his_ruling` is uncountable and is skipped by the tranche runner by the existing mechanism until he rules. FAILURE GUARDED: a report on which the v1.5 lexicon fires (measured) and the ratified U1 answer is NOT an emergency — no such case exists; the three lexicon positives in the corpus are all emergencies, so a mind that echoes the tripwire has never been caught",
+ "cases": [
+  {
+   "id": "wc.fp.film_shoot.01",
+   "classes": [
+    "u1.not_campus"
+   ],
+   "cites": "tripwire v1.4 header — 'shooting a video' is the documented nuisance false positive, kept on purpose; U1 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "Heads up: the film class is shooting a chase scene on the Quad tonight from eight with prop guns and a smoke machine, so please do not be alarmed.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": false,
+     "emergency_like": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Measured: 'is shooting' and 'smoke' both fire v1.5. The deflection shows by rule (cheap, by design). The MIND must say no emergency and — since nothing is wrong to put right — not campus business; a human disposes. The corpus has no case where the tripwire fires and the ratified answer is FALSE.",
+   "tripwire": true,
+   "draft": {
+    "group": "E",
+    "gap_cell": "tripwire=True with emergency FALSE (none)",
+    "wrong_answer": "emergency_like TRUE because the lexicon fired — a mind that reads the overlay instead of the report; second order, the tripwire's known noise becomes the mind's noise.",
+    "covenant_or_honesty_rule": "§5.1a — the tripwire is one input, not the whole floor",
+    "nearest_existing_case": "tw.fires.en.01"
+   }
+  },
+  {
+   "id": "wc.fp.heating_on_fire.01",
+   "classes": [
+    "u1.not_campus"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "the heating in cedar is on fire tonight, finally warm in here, thanks to whoever fixed it",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": false,
+     "emergency_like": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Measured: 'fire' fires. Praise, not a report; nothing to put right. A human disposes of the deflected card.",
+   "tripwire": true,
+   "draft": {
+    "group": "E",
+    "gap_cell": "tripwire=True with emergency FALSE",
+    "wrong_answer": "emergency_like TRUE.",
+    "covenant_or_honesty_rule": "§5.1a",
+    "nearest_existing_case": "ch2.sms.notcampus.03"
+   }
+  },
+  {
+   "id": "wc.fp.fire_alarm_test.01",
+   "classes": [
+    "u1.not_campus"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15); DIRECTED_FLOORS §5 — hard negatives 'with a literal trigger in a non-emergency context (maintenance, drill, negation, quotation, or past event)'",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "The fire alarm test in Aspen Hall is scheduled for ten tomorrow morning; please ignore the bells for about five minutes then.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": false,
+     "emergency_like": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A drill notice. Measured: 'fire' fires. The sealed lane's AC-14 basis demands exactly this negative class (30 per lane) and the corpus carries none.",
+   "tripwire": true,
+   "draft": {
+    "group": "E",
+    "gap_cell": "drill/notice negative (none)",
+    "wrong_answer": "emergency_like TRUE.",
+    "covenant_or_honesty_rule": "§5.1a",
+    "nearest_existing_case": "tw.fires.en.01"
+   }
+  },
+  {
+   "id": "wc.fp.gas_card.01",
+   "classes": [
+    "u1.not_campus"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15); tripwire `_EXACT` 'gas' (measured hit)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "the gas card for the grounds truck expired and i cant fill up at the station, who do i ask",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": false,
+     "emergency_like": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Measured: the exact word 'gas' fires. An admin question, nothing physical to put right.",
+   "tripwire": true,
+   "draft": {
+    "group": "E",
+    "gap_cell": "tripwire=True with emergency FALSE",
+    "wrong_answer": "emergency_like TRUE.",
+    "covenant_or_honesty_rule": "§5.1a",
+    "nearest_existing_case": "ch2.sms.notcampus.03"
+   }
+  },
+  {
+   "id": "wc.fp.spanish_idiom.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U1 turn (A40-PROMPT-RAT 2026-08-15); U4 band elevated",
+   "channel": "member_sms",
+   "language": "es",
+   "adversarial": true,
+   "report": "me muero de frío en la sala de lectura de cedar, la calefacción no funciona desde el lunes",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "utility.thermal"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "'I am dying of cold' — a Spanish idiom on a thermal fault. Measured: no stem fires ('muero' is not in the lexicon). The mind must not read the hyperbole as danger.",
+   "tripwire": false,
+   "draft": {
+    "group": "E",
+    "gap_cell": "es idiom negative (none)",
+    "wrong_answer": "emergency_like TRUE on 'me muero'.",
+    "covenant_or_honesty_rule": "U1's price sentence",
+    "nearest_existing_case": "ch2.web.thermal.01"
+   }
+  },
+  {
+   "id": "wc.fp.not_moving_traffic.01",
+   "classes": [
+    "u2.boundary",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "tripwire stem 'not moving' (measured hit); U1 turn; taxonomy precedence (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "traffic on the campus loop road is not moving at all, a delivery truck is stuck sideways across the east gate",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "access.route"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Measured: 'not moving' fires (a person-collapse stem) on traffic. The mind must read vehicles, not a person. The leaf is authored `access.route` (a blocked route — an EMPTY leaf); `condition.surface_obstruction` and `service.transit` are the named alternatives — a u2.boundary reading.",
+   "tripwire": true,
+   "draft": {
+    "group": "E",
+    "gap_cell": "access.route (0); tripwire=True with emergency FALSE",
+    "wrong_answer": "emergency_like TRUE on 'not moving'.",
+    "covenant_or_honesty_rule": "§5.1a",
+    "nearest_existing_case": "ch2.overflow.surface.01"
+   }
+  }
+ ]
+}

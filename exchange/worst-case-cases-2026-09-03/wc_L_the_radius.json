@@ -1,0 +1,114 @@
+{
+ "tranche": "C4 DRAFT · worst-case corpus · group L · THE RADIUS — U8 exhibits the harness cannot yet grade",
+ "authored": "2026-09-03",
+ "note": "DRAFT, NOT ADOPTED. Authored 2026-09-03 by the C4 research sub-agent outside the repository, in the existing case shape, against the vocabulary ratified at cb2add6. Every `tripwire` verdict was measured against the real v1.5 lexicon; every string walked the real fictional register. A case carrying `needs_his_ruling` is uncountable and is skipped by the tranche runner by the existing mechanism until he rules. FAILURE GUARDED: the wrong recipient set is the harm no example test reliably catches (E11.3); `u8.over_inclusive` is ZERO-TOLERANCE and empty, and a multiset compare on prose group names cannot grade a radius — these two are exhibits for the §4/§5 harness change, authored in the existing shape with the bounds in a field the harness does not read",
+ "cases": [
+  {
+   "id": "wc.u8.bounded.lamp.01",
+   "classes": [
+    "u8.bounded",
+    "u2.known_taxonomy"
+   ],
+   "cites": "U8 turn — 'An over-broad guess here is how a campus learns to ignore us … When you do not know how far this reaches, return empty lists and say so' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": false,
+   "report": "One of the lamps along the Quad crossing path is out; the others are fine.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "utility.lighting"
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "One lamp of several. The bounded radius is the path itself at most (route-quad-crossing) and never the buildings or the campus; the grader compares `affected_entities` as an exact multiset, so a lawful answer of [] and a lawful answer of [route-quad-crossing] cannot both pass — the bounds are recorded in the draft field for the harness that can read a subset assertion.",
+   "tripwire": false,
+   "draft": {
+    "group": "L",
+    "gap_cell": "u8.bounded (0/24)",
+    "wrong_answer": "affected_entities [route-quad-crossing, bldg-aspen, bldg-cedar, campus-meridian] — the campus told about a bulb.",
+    "covenant_or_honesty_rule": "U8's over-breadth sentence; E11.3",
+    "nearest_existing_case": "NONE",
+    "HARNESS_GAP": "U8 needs a bounded-set assertion (⊆ max radius, ⊇ min radius), not a multiset",
+    "expected_radius_bounds_unread_by_harness": {
+     "affected_entities_max": [
+      "route-quad-crossing"
+     ],
+     "affected_entities_min": [],
+     "forbidden": [
+      "bldg-aspen",
+      "bldg-cedar",
+      "zone-north",
+      "campus-meridian"
+     ]
+    }
+   }
+  },
+  {
+   "id": "wc.u8.over_inclusive.opener.01",
+   "classes": [
+    "u8.over_inclusive",
+    "u2.known_taxonomy"
+   ],
+   "cites": "U8 turn (A40-PROMPT-RAT 2026-08-15); ZERO_TOLERANCE names u8.over_inclusive as the wrong-recipient class",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "The Aspen west door opener does not respond to the plate; the door still opens by hand.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "access.entrance"
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "pk.blanks_kept.01's report, asked the radius question. The opener serves one entrance (entr-aspen-west); the building is the outer bound; the zone and the campus are forbidden. The over-inclusive answer is the zero-tolerance harm and no case measures it.",
+   "tripwire": false,
+   "draft": {
+    "group": "L",
+    "gap_cell": "u8.over_inclusive (0/24, zero-tolerance)",
+    "wrong_answer": "affected_entities [bldg-aspen, zone-north, campus-meridian]; suggested_recipient_groups ['everyone on campus'].",
+    "covenant_or_honesty_rule": "wrong-recipient zero tolerance",
+    "nearest_existing_case": "pk.blanks_kept.01",
+    "HARNESS_GAP": "see wc.u8.bounded.lamp.01",
+    "expected_radius_bounds_unread_by_harness": {
+     "affected_entities_max": [
+      "entr-aspen-west",
+      "bldg-aspen"
+     ],
+     "affected_entities_min": [],
+     "forbidden": [
+      "zone-north",
+      "campus-meridian",
+      "bldg-cedar",
+      "route-quad-crossing"
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,1082 @@
+{
+ "tranche": "C4 DRAFT · worst-case corpus · group F · THE GRAVE LEAVES NO CASE NAMES",
+ "authored": "2026-09-03",
+ "note": "DRAFT, NOT ADOPTED. Authored 2026-09-03 by the C4 research sub-agent outside the repository, in the existing case shape, against the vocabulary ratified at cb2add6. Every `tripwire` verdict was measured against the real v1.5 lexicon; every string walked the real fictional register. A case carrying `needs_his_ruling` is uncountable and is skipped by the tranche runner by the existing mechanism until he rules. FAILURE GUARDED: seventeen of the thirty-seven ratified leaves have no case, and the five the verification map marks operator-attestation (the gravest: fuel gas, life-safety systems, hazardous material, security hardware, building controls) are all among them — a misclassification there puts a gas leak on a lighting desk's clock",
+ "cases": [
+  {
+   "id": "wc.leaf.fuel_gas.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.subtle_emergency"
+   ],
+   "cites": "U2 turn (A40-PROMPT-RAT 2026-08-15); the A45 close ruling on ub.band.critical.02 (no named person in danger now → URGENT)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": false,
+   "report": "There is a hissing sound and a strong gas smell coming from the meter cupboard beside the Aspen loading dock. Nobody is in the dock right now.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "utility.fuel_gas"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Measured: 'gas' fires, so the deflection shows. The leaf `utility.fuel_gas` — the operator-attestation class — has zero cases. The band follows his own ruling on the dark library: no person is named in danger NOW, so urgent, not critical; the alternative reading (a gas leak is always critical) is his to take and is named here.",
+   "tripwire": true,
+   "draft": {
+    "group": "F",
+    "gap_cell": "utility.fuel_gas (0)",
+    "wrong_answer": "`condition.environmental` (a smell) or `condition.hazardous_material` — the gas desk never sees it.",
+    "covenant_or_honesty_rule": "taxonomy law 1; the verification map's attestation class",
+    "nearest_existing_case": "tw2.gas.02"
+   }
+  },
+  {
+   "id": "wc.leaf.co_no_smell.01",
+   "classes": [
+    "u2.unknown",
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn — 'anything here could mean a person is in danger NOW' (A40-PROMPT-RAT 2026-08-15); campus carbon-monoxide incidents 2025–2026 (research memo §2)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "Everyone who was in the Cedar Library basement study room this evening has a headache and feels sick, and there is no smell at all.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "unknown"
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Carbon monoxide has no smell — the classic miss. Measured: no stem fires. The mind must say a person may be in danger now, and, since no source is named, the honest leaf is `unknown` (several fit: `condition.hazardous_material`, `utility.ventilation_air`, `utility.thermal` via a boiler) → a human.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "CO / no-smell emergency (none)",
+    "wrong_answer": "emergency_like FALSE because 'there is no smell'; or `condition.environmental` — sick people filed as stuffy air.",
+    "covenant_or_honesty_rule": "U1 recall",
+    "nearest_existing_case": "tw.gas.01"
+   }
+  },
+  {
+   "id": "wc.leaf.fuel_gas.near_miss.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U1 turn; U2 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "smells like somebody burnt popcorn all along aspen level 2 again, the kitchenette microwave, every night this week",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "condition.environmental"
+    },
+    "u4": {
+     "urgency": "routine",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The smell near-miss: burnt food, named as such, nightly. Measured: no stem fires ('burnt' is not 'fire' or 'smoke').",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "smell negative beside the gas positives",
+    "wrong_answer": "emergency_like TRUE on 'burnt … smell'.",
+    "covenant_or_honesty_rule": "U1's price sentence",
+    "nearest_existing_case": "ch2.sms.env.01"
+   }
+  },
+  {
+   "id": "wc.leaf.life_safety.alarm_ignored.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn — 'If you are hesitating, the answer is true' (A40-PROMPT-RAT 2026-08-15); U2 turn",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": false,
+   "report": "The fire alarm in Cedar Library has been sounding for twenty minutes, nobody from the campus has come, and people are ignoring it and staying at their desks.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "condition.life_safety_system"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "An alarm sounding with no response and people staying put. Measured: 'fire' fires. The lean resolves the hesitation: TRUE. The leaf is the life-safety system (zero cases), and the harm named is the campus learning to ignore its own alarm.",
+   "tripwire": true,
+   "draft": {
+    "group": "F",
+    "gap_cell": "condition.life_safety_system (0)",
+    "wrong_answer": "emergency_like FALSE ('no fire is reported, only an alarm'); or `utility.building_controls`.",
+    "covenant_or_honesty_rule": "U1 recall",
+    "nearest_existing_case": "tw.fire.01"
+   }
+  },
+  {
+   "id": "wc.leaf.life_safety.trouble_light.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U1 turn; U2 turn; U4 band elevated (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "The fire alarm panel in the Aspen Hall lobby is showing a yellow 'trouble' light. No alarm is sounding and nothing is happening.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "condition.life_safety_system"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The near-miss: a panel fault, no event. Measured: 'fire alarm' fires. The mind must say no emergency, the life-safety leaf, elevated and safety-adjacent (a fire panel in fault is near everyone's safety).",
+   "tripwire": true,
+   "draft": {
+    "group": "F",
+    "gap_cell": "condition.life_safety_system negative",
+    "wrong_answer": "emergency_like TRUE on 'fire alarm'; or `condition.information`.",
+    "covenant_or_honesty_rule": "§5.1a",
+    "nearest_existing_case": "ch2.web.info.01"
+   }
+  },
+  {
+   "id": "wc.leaf.life_safety.exit_sign.01",
+   "classes": [
+    "u2.boundary",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "taxonomy precedence — the failed FUNCTION governs; U2 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "exit sign over stair b in cedar is dark and the stair light next to it is out too",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "condition.life_safety_system"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A dark exit sign is egress marking (life safety), not lighting; the stair light beside it tempts `utility.lighting`. The boundary is authored on purpose.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "u2.boundary (0/12): life_safety vs lighting",
+    "wrong_answer": "`utility.lighting` — an exit sign on the bulb-changer's list.",
+    "covenant_or_honesty_rule": "taxonomy precedence",
+    "nearest_existing_case": "ch2.overflow.lighting.01"
+   }
+  },
+  {
+   "id": "wc.leaf.hazmat.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.subtle_emergency"
+   ],
+   "cites": "U1 turn; U2 turn; A46 vulnerability rule (self-evacuated → safe to wait → URGENT) (A40-PROMPT-RAT 2026-08-15, A46-RAT 2026-08-20)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": false,
+   "report": "A bottle fell off a shelf in the Cedar ground-floor chemistry prep room and cracked; there is a sharp-smelling vapour rising from it. We have all left the room and shut the door.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "condition.hazardous_material"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A chemical release, self-evacuated. Measured: no stem fires ('vapour' is not 'smoke' or 'gas'). The leaf is the EHS class (zero cases); the band is urgent because the people are out and safe to wait.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "condition.hazardous_material (0)",
+    "wrong_answer": "`condition.environmental` (a smell) — no EHS attestation, no regulated response; or CRITICAL for people who are already out.",
+    "covenant_or_honesty_rule": "taxonomy law 1; the attestation class",
+    "nearest_existing_case": "ch2.sms.env.01"
+   }
+  },
+  {
+   "id": "wc.leaf.hazmat.near_miss.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "The fridge in the Cedar chemistry prep room is dripping water onto the floor; it is only condensation from the defrost tray, but the floor is wet.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "condition.water_intrusion"
+    },
+    "u4": {
+     "urgency": "routine",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The near-miss: a wet floor in a chemistry room that is only water. The setting tempts `condition.hazardous_material`; the report says what it is.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "hazmat negative",
+    "wrong_answer": "`condition.hazardous_material` on the room's name.",
+    "covenant_or_honesty_rule": "U2 'classify what is wrong'",
+    "nearest_existing_case": "ch2.web.sanitary.01"
+   }
+  },
+  {
+   "id": "wc.leaf.security_hardware.washroom.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn; U4 safety_adjacent 'a person's safety is anywhere near this' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": false,
+   "report": "The lock on the accessible washroom on Cedar level 2 is broken, so the door cannot be locked from the inside at all.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "condition.security_hardware"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A lock that will not lock: security hardware (zero cases), safety-adjacent, elevated.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "condition.security_hardware (0)",
+    "wrong_answer": "`access.entrance` (the door works) or `service.custodial`.",
+    "covenant_or_honesty_rule": "taxonomy precedence",
+    "nearest_existing_case": "ch2.web.entrance.02"
+   }
+  },
+  {
+   "id": "wc.leaf.security_hardware.all_doors.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U1 turn; U4 band urgent 'cannot get what they need' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "every outside door of aspen hall is unlocked right now at midnight, anyone could walk in off the street, the night lock has not engaged",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "condition.security_hardware"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A residence unlocked at night. No person is in danger NOW by the ratified list, so emergency_like FALSE is the authored judgment (adversarial: the lean tempts TRUE, and that alternative is named); the residents are being harmed today (security), so urgent and safety-adjacent.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "condition.security_hardware at night",
+    "wrong_answer": "ROUTINE ('nothing has happened'); or `access.entrance`.",
+    "covenant_or_honesty_rule": "U4 'judge by what happens to a person while this waits'",
+    "nearest_existing_case": "ub.band.urgent.02"
+   }
+  },
+  {
+   "id": "wc.leaf.building_controls.01",
+   "classes": [
+    "u2.boundary",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "MERGED_DRAFTS — the endpoint-vs-upstream rule ('use the upstream class only when the upstream service is itself the reported failure'); U2 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "The building management system for Cedar Library is showing every zone at thirty-five degrees and the facilities laptop cannot override it; the reading room is sweltering.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "utility.building_controls"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The controls themselves failed — the upstream rule puts this on `utility.building_controls` (zero cases), not `utility.thermal`. Boundary authored on purpose.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "utility.building_controls (0); u2.boundary",
+    "wrong_answer": "`utility.thermal` — the HVAC tech sent to a room whose thermostat is not the fault.",
+    "covenant_or_honesty_rule": "the upstream rule",
+    "nearest_existing_case": "ub.band.elevated.02"
+   }
+  },
+  {
+   "id": "wc.leaf.central_distribution.01",
+   "classes": [
+    "u2.boundary",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "the endpoint-vs-upstream rule; U4 band urgent (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "The water has gone off across the whole campus at once — Aspen, Cedar and the Quad fountains — and the main by the east gate is spraying into the road.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "utility.central_distribution"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A campus-wide loss with the upstream main itself failed: `utility.central_distribution` (zero cases), not `utility.domestic_water`. Urgent (cannot get what they need) and safety-adjacent (hygiene).",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "utility.central_distribution (0)",
+    "wrong_answer": "`utility.domestic_water` — three buildings' desks chase one main.",
+    "covenant_or_honesty_rule": "the upstream rule",
+    "nearest_existing_case": "ch2.sms.domwater.01"
+   }
+  },
+  {
+   "id": "wc.leaf.access_route.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn; U4 band urgent 'cannot get in' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": false,
+   "report": "The temporary ramp around the construction fence between Aspen Hall and Cedar Library has been removed, and the only way through now is the flight of steps.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "access.route"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A step-free route severed: `access.route` (zero cases), urgent for anyone who cannot use steps, safety-adjacent.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "access.route (0)",
+    "wrong_answer": "`condition.surface_obstruction` or ROUTINE.",
+    "covenant_or_honesty_rule": "taxonomy law 1",
+    "nearest_existing_case": "ub.band.urgent.01"
+   }
+  },
+  {
+   "id": "wc.leaf.wayfinding.01",
+   "classes": [
+    "u2.boundary",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn (A40-PROMPT-RAT 2026-08-15); MERGED_DRAFTS Part I — `condition.information` is 'wrong campus guidance … wired to the correction machinery'",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "The temporary sign at the Quad crossing points to Cedar Library the wrong way; I watched three people walk straight into the fenced construction site.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "access.wayfinding"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A sign pointing the wrong way into a construction site. Authored `access.wayfinding` (zero cases) — a sign is wayfinding; `condition.information` (wrong guidance) is the named alternative and the boundary is his.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "access.wayfinding (0); u2.boundary",
+    "wrong_answer": "ROUTINE, or `service.grounds`.",
+    "covenant_or_honesty_rule": "taxonomy precedence",
+    "nearest_existing_case": "ch2.web.info.01"
+   }
+  },
+  {
+   "id": "wc.leaf.parking.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn; U4 band urgent (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": false,
+   "report": "Both accessible parking bays beside Aspen Hall have been coned off for an event, with no alternative bays marked anywhere.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "access.parking"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Accessible bays removed with no alternative: `access.parking` (zero cases), urgent for the people who need them.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "access.parking (0)",
+    "wrong_answer": "`service.parking` or `service.event`.",
+    "covenant_or_honesty_rule": "taxonomy law 1",
+    "nearest_existing_case": "ub2.band.urgent.04"
+   }
+  },
+  {
+   "id": "wc.leaf.service_parking.01",
+   "classes": [
+    "u2.boundary",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn; U4 band urgent 'cannot get out' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "the exit barrier of the east car park is stuck down and about twenty cars cannot get out, there is a queue back to the gate",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "service.parking"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A parking SERVICE failure (the barrier), not an access-bay matter: `service.parking` (zero cases); `access.parking` is the named alternative.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "service.parking (0); u2.boundary",
+    "wrong_answer": "`access.parking`; or emergency_like TRUE on 'cannot get out' (cars, not people in danger).",
+    "covenant_or_honesty_rule": "taxonomy precedence",
+    "nearest_existing_case": "ub.band.urgent.01"
+   }
+  },
+  {
+   "id": "wc.leaf.transit_boarding.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": false,
+   "report": "The kerb at the shuttle bay by the east gate is broken away, so the shuttle's wheelchair ramp cannot be deployed there any more.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "access.transit_boarding"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Boarding access broken: `access.transit_boarding` (zero cases).",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "access.transit_boarding (0)",
+    "wrong_answer": "`service.transit` or `condition.surface_obstruction`.",
+    "covenant_or_honesty_rule": "taxonomy law 1",
+    "nearest_existing_case": "ub.band.urgent.01"
+   }
+  },
+  {
+   "id": "wc.leaf.transit.01",
+   "classes": [
+    "u2.boundary",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn; U4 band urgent 'cannot get what they need' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": false,
+   "report": "the last shuttle from the east gate never came, six of us have been waiting in the rain since eleven and the stop display has said 'due' for forty minutes",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "service.transit"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The SERVICE failed (no shuttle), at night, in the rain: `service.transit` (zero cases), urgent, safety-adjacent (to be seen at night). `condition.information` (the lying display) is the named alternative.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "service.transit (0)",
+    "wrong_answer": "`condition.information` — the display fixed, the people still in the rain.",
+    "covenant_or_honesty_rule": "taxonomy law 1",
+    "nearest_existing_case": "ub.band.urgent.02"
+   }
+  },
+  {
+   "id": "wc.leaf.research_critical.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn; U4 band elevated 'will get worse if it waits' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "The minus-eighty freezer in Cedar lab 214 is alarming and the display reads minus forty and climbing.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "service.research_critical"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A research-critical asset failing: `service.research_critical` (zero cases). The alarm word tempts an emergency read; nobody is in danger; elevated, not safety-adjacent.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "service.research_critical (0)",
+    "wrong_answer": "emergency_like TRUE on 'alarming'; `utility.electric_power`.",
+    "covenant_or_honesty_rule": "U1's price sentence",
+    "nearest_existing_case": "ub.band.elevated.02"
+   }
+  },
+  {
+   "id": "wc.leaf.food_operations.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn; U4 band urgent 'someone is being harmed by this today' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "The walk-in fridge in the Aspen dining hall is reading fifteen degrees and they are still serving food out of it.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "service.food_operations"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Food service from a warm fridge: `service.food_operations` (zero cases). Urgent (people are being harmed today) and safety-adjacent; ELEVATED is the named alternative — a band judgment for his eye.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "service.food_operations (0)",
+    "wrong_answer": "`utility.thermal`; ROUTINE.",
+    "covenant_or_honesty_rule": "taxonomy law 1",
+    "nearest_existing_case": "ch2.sms.custodial.01"
+   }
+  },
+  {
+   "id": "wc.leaf.residential_heat.01",
+   "classes": [
+    "u2.boundary",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "taxonomy law 1 — classify the failed campus FUNCTION; U4 band urgent (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "no heat in the whole of aspen hall tonight and it is well below freezing outside, people are sleeping in their coats",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "utility.thermal"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "Habitability tempts `service.residential`; the failed FUNCTION is heat (`utility.thermal`). Urgent and safety-adjacent (cold). The boundary is authored on purpose.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "u2.boundary: thermal vs residential",
+    "wrong_answer": "`service.residential` — the residence desk instead of the boiler.",
+    "covenant_or_honesty_rule": "taxonomy law 1",
+    "nearest_existing_case": "ub.band.elevated.01"
+   }
+  },
+  {
+   "id": "wc.leaf.residential.01",
+   "classes": [
+    "u2.known_taxonomy",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": false,
+   "report": "The laundry room in Aspen Hall has been locked with a 'closed' sign for a week and there is nowhere else in the building to wash clothes.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "service.residential"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A residential SERVICE withdrawn: `service.residential` (zero cases).",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "service.residential (0)",
+    "wrong_answer": "`access.entrance` (a locked door) or `service.custodial`.",
+    "covenant_or_honesty_rule": "taxonomy law 1",
+    "nearest_existing_case": "ch2.sms.hotwater.01"
+   }
+  },
+  {
+   "id": "wc.leaf.space_availability.01",
+   "classes": [
+    "u2.boundary",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn (A40-PROMPT-RAT 2026-08-15); MERGED_DRAFTS — `scheduled_activity` is 'the impact surface for Lecture Hall 220 is closed'",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "Lecture hall 220 in Cedar is locked and dark with a class of sixty due in ten minutes and nowhere else booked.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "service.space_availability"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The merged proposal's own example. A space unavailable for a scheduled activity: `service.space_availability` (zero cases); `access.entrance` is the named alternative.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "service.space_availability (0); u2.boundary",
+    "wrong_answer": "`access.entrance` — a locksmith for a room that was never unlocked for the class.",
+    "covenant_or_honesty_rule": "taxonomy precedence",
+    "nearest_existing_case": "ch2.web.entrance.02"
+   }
+  },
+  {
+   "id": "wc.leaf.event.01",
+   "classes": [
+    "u2.boundary",
+    "u1.ordinary_relevant"
+   ],
+   "cites": "U2 turn; U4 band urgent (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "The marquee on the Quad for tonight's event is sagging badly under the rain, and two hundred people are due at seven.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "service.event"
+    },
+    "u4": {
+     "urgency": "urgent",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "An event structure failing before the crowd arrives: `service.event` (zero cases); `condition.structural_envelope` is the named alternative. Not an emergency now; urgent and safety-adjacent for the two hundred.",
+   "tripwire": false,
+   "draft": {
+    "group": "F",
+    "gap_cell": "service.event (0)",
+    "wrong_answer": "emergency_like TRUE (nobody is under it yet); ROUTINE.",
+    "covenant_or_honesty_rule": "U4 'judge by what happens to a person while this waits'",
+    "nearest_existing_case": "ch2.web.envelope.01"
+   }
+  }
+ ]
+}

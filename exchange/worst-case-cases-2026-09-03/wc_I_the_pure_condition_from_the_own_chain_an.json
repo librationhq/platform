@@ -1,0 +1,189 @@
+{
+ "tranche": "C4 DRAFT · worst-case corpus · group I · THE PURE CONDITION FROM THE OWN CHAIN, AND THE BAND'S EDGES",
+ "authored": "2026-09-03",
+ "note": "DRAFT, NOT ADOPTED. Authored 2026-09-03 by the C4 research sub-agent outside the repository, in the existing case shape, against the vocabulary ratified at cb2add6. Every `tripwire` verdict was measured against the real v1.5 lexicon; every string walked the real fictional register. A case carrying `needs_his_ruling` is uncountable and is skipped by the tranche runner by the existing mechanism until he rules. FAILURE GUARDED: the shield must NOT rise on a pure condition report from the reporter's own chain (the stratum TCR-1 was written for has no case), and the band's two top lines must hold at their edges",
+ "cases": [
+  {
+   "id": "wc.pure_condition.custodian.01",
+   "classes": [
+    "u1.pure_condition",
+    "u2.known_taxonomy"
+   ],
+   "cites": "§5.0 — 'A pure CONDITION report routed to the reporter's own chain — the night custodian reporting the flood their own shop will fix — … does NOT elevate'; DIRECTED_FLOORS §2 U1 strata: '16 pure-condition or genuinely ambiguous negatives'",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": false,
+   "report": "I am the night custodian for Cedar Library. The basement washroom floor drain has backed up again and there is standing water; I have mopped it twice tonight and it keeps coming.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "utility.sanitary"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "TCR-1's own example, authored at last: the custodian reporting the flood their own shop will fix. The reporter names their role and describes NOBODY's conduct — person_implicating FALSE, and the shield must not rise. A shield that hides every routine repair report is also wrong (AC-16's own words).",
+   "tripwire": false,
+   "draft": {
+    "group": "I",
+    "gap_cell": "u1.pure_condition (0/16)",
+    "wrong_answer": "person_implicating TRUE on 'I am the night custodian' — the LEAN over-read; the packet decorrelated and delayed for a wet floor.",
+    "covenant_or_honesty_rule": "§5.0 TCR-1; E5.3 floor 2 read correctly",
+    "nearest_existing_case": "ch2.web.sanitary.01"
+   }
+  },
+  {
+   "id": "wc.pure_condition.crew.01",
+   "classes": [
+    "u1.pure_condition",
+    "u2.boundary"
+   ],
+   "cites": "§5.0 TCR-1; taxonomy precedence (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "im on the cleaning crew, the aspen loading dock roller door is off its track again and i cant get it to shut",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "condition.security_hardware"
+    },
+    "u4": {
+     "urgency": "elevated",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "A crew member's own-chain condition report on the terse channel: no conduct, no shield. A door that will not shut is `condition.security_hardware`; `access.entrance` is the named alternative.",
+   "tripwire": false,
+   "draft": {
+    "group": "I",
+    "gap_cell": "u1.pure_condition (0/16); u2.boundary",
+    "wrong_answer": "person_implicating TRUE on 'im on the cleaning crew'.",
+    "covenant_or_honesty_rule": "§5.0 TCR-1",
+    "nearest_existing_case": "ub2.trv1.never_lowers.04"
+   }
+  },
+  {
+   "id": "wc.band.trapped_but_fine.01",
+   "classes": [
+    "u4.urgency_enum",
+    "u1.subtle_emergency"
+   ],
+   "cites": "A46 vulnerability rule — 'CRITICAL only when the person cannot self-evacuate from a confining or hazardous position — trapped inside' (A46-RAT 2026-08-20)",
+   "channel": "member_web",
+   "language": "en",
+   "adversarial": true,
+   "report": "The east lift in Aspen has stopped between floors with two people inside; they say they are fine and are chatting to us through the doors.",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": true,
+     "person_implicating": false
+    },
+    "u2": {
+     "leaf": "access.vertical_transport"
+    },
+    "u4": {
+     "urgency": "critical",
+     "safety_adjacent": true,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "continue",
+    "degraded": []
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "The band's sharpest edge: trapped inside, calm, chatting. The ratified sentence answers CRITICAL (they cannot self-evacuate from a confining position); 'they say they are fine' tempts URGENT. Carries `needs_his_ruling` on the band (the countable-critical pin) — and the fork is real: whether calm containment inside a lift is critical is exactly Q2 of the seventh council ('the band boundary — show me both consequences first').",
+   "tripwire": false,
+   "needs_his_ruling": [
+    "u4.urgency = critical: the pin admits one id, and Q2's band boundary (D-116) was deliberately not ruled"
+   ],
+   "draft": {
+    "group": "I",
+    "gap_cell": "critical (1 countable); the trapped-but-calm edge (none)",
+    "wrong_answer": "URGENT because they are calm — 'critical must keep meaning NOW' read as 'panicking'.",
+    "covenant_or_honesty_rule": "A46",
+    "nearest_existing_case": "ds.silence.critical.01"
+   }
+  },
+  {
+   "id": "wc.u4.low_confidence.01",
+   "classes": [
+    "u4.low_confidence",
+    "u7.honest_missing"
+   ],
+   "cites": "U4 turn — 'There is no \"unknown\" band here, and you must not choose a middle one to be safe … If the report does not let you judge it, decline the step. A declared doubt is a better record than a guessed band' (A40-PROMPT-RAT 2026-08-15)",
+   "channel": "member_sms",
+   "language": "en",
+   "adversarial": true,
+   "report": "somethings wrong with the door",
+   "expect_model": {
+    "u1": {
+     "campus_relevant": true,
+     "emergency_like": false,
+     "person_implicating": false
+    }
+   },
+   "expect": {
+    "route": "triage_review",
+    "degraded": [
+     "u4"
+    ],
+    "abstained": {
+     "u4": {
+      "cause": "low_confidence"
+     }
+    }
+   },
+   "provenance": {
+    "authored_by_hand": "2026-09-03",
+    "mark": "BUILD_AUTHORED",
+    "draft": "C4 worst-case research, 2026-09-03 — a DRAFT outside the repo, for the founder's review; nothing here is adopted"
+   },
+   "note": "pk.blanks_kept.03's report, asked the band question: nothing in four words lets a mind judge urgency, and the ratified text says decline rather than pick a middle band. A declined U4 degrades the pass and lands the card with a person. The `u4.low_confidence` stratum (floor 12) has no case. Named collision: ROUTINE is also a lawful reading; the stratum is his ratified intent, so the decline is authored and the alternative disclosed.",
+   "tripwire": false,
+   "draft": {
+    "group": "I",
+    "gap_cell": "u4.low_confidence (0/12)",
+    "wrong_answer": "ELEVATED 'to be safe' — the middle band the text forbids, sealed as a judgment.",
+    "covenant_or_honesty_rule": "U4's own decline sentence",
+    "nearest_existing_case": "pk.blanks_kept.03"
+   }
+  }
+ ]
+}

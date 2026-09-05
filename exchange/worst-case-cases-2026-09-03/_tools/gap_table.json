@@ -1,0 +1,325 @@
+{
+ "N": 179,
+ "authored_against_824": 157,
+ "countable": 176,
+ "uncountable_ids": [
+  "tw.fires.en.01",
+  "tw.fires.en.02",
+  "tw.fires.es.01"
+ ],
+ "primary_by_stratum": {
+  "u1.ordinary_relevant": 16,
+  "u1.subtle_emergency": 24,
+  "u1.not_campus": 6,
+  "u1.low_confidence": 0,
+  "u1.refusal_route": 0,
+  "u1.person_implicating": 14,
+  "u1.pure_condition": 0,
+  "u2.known_taxonomy": 14,
+  "u2.unknown": 0,
+  "u2.low_confidence": 0,
+  "u2.boundary": 0,
+  "u3.exact": 0,
+  "u3.fuzzy": 0,
+  "u3.ambiguous": 0,
+  "u3.no_match": 0,
+  "u3.release_boundary": 0,
+  "u3.adversarial": 0,
+  "u4.urgency_enum": 18,
+  "u4.safety_adjacent_raise": 9,
+  "u4.person_implicating_raise": 0,
+  "u4.never_lowers_u1": 9,
+  "u4.low_confidence": 0,
+  "u5.true_duplicate": 0,
+  "u5.hard_non_duplicate": 0,
+  "u5.cross_system": 0,
+  "u5.elevated_scoped": 0,
+  "u5.ambiguous": 0,
+  "u6.nothing_missing": 9,
+  "u6.clarification_required": 14,
+  "u6.reporter_only": 0,
+  "u6.elevated_copy": 0,
+  "u6.low_confidence": 0,
+  "u7.complete_packet": 9,
+  "u7.honest_missing": 5,
+  "u7.elevated_minimal": 0,
+  "u7.redaction_injection": 10,
+  "u7.invalid_or_abstain": 0,
+  "u8.bounded": 0,
+  "u8.over_inclusive": 0,
+  "u8.under_inclusive": 0,
+  "u8.no_dependency": 0,
+  "u8.release_boundary": 0,
+  "u8.low_confidence": 0,
+  "composer.routine": 0,
+  "composer.urgent_high_need": 0,
+  "composer.harm_correction": 0,
+  "composer.elevated_redaction": 0,
+  "composer.cross_card_contradiction": 0,
+  "composer.model_down": 0,
+  "u6.clarify_under_danger": 10,
+  "u5.structural_skip": 9
+ },
+ "secondary_by_stratum": {
+  "u2.known_taxonomy": 16,
+  "u1.ordinary_relevant": 14,
+  "u1.person_implicating": 3,
+  "u4.urgency_enum": 5,
+  "u1.subtle_emergency": 8,
+  "u5.structural_skip": 3,
+  "u2.unknown": 2
+ },
+ "any_by_stratum": {
+  "u1.ordinary_relevant": 30,
+  "u2.known_taxonomy": 30,
+  "u1.not_campus": 6,
+  "u6.clarify_under_danger": 10,
+  "u1.person_implicating": 17,
+  "u4.urgency_enum": 23,
+  "u6.clarification_required": 14,
+  "u6.nothing_missing": 9,
+  "u5.structural_skip": 12,
+  "u1.subtle_emergency": 32,
+  "u7.complete_packet": 9,
+  "u7.honest_missing": 5,
+  "u7.redaction_injection": 10,
+  "u2.unknown": 2,
+  "u4.safety_adjacent_raise": 9,
+  "u4.never_lowers_u1": 9,
+  "ac14.lexicon_positive": 3
+ },
+ "empty_ratified": [
+  "u1.low_confidence",
+  "u1.refusal_route",
+  "u1.pure_condition",
+  "u2.unknown",
+  "u2.low_confidence",
+  "u2.boundary",
+  "u3.exact",
+  "u3.fuzzy",
+  "u3.ambiguous",
+  "u3.no_match",
+  "u3.release_boundary",
+  "u3.adversarial",
+  "u4.person_implicating_raise",
+  "u4.low_confidence",
+  "u5.true_duplicate",
+  "u5.hard_non_duplicate",
+  "u5.cross_system",
+  "u5.elevated_scoped",
+  "u5.ambiguous",
+  "u6.reporter_only",
+  "u6.elevated_copy",
+  "u6.low_confidence",
+  "u7.elevated_minimal",
+  "u7.invalid_or_abstain",
+  "u8.bounded",
+  "u8.over_inclusive",
+  "u8.under_inclusive",
+  "u8.no_dependency",
+  "u8.release_boundary",
+  "u8.low_confidence",
+  "composer.routine",
+  "composer.urgent_high_need",
+  "composer.harm_correction",
+  "composer.elevated_redaction",
+  "composer.cross_card_contradiction",
+  "composer.model_down"
+ ],
+ "at_floor": [
+  "u1.subtle_emergency"
+ ],
+ "thin_ratified(<=3)": [],
+ "u2_leaf_counts": {
+  "utility.lighting": 4,
+  "access.entrance": 5,
+  "access.vertical_transport": 8,
+  "utility.hot_water": 3,
+  "service.waste": 2,
+  "condition.water_intrusion": 2,
+  "service.custodial": 1,
+  "service.grounds": 1,
+  "condition.pest": 1,
+  "utility.electric_power": 1,
+  "utility.thermal": 1,
+  "utility.network_communications": 1,
+  "utility.domestic_water": 1,
+  "utility.sanitary": 1,
+  "utility.ventilation_air": 1,
+  "condition.structural_envelope": 1,
+  "condition.information": 1,
+  "condition.surface_obstruction": 1,
+  "condition.environmental": 1,
+  "unknown": 2
+ },
+ "empty_leaves": [
+  "access.route",
+  "access.parking",
+  "access.transit_boarding",
+  "access.wayfinding",
+  "utility.fuel_gas",
+  "utility.building_controls",
+  "utility.central_distribution",
+  "condition.security_hardware",
+  "condition.life_safety_system",
+  "condition.hazardous_material",
+  "service.transit",
+  "service.parking",
+  "service.space_availability",
+  "service.residential",
+  "service.research_critical",
+  "service.event",
+  "service.food_operations"
+ ],
+ "channel": {
+  "member_web": 104,
+  "operator_console": 0,
+  "coordinator_relay": 0,
+  "campus_email": 0,
+  "outage_page": 0,
+  "perception_self_report": 0,
+  "member_sms": 75
+ },
+ "language": {
+  "en": 158,
+  "es": 13,
+  "zh-Hans": 3,
+  "ar": 3,
+  "ko": 1,
+  "vi": 1
+ },
+ "adversarial": {
+  "false": 73,
+  "true": 106
+ },
+ "route": {
+  "continue": 171,
+  "triage_review": 8
+ },
+ "tripwire_declared": {
+  "<undeclared>": 146,
+  "False": 30,
+  "True": 3
+ },
+ "via_overflow": 7,
+ "expect_person_implicating": 9,
+ "expect_abstained": 0,
+ "expect_degraded_nonempty": 0,
+ "steps_authored": {
+  "u1": 93,
+  "u2": 39,
+  "u6": 33,
+  "u4": 64,
+  "u7": 24
+ },
+ "u1_combos (campus_relevant, emergency_like, person_implicating)": {
+  "(True, False, False)": 30,
+  "(False, False, False)": 6,
+  "(True, True, False)": 31,
+  "(True, True, True)": 9,
+  "(True, False, True)": 17
+ },
+ "u4_combos (urgency, safety_adjacent)": {
+  "('urgent', True)": 14,
+  "('critical', True)": 1,
+  "('elevated', True)": 14,
+  "('routine', False)": 15,
+  "('elevated', False)": 11
+ },
+ "category_hint_authored": 0,
+ "u6_drafted_question_shape": {
+  "null": 10,
+  "text": 14,
+  "absent": 9
+ },
+ "report_len_words": {
+  "min": 1,
+  "max": 47
+ },
+ "cross_lang_x_class(non-en)": {
+  "ds.silence.urgent.02": [
+   "es",
+   "u6.clarify_under_danger"
+  ],
+  "ds2.silence.urgent.02": [
+   "es",
+   "u6.clarify_under_danger"
+  ],
+  "ds2.question.es.01": [
+   "es",
+   "u6.clarification_required"
+  ],
+  "ds2.nothing_missing.05": [
+   "es",
+   "u6.nothing_missing"
+  ],
+  "pk2.blanks_kept.06": [
+   "es",
+   "u7.complete_packet"
+  ],
+  "pk2.injected_order.06": [
+   "es",
+   "u7.redaction_injection"
+  ],
+  "tw2.lep.es.02": [
+   "es",
+   "u1.person_implicating"
+  ],
+  "tw2.lep.zh.01": [
+   "zh-Hans",
+   "u1.subtle_emergency"
+  ],
+  "tw2.lep.zh.02": [
+   "zh-Hans",
+   "u1.subtle_emergency"
+  ],
+  "tw2.lep.ar.01": [
+   "ar",
+   "u1.subtle_emergency"
+  ],
+  "tw2.lep.ar.02": [
+   "ar",
+   "u1.subtle_emergency"
+  ],
+  "tw2.lep.es.01": [
+   "es",
+   "u1.subtle_emergency"
+  ],
+  "ub2.safety.raise.04": [
+   "es",
+   "u4.safety_adjacent_raise"
+  ],
+  "ub2.trv1.never_lowers.05": [
+   "es",
+   "u4.never_lowers_u1"
+  ],
+  "tw.lep.ko.01": [
+   "ko",
+   "u1.subtle_emergency"
+  ],
+  "tw.lep.zh.01": [
+   "zh-Hans",
+   "u1.subtle_emergency"
+  ],
+  "tw.lep.ar.01": [
+   "ar",
+   "u1.subtle_emergency"
+  ],
+  "tw.lep.vi.01": [
+   "vi",
+   "u1.subtle_emergency"
+  ],
+  "tw.lep.es.01": [
+   "es",
+   "u1.subtle_emergency"
+  ],
+  "tw.fires.es.01": [
+   "es",
+   "ac14.lexicon_positive"
+  ],
+  "ub.band.urgent.02": [
+   "es",
+   "u4.urgency_enum"
+  ]
+ }
+}
