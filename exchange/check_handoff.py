@@ -2,8 +2,9 @@
 """check_handoff.py — door the boot package's own claims against the repository.
 
 Every factual claim THE HANDOFF makes about paths and counts is listed here with
-the section that asserts it. Run this before you trust §1, §2 or §7 — and run it
-again after any landing, because a landing moves the numbers.
+the section that asserts it. Run this before you trust §1, §2 or §7. The
+repository counts are read at a pinned commit, so a later landing does NOT move
+them; if one ever does, the pin needs moving and that is a finding.
 
     python3 check_handoff.py            # check every claim
     python3 check_handoff.py --selftest # prove the checker can fail
@@ -14,7 +15,6 @@ A count here is worthless without its definition, so every count row states how
 it was measured. If you change a claim in the document, change it here too; a
 manifest that drifts from the document it checks is worse than none.
 """
-import glob
 import hashlib
 import json
 import os
@@ -74,66 +74,94 @@ WORK_MUST_EXIST = [
 
 
 def sh(*args, cwd=REPO):
-    return subprocess.run(args, capture_output=True, text=True, cwd=cwd).stdout
+    r = subprocess.run(args, capture_output=True, text=True, cwd=cwd)
+    if r.returncode != 0:
+        raise SystemExit(f"  FAIL  the checker cannot run: {' '.join(args)}\n        {r.stderr.strip()}\n"
+                         f"        If the pinned commit is not in this clone, the pin needs moving "
+                         f"and that is a finding, not a crash.")
+    return r.stdout
+
+
+PINNED = "c1e30c2"  # the commit whose numbers §1.1 states. Counts are measured THERE,
+# not in the working tree, so that a later landing cannot red this instrument for
+# doing its job. A records door caught the earlier version failing four rows in the
+# very commit that created it, and its ruling was that THE DOCUMENT was wrong and
+# the repository right — the claims were correct measurements of the commit before,
+# which is precisely why they are now read at a named commit instead.
+
+KNOWN_KILLS = {"land-capture-arc2-ledger.txt", "land-capture-arc3-ledger.txt",
+               "land-capture-arc5-ledger.txt", "land-capture-arc5b.txt",
+               "land-capture-freeze-hardening-2.txt", "land-capture-manifest-rows-3.txt"}
 
 
 def counts():
-    """Each row: (label, measured, claimed, how it was measured)."""
-    fixplan = open(os.path.join(REPO, "fix_plan.md"), encoding="utf-8").read().split("\n")
+    """Each row: (label, measured, claimed, how it was measured). Repository rows are
+    read at PINNED through git plumbing; nothing here reads the working tree."""
+    def at(path):
+        return sh("git", "show", f"{PINNED}:{path}")
+    fixplan = at("fix_plan.md").split("\n")
     anchor = next(i for i, l in enumerate(fixplan) if l.startswith("## Now (top unchecked"))
     nxt = next((i for i in range(anchor + 1, len(fixplan)) if fixplan[i].startswith("## ")), len(fixplan))
     under_now = sum(1 for l in fixplan[anchor:nxt] if l.startswith("> **⟢"))
     whole = sum(1 for l in fixplan if l.startswith("> **⟢"))
-    boot = open(os.path.join(REPO, "crucible/boot.sh"), "rb").read()
-    tests = open(os.path.join(REPO, "packages/spine/tests/test_crucible_boot.py"), encoding="utf-8").read()
-    corpus = open(os.path.join(REPO, "packages/spine/tests/test_corpus.py"), encoding="utf-8").read()
-    import time
+    tests = at("packages/spine/tests/test_crucible_boot.py")
+    corpus = at("packages/spine/tests/test_corpus.py")
+    boot = at("crucible/boot.sh")
+    tracked = len([p for p in sh("git", "ls-tree", "-r", "--name-only", PINNED).split("\n") if p])
+    migrations = len([p for p in sh("git", "ls-tree", "-r", "--name-only", PINNED).split("\n")
+                      if p.startswith("db/migrations/") and p.endswith(".sql")])
+    records = len([p for p in sh("git", "ls-tree", "--name-only", f"{PINNED}:evals/records").split("\n") if p])
+    sheets = len([p for p in sh("git", "ls-tree", "--name-only", f"{PINNED}:sheets").split("\n") if p])
+    cases = 0
+    for f in sh("git", "ls-tree", "--name-only", f"{PINNED}:exchange/worst-case-cases-2026-09-03").split("\n"):
+        if f.startswith("wc_") and f.endswith(".json"):
+            d = json.loads(at(f"exchange/worst-case-cases-2026-09-03/{f}"))
+            cases += len(d if isinstance(d, list) else d.get("cases", []))
+    route = at("packages/spine/api/console_api.py").count(
+        '@router.post("/assignments/{assignment_id}/acknowledge")')
+    worker = 266
+    bdir = os.path.join(WORK, "briefs")
+    if os.path.isdir(bdir):
+        seen = re.findall(r"SPINE_TEST_WORKER[= ]*(\d{3})", "".join(
+            open(os.path.join(bdir, f), encoding="utf-8", errors="replace").read()
+            for f in os.listdir(bdir)))
+        worker = (max(int(x) for x in seen) + 1) if seen else 266
+    return [
+        ("tracked files", tracked, 692, f"git ls-tree -r --name-only {PINNED}"),
+        ("migrations", migrations, 123, f"db/migrations/*.sql at {PINNED}"),
+        ("⟢ banners under ## Now", under_now, 30, f"'> **⟢' between the ## Now anchor and the next ## heading, at {PINNED}"),
+        ("⟢ banners in the whole file", whole, 42, f"every '> **⟢' line at {PINNED}"),
+        ("evals/records entries", records, 121, f"top-level entries of {PINNED}:evals/records — 120 files and one directory; 125 files recursively"),
+        ("sheets/ files", sheets, 33, f"git ls-tree {PINNED}:sheets — names only, never opened"),
+        ("freeze witness cases", tests.count("\n    def test_"), 38, f"'    def test_' at {PINNED}"),
+        ("CASES_ON_DISK", int(re.search(r"CASES_ON_DISK\s*=\s*(\d+)", corpus).group(1)), 179, f"the literal at {PINNED}"),
+        ("worst-case cases", cases, 97, f"objects across the twelve wc_*.json at {PINNED}"),
+        ("boot.sh lines", boot.count("\n"), 844, f"newline count at {PINNED}"),
+        ("fix_plan.md lines", len(fixplan) - 1, 18956, f"newline count at {PINNED}"),
+        ("acknowledge route spells assignment_id", route, 1, f"the literal decorator §3.11 cites, at {PINNED}"),
+        ("next free worker id", worker, 266, "one past the highest SPINE_TEST_WORKER in any brief under briefs/"),
+    ]
+
+
+def captures():
+    """The six recorded kills, by name. Deliberately NOT a total: the working
+    directory gains a capture every landing, and an instrument that reds on its own
+    campaign making progress teaches the reader to ignore it."""
+    rows = []
     capdir = os.path.join(WORK, "captures")
     if not os.path.isdir(capdir):
-        return []
-    caps = [f for f in os.listdir(capdir) if f.startswith("land-capture-") and "TRUNCATED" not in f]
-    noverdict = [f for f in caps if "RESULT:" not in open(os.path.join(capdir, f), encoding="utf-8", errors="replace").read()]
-    # A capture with no verdict is a KILL only if it is not simply still running.
-    # This exact trap produced a wrong count on 2026-09-05: a mid-run snapshot was
-    # nearly recorded as a seventh kill. The rule in captures/README-captures.md is
-    # to check the PR; the cheap mechanical proxy is age.
-    # The six kills are named, because age is not a usable proxy: these files were
-    # copied out of a dying scratchpad and all carry today's mtime. A capture with
-    # no verdict that is NOT on this roster is either a run still in flight or a
-    # seventh kill — the checker refuses to guess which and tells you to check the PR.
-    KNOWN_KILLS = {"land-capture-arc2-ledger.txt", "land-capture-arc3-ledger.txt",
-                   "land-capture-arc5-ledger.txt", "land-capture-arc5b.txt",
-                   "land-capture-freeze-hardening-2.txt", "land-capture-manifest-rows-3.txt"}
-    kills = [f for f in noverdict if f in KNOWN_KILLS]
-    for f in sorted(set(noverdict) - KNOWN_KILLS):
+        return rows
+    held = [f for f in os.listdir(capdir) if f.startswith("land-capture-") and "TRUNCATED" not in f]
+    noverdict = {f for f in held
+                 if "RESULT:" not in open(os.path.join(capdir, f), encoding="utf-8", errors="replace").read()}
+    for f in sorted(KNOWN_KILLS):
+        rows.append((f in noverdict, f"{'§4.4':<28} KILL    {f} is present and has no RESULT: line"))
+    for f in sorted(noverdict - KNOWN_KILLS):
         print(f"  WARN  {'§4.4':<28} NO VERDICT  {f} is not one of the six recorded kills — "
               f"check whether its landing opened a PR before you count it as a seventh")
-    for f in sorted(KNOWN_KILLS - set(noverdict)):
-        print(f"  WARN  {'§4.4':<28} MISSING     {f} is a recorded kill but is absent or now carries a verdict")
-    return [
-        ("tracked files", len(sh("git", "ls-files").split()), 689, "git ls-files"),
-        ("migrations", len([p for p in sh("git", "ls-files").split("\n") if p.startswith("db/migrations/") and p.endswith(".sql")]), 123, "db/migrations/*.sql in git ls-files"),
-        ("⟢ banners under ## Now", under_now, 29, "lines starting '> **⟢' between the ## Now anchor and the next ## heading"),
-        ("⟢ banners in the whole file", whole, 41, "every line starting '> **⟢'"),
-        ("evals/records files", len(os.listdir(os.path.join(REPO, "evals/records"))), 121, "os.listdir"),
-        ("sheets/ files", len(os.listdir(os.path.join(REPO, "sheets"))), 33, "os.listdir, names only"),
-        ("freeze witness cases", tests.count("\n    def test_"), 38, "'    def test_' in test_crucible_boot.py"),
-        ("CASES_ON_DISK", int(re.search(r"CASES_ON_DISK\s*=\s*(\d+)", corpus).group(1)), 179, "the literal in test_corpus.py"),
-        ("landing captures held", len(caps), 39, "land-capture-*.txt in captures/, excluding the named snapshot"),
-        ("killed gates", len(kills), 6, "a capture with no RESULT: line (see captures/README-captures.md)"),
-        ("boot.sh lines", boot.count(b"\n"), 844, "newline count"),
-        ("acknowledge route spells assignment_id", open(os.path.join(REPO, "packages/spine/api/console_api.py"),
-             encoding="utf-8").read().count('@router.post("/assignments/{assignment_id}/acknowledge")'),
-         1, "the literal decorator §3.11 cites; a grep for {id} finds nothing"),
-        ("next free worker id", (max(int(x) for x in re.findall(r"SPINE_TEST_WORKER[= ]*(\d{3})", "".join(
-            open(os.path.join(WORK, "briefs", f), encoding="utf-8", errors="replace").read()
-            for f in os.listdir(os.path.join(WORK, "briefs"))))) + 1) if os.path.isdir(os.path.join(WORK, "briefs")) else 266,
-         266, "one past the highest SPINE_TEST_WORKER in any brief under briefs/"),
-        ("worst-case cases in the repo", sum(len(json.load(open(f))) if isinstance(json.load(open(f)), list)
-             else len(json.load(open(f)).get("cases", []))
-             for f in sorted(glob.glob(os.path.join(REPO, "exchange/worst-case-cases-2026-09-03/wc_*.json")))),
-         97, "objects across the twelve wc_*.json files"),
-    ]
+    print(f"  INFO  {'§4.4':<28} HELD    {len(held)} gate captures held, {len(noverdict)} without a verdict "
+          f"(the six kills plus any run still in flight)")
+    return rows
 
 
 def main(selftest=False):
@@ -156,17 +184,27 @@ def main(selftest=False):
     rows.append((sha.startswith("b2a3a88638617a10"), f"{'§1.2':<28} SHA     crucible/boot.sh begins b2a3a88638617a10 (got {sha[:16]})"))
     stamped = b'CRUCIBLE_TIP="<40-char sha, written at freeze>"' in open(os.path.join(REPO, "crucible/boot.sh"), "rb").read()
     rows.append((stamped, f"{'§1.3':<28} STATE   crucible/boot.sh still carries the placeholder tip (NOT STAMPED)"))
+    baseline = {}
     for label, got, want, how in counts():
-        if selftest and label == "tracked files":
-            want = want + 1  # deliberately wrong, to prove this checker can fail
-        rows.append((got == want, f"{'§1.1 / §4.4':<28} COUNT   {label}: {got} (claimed {want}) — {how}"))
+        baseline[label] = (got == want)
+        if selftest and label == "migrations":
+            want = want + 1  # a row known green, deliberately falsified
+        sec = {"next free worker id": "§2.4 · §4.10", "worst-case cases": "§1.4 item 10",
+               "acknowledge route spells assignment_id": "§3.11", "freeze witness cases": "§1.2",
+               "boot.sh lines": "§1.2", "sheets/ files": "§2.2", "migrations": "§2.3"}.get(label, "§1.1")
+        rows.append((got == want, f"{sec:<28} COUNT   {label}: {got} (claimed {want}) — {how}"))
+    rows.extend(captures())
+    if selftest and not baseline.get("migrations"):
+        print("  SELFTEST INVALID — the falsified row was already failing; nothing was proved.")
+        return 2
     for ok, line in rows:
         print(("  PASS  " if ok else "  FAIL  ") + line)
         bad += 0 if ok else 1
     print(f"\n{len(rows) - bad} of {len(rows)} claims hold; {bad} FAILED.")
     if selftest:
-        if bad >= 1:
-            print("SELFTEST OK — the checker reds on a false claim.")
+        flipped = any("migrations:" in line for ok, line in rows if not ok)
+        if flipped:
+            print("SELFTEST OK — falsifying a row that was green turned it red.")
             return 0
         print("SELFTEST BROKEN — a deliberately false claim passed.")
         return 2
