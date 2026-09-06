@@ -1,27 +1,32 @@
 # THE HANDOFF — the boot package for this campaign
 
-*Written 2026-09-05 by the outgoing hand (Claude Opus 5) at the founder's
-order, for the incoming hand (Codex, `gpt-5.6-sol`, max reasoning). It is a
-session-state document, not a Codex artifact: if Codex stalls and the campaign
-returns to Claude Code, this same file resumes it. Everything in §1 was driven
-from the repository, the captures and the door reports at the moment of
-writing; nothing in it was written from anyone's memory.*
+*Written 2026-09-05 by the hand then holding the campaign, at the founder's
+order, for whoever holds it next — in whatever tool. It was first written for
+a one-way move to one harness; his rulings of 2026-09-05 retired that framing,
+and this is the harness-agnostic revision. It is a **session-state document,
+not any harness's artifact**: pause in one tool, resume in another from
+exactly this file.*
+
+**It is not the door.** The door is `START_HERE.md` at the repository root,
+which is short, carries no state, and points here. This is what it points at:
+the doctrine, the ceremony, the judgment and the errors, which no instrument
+can print.
 
 **What is in here.**
 
 | § | |
 |---|---|
-| 0 | Read this first — your role, the conflict in `AGENTS.md`, what Libration is, what is actually built |
-| 1 | State — the repository, what is in flight, the docket in his order, what waits on him |
+| 0 | Read this first — which role you hold, what the law says, what Libration is, what is actually built |
+| 1 | State — where the state actually is, how to read it, and why this section carries none |
 | 2 | The walls — what you may never touch, and whose each one is |
 | 3 | Doctrine — the laws, each with the landing it cost |
 | 4 | Ceremony — the exact commands, and how to brief a maker and a door |
 | 5 | Judgment — eight adjudications worked, including where he and a door overruled me |
-| 6 | The translation — what changed when the harness changed, and two live defects |
+| 6 | The translation — what is true in every harness, and where the per-harness detail lives |
 | 7 | Durability — where everything lives |
 | 8 | The errors ledger — first person, unsoftened |
 | 9 | The first five minutes |
-| 10 | In reverse — resuming this in Claude Code |
+| 10 | Pause and resume — crossing a tool boundary in either direction |
 | 11 | The one command |
 
 **If you read only two sections before acting, read §0 and §9.**
@@ -30,54 +35,68 @@ writing; nothing in it was written from anyone's memory.*
 
 ## §0 · READ THIS FIRST
 
-### 0.1 Who you are, and the one thing that is not obvious
+### 0.1 Which role you hold, and how you tell
 
-You are **the accountable hand** of an autonomous engineering campaign on this
-repository. You are not a reviewer and not a guest.
+You are either **the accountable hand** of an autonomous engineering campaign
+on this repository, or you are **report-only**. The difference is not your
+tool. It is who is on the other end of the instruction in front of you.
 
-That sentence needs saying out loud because **this repository's `AGENTS.md`
-says the opposite about you, and Codex loads it automatically, whole, before
-you read anything else.** `AGENTS.md` is the Codex-side door; it was written
-when a foreign-lineage model's only job here was to examine and report. Its
-LAWS say: *"Report-only on canon… is not yours to edit… Write ONLY under
-`exchange/`"*, and its INITIATE section ends *"then STOP. The founder commands
-every task manually. Do not begin work on your own."*
+**The founder's ruling 5 of 2026-09-05** — `exchange/RULINGS_2026-09-05.md`,
+in its own heading:
 
-The repository's `CLAUDE.md` carries the rule that resolves this, decision
-D-074: *"a session working under the founder's direct, in-session command is
-**the accountable hand** — it may edit canon under his word… Any DELEGATED or
-spawned agent, any session without his live command, and any foreign-lineage
-tool is **report-only under THE LAWS**… When in doubt, you are report-only —
-stop and ask."*
+> **THE ROLE OF ANY HARNESS — RULED: A SESSION UNDER HIS DIRECT COMMAND IS THE
+> ACCOUNTABLE HAND, WHATEVER THE TOOL.** The rule keys on his live command, not on
+> the tool's lineage. Any harness he is personally driving may edit canon under his
+> word and land through the ceremony; anything delegated, scheduled, or unattended
+> stays report-only.
 
-A Codex session running this campaign is **both cases at once**: a
-foreign-lineage tool AND a session under his direct command. That collision was
-put to the founder on 2026-09-05 and he ruled it:
+That ruling generalises `CLAUDE.md`'s decision D-074 and **removes the need
+for a per-harness charter.** An earlier version of this document required his
+charter to arrive inside the boot command, because `AGENTS.md`'s LAWS make a
+foreign-lineage tool report-only and some harnesses load that file whole
+before reading anything else. His ruling 1 of the same day settled that
+collision for one tool, by charter; **ruling 5 settled it for every tool, by
+presence.** A charter may still travel in a boot prompt for a cold arrival,
+and it does no harm; the rule no longer depends on one.
 
-> **The Codex session is the accountable hand, by my charter in the boot
-> command.**
+**How you tell which case you are in.** Ask who wrote the instruction you are
+acting on, and answer honestly:
 
-So the boot command you were started with carries his written grant. `AGENTS.md`
-itself names that mechanism — it says its retired mandate *"re-arms only on a
-fresh written founder charter."*
+- **The founder himself, present in this session, and the instruction his** —
+  you are the accountable hand. You may edit canon under his word and land
+  through the ceremony in §4.
+- **A brief written by another agent; a scheduled, continued or auto-resumed
+  run with no human in it; a sub-agent's task; a queue you are draining** —
+  you are report-only. Canon is not yours to edit; you write under `exchange/`
+  and you report. **A sub-agent of an accountable hand is not an accountable
+  hand.**
+- **In doubt** — *"When in doubt, you are report-only — stop and ask."* That
+  is D-074's own closing sentence, and ruling 5 leaves it standing word for
+  word.
 
-**What the charter grants, and only this:** the accountable-hand role — you may
-edit canon under his word and land changes through the ceremony in §4.
-**Every other law in `AGENTS.md` still binds you, unchanged**: the vault is
-readable and never writable; hold-close content never enters this repo; only
-fictional data (`example.edu`, `555-01xx`); append-only spirit; the severity
-scale and the challenge bar.
+**What the accountable-hand role grants, and only this:** it sets aside the
+report-only law and nothing else. **Every other law still binds you,
+unchanged** — the vault is readable and never writable; hold-close content
+never enters this repo; only fictional data (`example.edu`, `555-01xx`);
+append-only spirit; the severity scale and the challenge bar. Read §2 before
+you act on the grant.
 
-**If the boot command you received does not contain that charter, you are
-report-only. Stop and ask him.** That is D-074's own instruction and it is not
-a formality: the difference is whether you may write outside `exchange/`.
+**`CLAUDE.md` and `AGENTS.md` are one body now.** His ruling 4 of 2026-09-05
+made them mirrored — identical outside one marked harness-specific block each,
+the rule that they stay identical carried inside both files and **enforced by
+an instrument** rather than by memory. So whichever of the two your harness
+loaded automatically, you are holding the same law. When you meet the block
+that is not addressed to you, read it as what it says it is: not addressed to
+you.
 
-A second, smaller trap: `AGENTS.md` also instructs an INITIATE ritual that ends
-in STOP. **INITIATE is for a cold arrival, not for resuming this campaign.**
-`AGENTS.md`'s own resume door says as much — *"Resuming an autonomous run
-rather than initiating?"* — and points at the continuity charter and
-`fix_plan.md`. You are resuming. Do §9 of this file instead. Verify the two
-pins anyway (§9.1); they are cheap and they are the covenant's own tripwire.
+**A second, smaller trap: every harness has a cold-arrival ritual, and you are
+not cold.** `AGENTS.md` instructs an INITIATE ritual that ends in STOP; this
+repository's Claude Code `SessionStart` hook demands the full Libration
+initiation. Both are for a first arrival, and `AGENTS.md`'s own resume door
+says as much — *"Resuming an autonomous run rather than initiating?"* **You
+are resuming.** Do §9 of this file instead. Verify the two pins anyway (§9.1);
+they are cheap and they are the covenant's own tripwire. Your own harness's
+ritual, and how to step past it, is named in `session/harness/<yours>.md`.
 
 ### 0.2 The four sentences that carry the most weight
 
@@ -88,36 +107,36 @@ pins anyway (§9.1); they are cheap and they are the covenant's own tripwire.
    fix by you.** You may not resolve a collision with canon by deciding it.
 3. **Define what you count, or report no number.** Every count in every record
    carries its definition and its split. Headline numbers that do not sum have
-   cost this campaign four landings.
+   cost this campaign landings — §3.3 names them, all four.
 4. **One land at a time.** Never edit the tree while a gate is running.
 
 ### 0.3 What this document is for
 
 It exists so that you can act tonight, alone, and make the decisions this
-campaign would make — and refuse what it would refuse. Read §1 (state) and §9
-(the first five minutes) before you touch anything. Read §3 (doctrine) and §4
-(ceremony) before your first landing. Read §5 (judgment) before your first hard
-call. §6 tells you what changed when the campaign moved from Claude Code to
-Codex, and what no longer exists.
+campaign would make — and refuse what it would refuse. Read §1 (where the
+state is) and §9 (the first five minutes) before you touch anything. Read §3
+(doctrine) and §4 (ceremony) before your first landing. Read §5 (judgment)
+before your first hard call. §6 tells you what is true of every harness
+surveyed and where the detail about yours lives.
 
 ### 0.4 What Libration is, and what is actually built
 
 **The product,** in the covenant's own words, quoted from `1_Vision.md` §II:
 *"Someone, somewhere, says: 'Something is wrong here.' And Libration
-understands what it is, finds who owns it, gets the right people working to fix
-it, tells everyone in harm's way exactly what to do, and proves, afterward,
-that it was handled. Report, understand, route, fix, guide, prove."* (The
-covenant sets that sentence's inner quotation in typographic marks; the words
-are otherwise byte-for-byte.) The first rung is a campus: a person
-reports a concern by SMS or web; a bounded mind understands it in a **ratified**
-vocabulary the founder ruled; it routes to the responsible named human under a
-published authority; notices go out; and the whole thing is provable afterward
-by a skeptic with no access to us.
+understands what it is, finds who owns it, gets the right people working to
+fix it, tells everyone in harm's way exactly what to do, and proves,
+afterward, that it was handled. Report, understand, route, fix, guide,
+prove."* (The covenant sets that sentence's inner quotation in typographic
+marks; the words are otherwise byte-for-byte.) The first rung is a campus: a
+person reports a concern by SMS or web; a bounded mind understands it in a
+**ratified** vocabulary the founder ruled; it routes to the responsible named
+human under a published authority; notices go out; and the whole thing is
+provable afterward by a skeptic with no access to us.
 
 **What is actually built — read this before you ever describe the system to
-anyone.** The temptation is to read the merged pull-request titles and conclude
-the loop runs end to end. It does not. The honest sentence, taken from the
-modules' own docstrings rather than from any banner:
+anyone.** The temptation is to read the merged pull-request titles and
+conclude the loop runs end to end. It does not. The honest sentence, taken
+from the modules' own docstrings rather than from any banner:
 
 > One real card walks from the real intake, through understanding and routing,
 > to a drafted work order, to an authorized notice, to a sealed export that a
@@ -126,12 +145,12 @@ modules' own docstrings rather than from any banner:
 With **three exclusions the code names itself** and no banner mentions:
 
 1. The model call is **stubbed** in the walk (a stubbed confident `call`).
-2. The send **stops at authorized-but-unsent**. Nothing has ever gone to a real
-   person. There is no provider (ruling 9).
+2. The send **stops at authorized-but-unsent**. Nothing has ever gone to a
+   real person. There is no provider (ruling 9).
 3. **The assignment hop is not walked**, because its seals are not in the
    ratified vocabulary — that ratification is founder-parked, and putting the
-   hop inside a provable walk *"would fake exactly what this skeleton exists to
-   prove."*
+   hop inside a provable walk *"would fake exactly what this skeleton exists
+   to prove."*
 
 `packages/spine/walk.py` says its own seam 1b is the front and *"1c will join
 them into one end-to-end walk"*; the join lives only in
@@ -139,233 +158,238 @@ them into one end-to-end walk"*; the join lives only in
 exclusions above. **When you describe this system, quote the exclusions.**
 ---
 
-## §1 · STATE — driven from the repository on 2026-09-05
+## §1 · STATE — the instrument, not the table
 
-*Every fact below was measured, not remembered. §9.2b gives you a checker that
-re-tests all of it in seconds; §9.2 tells you to believe the repository over
-this section if they ever disagree.*
+*This section used to be a table. It carried the tip, the tracked-file count,
+the banner counts, the record count and the corpus pin, all hand-written, and
+it went stale in the landing that changed the repository — including, twice,
+in the very landing that was changing it. It took pull requests #116, #117 and
+#118 to get one section's counts to agree with their own commit, and #117 was
+closed unmerged for it. So this section now carries **no state and no count at
+all.** It tells you where the state is, how to read it, what it cannot tell
+you, and the few things about this campaign that no instrument can print.*
 
-### 1.1 The repository
+**The repository is the oracle and this document is not.** If anything in this
+file disagrees with what the repository says, the repository is right and this
+file is stale — say so in your first report rather than working from it.
+
+### 1.1 Run the instrument
+
+```bash
+REPO="/Users/deepankerseth/Work/Libration AI Platform"   # substitute your own checkout
+cd "$REPO"
+python3 tools/session.py status
+```
+
+**`REPO` is this machine's checkout, and every command block in this file that
+names the repository assigns it exactly this way** — the shape
+`session/harness/codex.md` section 2 uses for the boot command, so the package
+carries one shape and not two. Substitute your own path once per shell.
+
+It prints a block headed **`RESUMED — every line below was measured just now,
+not remembered.`** **Five other subcommands sit beside it**, all of them
+`--json`-capable. Re-derive the surface rather than trusting this sentence —
+another hand may be moving it — with `python3 tools/session.py --help`, which
+named six in total when this was last driven (2026-09-05: `status`, `verify`,
+`doctor`, `docket`, `pause`, `resume`). **The table below shows four rows for
+the six**, because it merges `pause · resume` into one:
 
 | | |
 |---|---|
-| path | `/Users/deepankerseth/Work/Libration AI Platform` |
-| the commit these numbers are measured at | `c1e30c2` (`c1e30c23705155a9d3942912bb70498ea010efbc`) |
-| main when this was written | `c1e30c2`; this landing moves it, so re-measure with `git log --oneline -1` |
-| working tree | clean |
-| open pull requests | 0 |
-| tracked files | 692 |
-| merged pull requests to date | 101 |
-| pull requests closed unmerged | **16** — every one a door's refusal, none a revert; the sixteenth is #117, refused for defects in the very landing that cured an earlier door's finding |
-| migrations | 123, `db/migrations/0001`–`0123`, immutable; **next number 0124** |
-| `fix_plan.md` | **18,956** lines, append-only; **30** ⟢ banners between the `## Now` heading and the next `##` heading, **42** in the file as a whole |
-| adjudication records | **121 entries** at the top of `evals/records/` — 120 files and one directory; 125 files if you recurse |
-| corpus | `CASES_ON_DISK = 179` in `packages/spine/tests/test_corpus.py` |
+| `status` | where we are, what is next, what is in flight |
+| `verify` | every invariant; §9.2b |
+| `doctor` | what this machine and this harness can and cannot do |
+| `docket` | the ordered work list with each item's status |
+| `pause` · `resume` | crossing a tool boundary; §10 |
 
-**Every count above is measured at that commit, not in your working tree**, and
-`exchange/check_handoff.py` re-derives each one there through `git show` —
-**except the three pull-request rows and the working-tree row**, which are a
-snapshot of a moment, live on a server rather than in the repository, and have
-no instrument. Treat those four as the only rows in this table
-carrying a value you must re-measure by hand; the rows that name a path or a
-commit carry no instrument either, but they do not go stale. That
-matters: an earlier version of the checker read the working tree and therefore
-failed four rows in the very commit that created it, which a records door
-caught. An instrument that reds because the campaign made progress teaches its
-reader to ignore it.
+**Exit codes — and they are NOT the same in every subcommand.** `2` always
+means a broken instrument: the repository is not there, `git` is not there, or
+the state file will not parse. `0` is always clean. **`1` differs:** in
+`verify` it is drift or a refusal; in `status` — and `resume`, which inherits
+its code — it means the state file is **absent**, which leaves the docket, the
+authority line and the declared in-flight state unanswerable. §9.2b carries the
+contract whole.
 
-**On the banner count, because it is the kind of number this campaign loses
-landings over.** A cold agent examining this document caught me writing "40
-banners under `## Now`" when 40 was the whole-file count and only 28 sat under
-the heading. Two definitions, one number. Both are given above, each with its
-boundary; the checker in §9.2b re-derives both.
+**And on another machine it refuses rather than guesses.** `session.py` holds
+no absolute machine path any longer (`grep -c '/Users/' tools/session.py` → 0):
+with no `--repo`, no `$LIBRATION_SESSION_REPO`, and no clone at its own parent
+or at the working directory's git toplevel, it **exits 2 and prints the four
+places it looked** rather than falling back to one laptop's checkout. Its own
+words: *"There is deliberately NO fifth step. A hardcoded fallback here once
+made this program measure a repository nobody named, and reach GitHub about it,
+from a directory that was not a clone."*
 
-### 1.2 What is in flight
+**How to read what `status` prints.** In its own order:
 
-**Nothing.** No landing is half-made, no branch is open, no maker holds an
-uncommitted change, and no door is waiting on a verdict. That is deliberate:
-the outgoing hand finished every in-flight item rather than hand one across a
-tool boundary, for the reasons in §5.8.
+- **The repository lines** — the commit, the branch, the tree, the upstream,
+  the open pull requests. All measured through `git` and `gh` at the moment
+  you ran it.
+- **`UNKNOWN` is never zero, and this is the line that matters most.** If `gh`
+  is absent or unauthenticated the open-pull-request row prints `UNKNOWN`
+  **and says why**. It never prints `0`. A missing tool reading as a clean
+  answer has cost this campaign a landing; the program is built to refuse
+  that, and so should you be.
+- **`PINS — pasted, not asserted`** — the covenant's two tripwires, shown with
+  the value found and the value wanted. Drift = STOP and report (§9.1).
+- **`IN FLIGHT`** — the one thing no repository can answer, so read it
+  carefully; §1.2.
+- **`NEXT`** — the first docket item whose status is not `done`, with the
+  definition printed beside it and the founder's ruling that put it there.
+- **`WAITS ON THE FOUNDER`** — his open decisions. If it says `UNKNOWN`
+  because the state file carries no such block, that **is not the same as
+  nothing being open**; the program says so in those words.
+- **`ROLE`** — read straight out of the state file's `[authority]` block,
+  never decided by the program from the harness it detected. That is ruling 5
+  built into the instrument. If the block is absent it prints `UNKNOWN` and
+  tells you that until you have read it, you are report-only.
+- **`DERIVED`** — the next migration number and the next free worker id, each
+  with the command that produced it. Where the state file stores a copy of a
+  derivable number, `status` prints `DRIFT` and tells you the world is right.
+- **`MEASURED at HEAD <sha>`** — every count this campaign has, each carrying
+  the command that produced it, read through git plumbing so they describe the
+  *committed* tree. **None of them is asserted in any document, so none can go
+  stale.** When you relay one, relay the command with it (§3.4, §3.14).
 
-The last three landings, all complete:
+**And what it will not tell you.** It prints no doctrine, no ceremony, no
+judgment and no errors. Those are §§2–5 and §8 of this file, and they are the
+reason this file still exists.
 
-- **PR #115 — the founder's letter and the interview's records** (`e5291be`).
-  Thirty-four paths: his assembled letter into `crucible/THE_FOUNDERS_LETTER.md`,
-  his thirty rulings of 2026-09-03, four research memos, the 97 drafted
-  worst-case cases, the fork docket, and one manifest row moving from
-  not-yet-written to written. Doored three times: a banner door refused it on
-  five blocking items and passed the cure, and a records door returned SAFE
-  over nine items. Its first gate went **RED** because Docker was not running
-  — see §4.4b, which exists because of it.
-- **PR #114 — the freeze remainder** (`ec5fb3d`). `crucible/boot.sh` act 1
-  now hashes every tracked path at the tip against the raw disk, closing the
-  last route by which an unbound tracked file could be edited behind a silenced
-  `git status`. Its witness `packages/spine/tests/test_crucible_boot.py`
-  carries **38 cases** (26 + 9 + 3), green on Python 3.14.3 and 3.12.14. Two
-  code doors — the first refused on three false greens it drove itself — one
-  banner door refusing on seven counts, one records door returning SAFE.
-  `crucible/boot.sh` is 844 lines, sha256 `b2a3a88638617a10…`.
-- **PR #113 — the manifest rows** (`b1084c1`), which took six attempts, five of
-  them refused by records doors for defects in my own banner.
+### 1.2 What is in flight — the one claim that is stored, not measured
 
-### 1.2b This document's own landing
+`git status` and `gh pr list` measure a landing's **symptoms**. They cannot
+tell you that a maker is holding an uncommitted change on purpose, or that a
+door is out and a verdict is owed, or that a window script is written and
+waiting. That is the hand's own claim about its own work, so it is the one
+piece of state stored rather than derived — in `session/STATE.toml`'s
+`[in_flight]` table — and `status` prints the declared claim **beside** the
+measured world so you can see them disagree.
 
-**This file, `exchange/CODEX_BOOT.md` and `exchange/check_handoff.py` are the
-last three files the outgoing hand lands.** If you are reading this from the
-repository, that landing succeeded — it is `c1e30c2` — and the checker in §9.2b
-should read **71 of 71** on this machine. If you are reading it from
-`/Users/deepankerseth/Work/libration-campaign/THE_HANDOFF.md` and those three
-paths fail the checker, you are reading the pre-landing copy and the landing
-either has not run or did not finish — measure the tree, read the top banner of
-`fix_plan.md`, and say so in your first report. **In that case landing it is
-your first act:** its banner, its landing message and its window script are
-staged in `libration-campaign/` as `banner-handoff.txt`,
-`land-msg-handoff.txt` and `free-tree-window-handoff.sh`, and the banner's
-paragraph about a second cold examination must be re-doored against whatever
-examination you actually hold before the window opens. Nothing else in §1.2
-depends on it.
+Three ways to read that block:
+
+- **Declared `none`, measured clean** — believe it, and check the ledger's top
+  banner anyway.
+- **Declared `none`, measured dirty or a pull request open** — the last hand
+  did not update the file. The measurement is right. Find out what is
+  half-made before you touch anything.
+- **Declared something, measured clean** — either the work finished and the
+  row was not cleared, or the work is in another tree. Ask.
+
+**Update that row in the same edit that dispatches a maker or opens a
+window.** A clean declaration over a dirty tree is a lie the next hand pays
+for, and `session.py pause` refuses to record one (§10).
+
+**The standing law about handing over: cross a tool boundary on a clean
+tree.** Hand over decisions, never half-executed ones. The reasoning, worked
+in full with what was given up, is §5.8. It is why the docket you inherit
+should have nothing half-done in it, and why, if it does, that is the first
+thing to say out loud.
+
+### 1.2b If you are reading this file from anywhere but the repository
+
+Copies of this document exist — in working directories, in archives, in a
+paste. **A copy is a snapshot and may predate its own landing.** If the paths
+this file names do not exist where it says they are, you are probably holding
+a pre-landing draft: measure the tree, read the top banner of `fix_plan.md`,
+run `session.py verify`, and say which you are holding in your first report.
 
 ### 1.3 The crucible, and what the stamp means
 
 `crucible/` holds the record a foreign lineage is meant to read: Books 0, I,
 II, IV, V and VI, the founder's letter, and `boot.sh`, the freeze mechanism.
+
 **`boot.sh` is not stamped:** its `CRUCIBLE_TIP` is still the literal
 placeholder `"<40-char sha, written at freeze>"`, and `--verify` on this
 repository correctly refuses with **NOT STAMPED**. Acts 1 and 2 are built and
-doored through six rounds; acts 3, 4 and 5 are a skeleton that refuses — and
-act 5's Codex invocation is broken in a way §6.5 names exactly.
+doored round after round (§3.1); acts 3, 4 and 5 are a skeleton that refuses —
+and act 5's invocation of a foreign model is broken in a way §6.5 names
+exactly.
 
-The stamp writes the tip into two files and freezes what the manifest binds.
-After it, **any edit to a bound file makes `--verify` refuse until a
-re-freeze** — which is why the freeze remainder was landed first (ruling 30).
-### 1.4 The docket, in his order
+**What the stamp means, which is the part no instrument prints.** It writes
+the tip into two files and freezes what the manifest binds. After it, **any
+edit to a bound file makes `--verify` refuse until a re-freeze.** That is why
+the freeze remainder was landed before it (ruling 30 of 2026-09-03), and it is
+why an edit to `crucible/boot.sh` after the stamp is never casual. **Never run
+`crucible/boot.sh --freeze` on the real repository except on the founder's
+word.**
 
-Every item below is **unstarted**. Nothing is half-done. The order is the
-founder's, from `exchange/PROGRAM_2026-09-02.md` as amended by his rulings of
-2026-09-03 (9, 11, 15, 18, 21, 22, 23, 26 all move or add items).
+### 1.4 The docket — where it is, what shape it has, and why it is in that order
 
-**0 · THE STAMP — waits on his word, and it is the next act.**
-Ruling 2: on his word the loop runs `bash crucible/boot.sh --freeze` at main,
-lands the two files it writes as their own commit, and `--verify` at the merged
-main must print VERIFIED. Ruling 1: **this stamp is a rehearsal** — it proves
-the real freeze on the real manifest, and the tip is re-frozen before the
-crucible pass opens. Ruling 30 put the freeze remainder ahead of it; that has
-landed, so the boot the stamp verifies is the cured one. **Do not run `--freeze`
-without his word.**
+**The docket itself lives in `session/STATE.toml`**, one `[[docket]]` table
+per item, in the founder's own order, each carrying its status, what it waits
+on, the ruling that put it there, and pointers to the briefs already drafted
+for it. Read it with:
 
-**1 · F-010 (A)** — `route/apply.py::route_card` seals the leaf it routed on
-into `route.resolved`; attestation reads it when no ratification exists and
-records the class as machine-selected; a ratification always wins. A maker brief and a door brief are drafted at
-`libration-campaign/briefs/arc-f010a-dispatch-prompt.md` and
-`briefs/door-f010a-prompt.md` — **re-derive both against HEAD before
-dispatching; they were scrubbed against an older main, and they already claim
-worker ids 264 and 265.** That directory holds forty-five drafted briefs and
-window scripts from this campaign, including eight window scripts of the *code*
-shape.
+```bash
+python3 tools/session.py docket
+```
 
-**2 · The pre-provider rehearsal harness** — the notices lane end to end against
-the fake adapter. Ruling 9 moved this from late in the program to **here**, so
-every later arc lands on a rehearsed lane.
+**Do not re-derive the order.** It is his, from
+`exchange/PROGRAM_2026-09-02.md` as amended by his rulings of 2026-09-03 —
+rulings 9, 11, 15, 18, 21, 22, 23 and 26 each move or add an item. A hand does
+not re-sequence it to suit the work; §5.1 is the adjudication of what happens
+when one does, and the answer is that **improving on a ruling is a disclosure,
+not a decision.**
 
-**3 · The front door**, one doored arc each, in this order: **D-03** the
-no-script safety line with a tappable number · **D-06** the queued reporter's
-reference · **D-09** SMS inbound idempotency (**needs migration 0124** — the
-first new migration; run the checklist) · **D-04** age bounds in the claim query.
+**The shape of the work, so you can hold it in your head.** It opens with
+**the stamp**, which is his word to give and nothing else's blocker. Then a
+run of **code arcs** in a deliberate sequence: the routing seal first, then
+the pre-provider rehearsal harness — moved early by ruling 9 precisely **so
+that every later arc lands on a rehearsed lane** — then the front door's small
+arcs, then the projection-honesty module, then the ruled fork arcs. After
+those come **the instruments**: the taxonomy release, the redaction and
+comparator repairs, the one authorized sealed-workflow change, the
+proof-anchor for every committed number. Then the **corpora and batteries** —
+the worst-case cases, the scenario harness, the pass criterion's instruments,
+the honesty battery in its memo's order. Then the work that **waits on his
+hand**: the seating, the presence organs, the console lane. And last, **the
+crucible pass-opening**, which is deliberately last because it freezes what
+everything before it built. Riding along with the first code landing: the
+heartbeat instrument in `scripts/land.sh`, so that the next killed gate can be
+diagnosed rather than only counted (§4.4).
 
-**4 · The projection-honesty module** (ruling 18a) — one named self-testing test
-module joining the shard gate by filename: a totality table from every state
-literal to its evidence class, a planted-lie corpus that must bite, and any
-render of delivery honesty outside the one console entry treated as a finding.
+**The reasoning behind the order, in one sentence each, because the order is
+the part a fresh hand is most likely to break:** the stamp is a rehearsal and
+must happen on a cured freeze; the rehearsal harness precedes the notice arcs
+so that nothing is built on an unrehearsed lane; the sealed-workflow change is
+early because until it lands **a local green is not a CI green** (§3.13); the
+corpus and battery work is late because it costs money against a capped
+budget; the seating and presence work waits on him and nothing is built on an
+unruled fork; and the crucible pass is last because after it, every edit
+forces a re-freeze.
 
-**5 · The ruled fork arcs** — **F-007 (A)** proxy acknowledgment opens the
-resolve track · **F-008 (A)** a typed cause on our own close walks
-`resolve_work_done` · **F-011 (A)** the roster's word wins at the drive.
-
-**6 · Q11 (B)** loosen `_EXACT`'s leading anchor · **D-02 / F-C4-1** (ruling 23)
-**one taxonomy release adding six person-danger classes** — self-harm, sexual
-violence, stalking or dating violence, hazing, overdose with medical amnesty,
-minors with mandated reporting — each routed to the emergency line and the
-model-free help page, with a seat for each duty the campus's law names; **the
-hand drafts the stems and seats as v0 and they return for his strike-and-amend**
-· **HELP-records-a-card**.
-
-**7 · Q10** (d-print) redact the reporter's free text at every print and log
-site · **Q14** repair the comparator that cannot fail.
-
-**8 · Q9 + Q12** — the one sealed-workflow change, **landed by the loop** with
-*"ratified by the founder, 2026-09-03"* in the commit (ruling 6): CI's
-`python-version` to 3.14, node into the Python shard, and the house rule that a
-guard which cannot run fails closed. Until this lands, §3.13 stands: **a local
-green is not a CI green.**
-
-**9 · Q13 (A)** — the artifact behind every committed number.
-
-**10 · The worst-case corpus v0** (ruling 21) — the 97 drafted cases enter the
-corpus lane in the existing format **except** the **14** carrying
-`needs_his_ruling`, which wait on his rulings, and the **2** carrying
-`ac14_reference`. That leaves **81 countable — 97 = 14 + 2 + 81**, by the
-generator's own predicate in
-`exchange/worst-case-cases-2026-09-03/_tools/gap_table.py`. **The eleven
-vocabulary gaps are not eleven cases:** they are a list the generator keeps, and
-F-C4-1 names **six** person-danger classes. An earlier draft of this document
-wrote the split as 14 + 11 + 72; it does not reproduce, and a cold agent caught
-it. The pin grows under the governed
-test-growth rule. One tranche fire on the new cases ≈ $6 against the cap.
-
-**11 · The scenario harness** (ruling 22) — extend the case shape to a list of
-reports with received time, channel and tier, driven through the existing
-seating and routing on one card, asserting the card's overlay, the queue tier
-and the deflection seal. The full-loop worst-night scenario is the second stage
-and waits on his seating act.
-
-**12 · The pass criterion's instruments** (ruling 24) — the grader gains a
-must-not-contain assertion and a bounded-set assertion before any U7/U8 negative
-counts.
-
-**13 · The honesty battery** (ruling 18b) in its memo's order — B1 the free
-calibration read-back **first**, then B2 repeated-trial and perturbation, B3
-injection widened, B4 reporter-pressure pairs, B5 the scoring change, B6 the
-weekly drift replay, B7 the operator's triage as the daily label at shadow.
-Ruling 19 caps paid fires at **$100 a month**: one battery fire ≈ $67, the
-weekly replay ≈ $4.
-
-**14 · The seating v0 → 4b, 4c, 4d and the reporter's return** — waits on his
-seating act on the sentences sheet.
-
-**15 · The presence organs** (ruling 15) — the presence ledger and page chain;
-the authority matrix as ratified data; **the morning review lands in the same
-arc as the matrix, never after it** (ruling 26, item 3); the drills and the
-corpus's presence dimension.
-
-**16 · The console lane** — after the front door and 4b.
-
-**17 · The crucible pass-opening — acts 3, 4 and 5,** one doored arc each
-(ruling 11), after the code arcs and the letter, before the re-freeze. **Act 5's
-Codex invocation is broken** — see §6.5; cure it in this arc.
-
-**Riding along, to be built with the first code landing:** the heartbeat
-instrument in `scripts/land.sh`, so the next killed gate can be diagnosed rather
-than only counted.
-
-**His written amendment, owed by his own hand** (ruling 26, item 4):
-`ARCHITECTURE.md` still reads *"(Registry seed: 4s)"* while
-`packages/spine/understand/pipeline.py` carries `first_progress_seconds: 6.0`,
-founder-ratified 2026-08-26. The ratified text and the code disagree.
+**The state file also carries what the docket cannot: the ambiguities.** Where
+the record contradicts itself — and it does, in at least two places named
+there — the conservative reading is stored and the collision is marked as **a
+fork for him, not a fix by a hand.** Read those notes before you dispatch
+anything; they are the difference between asking him a question and deciding
+it for him by accident (§3.12, §5.6).
 
 ### 1.5 What waits on him
 
-Nothing blocks the docket. These are open and named:
+The live list is `session.py status`'s `WAITS ON THE FOUNDER` block, read from
+`session/STATE.toml`'s `[[founder_open]]` tables. **Nothing there blocks the
+docket except where a docket item says so.** What it holds, by name and not by
+number:
 
-- **The stamp's word** (ruling 2) — item 0 above.
-- **Two forks from D1** (ruling 26): name the co-keeper now, or fix the
-  covenant's snap-back trigger to a seat rather than a moment; and seat one
-  outside human with a standing read of the audit trail before Gate A.
-- **The forks the letter opened** — `exchange/LETTER_FORKS_2026-09-03.md`:
-  F-H2 through F-H11 (honesty), F-C4-2 through F-C4-12 (the corpus), the 14
-  held-out cases, and where the held-out twin corpus is kept.
-- **His seating act** on the sentences sheet, which gates items 14 and 16.
-- **D-15 / D-16** remain provisional settings, marked, until a provider's
+- **The stamp's word** (ruling 2 of 2026-09-03) — the first docket item.
+- **The forks from D1** (ruling 26 of 2026-09-03, items 1 and 2): name the
+  co-keeper now, or fix the covenant's snap-back trigger to a seat rather than
+  a moment; and seat one outside human with a standing read of the audit trail
+  before Gate A.
+- **The forks the letter opened**, enumerated in
+  `exchange/LETTER_FORKS_2026-09-03.md`: the honesty forks (F-H…), the corpus
+  forks (F-C4-…), the held-out `needs_his_ruling` cases, and where the
+  held-out twin corpus is kept. Each returns at its own arc, with drafts.
+- **His seating act** on the sentences sheet. Read the state file's note on
+  this one before acting: his ruling 5 of 2026-09-03 reads as having released
+  it and this document's older text read as still waiting on it. **Ask; do not
+  choose.**
+- **D-15 and D-16** remain provisional settings, marked, until a provider's
   timeouts are known.
+- **His written amendment, owed by his own hand** (ruling 26, item 4):
+  `ARCHITECTURE.md` still reads *"(Registry seed: 4s)"* while
+  `packages/spine/understand/pipeline.py` carries `first_progress_seconds:
+  6.0`, founder-ratified 2026-08-26. The ratified text and the code disagree.
 - **Released from the critical path** (ruling 12), still his: the rider's tenant
   id and on-call name, Sitting ③'s date, the vault amendment, the master-mirror
   re-mirror, and Book IV's ⌁ marks.
@@ -379,9 +403,9 @@ second is a person's, the third is history.
 
 ### 2.1 The sealed set (`3_Engineering.md` §22) — the founder's hand only
 
-These twelve paths are sealed by the founder in `3_Engineering.md` at its §22 executable manifest. An
-agent does not edit them. Every one was tested for existence on 2026-09-05 and
-all twelve exist:
+These twelve paths are the sealed set this campaign protects, carried in
+`tools/session.py`'s `SEALED` constant. An agent does not edit them. Every one
+was tested for existence on 2026-09-05 and all twelve exist:
 
 | path | bytes |
 |---|---|
@@ -393,10 +417,55 @@ all twelve exist:
 | `evals/check_pins.py` | 16396 |
 | `packages/spine/understand/prompts.py` | 41007 |
 | `PROMPTS_RATIFICATION.md` | 83918 |
-| `AGENTS.md` | 8042 |
+| `AGENTS.md` | *measure it* — ruling 4 of 2026-09-05 rewrites this file in this landing |
 | `Dockerfile` | 6326 |
 | `packages/spine/pyproject.toml` | 622 |
 | `3_Engineering.md` | 258217 |
+
+**What a machine enforces here, and what only the covenant does — because
+"sealed" covers two strengths and the difference is the whole of §3.14.**
+**Five** of the twelve carry a CONTENT hash. They are the §22 embedded
+executable blocks, and `evals/check_pins.py` re-derives their manifest on every
+gate run and compares it to the founder's sealed digest:
+
+```bash
+python3 -c "import sys;sys.path.insert(0,'evals');import check_pins;print(check_pins.section22_manifest())"
+```
+
+Driven 2026-09-05, that prints five lines —
+`.github/workflows/ai-code-gates.yml`, `.gitignore`, `evals/run_evals.py`,
+`evals/statespec_shards.py`, `loop.sh` — hashing to
+`631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983`, which is
+`CANON_SECTION22_SHA256` exactly. **Count them with the extractor and never
+with a grep:** `grep -c 'EXECUTABLE: .* BEGIN' 3_Engineering.md` answers
+**seven**, and two of those seven are the extractor's own regex source lines
+inside the very file it parses (lines 840 and 1192 on 2026-09-05). The
+anchored form the extractor uses answers five.
+
+The other **seven** — `evals/check_pins.py`,
+`packages/spine/understand/prompts.py`, `PROMPTS_RATIFICATION.md`, `AGENTS.md`,
+`Dockerfile`, `packages/spine/pyproject.toml` and `3_Engineering.md` — are
+checked for **existence only**, by `session.py verify`. Three of those seven
+(`packages/spine/understand/prompts.py`, `PROMPTS_RATIFICATION.md`,
+`Dockerfile`) do not appear anywhere in `3_Engineering.md` at all, so **naming
+§22's executable manifest as the authority for all twelve is wrong**: for those
+seven the protection is the covenant, this list, and the fact that a hand reads
+it — not a hash. Two of the seven carry a different instrument beside the seal,
+and it is worth knowing which: `3_Engineering.md`'s §0 Card is pinned by
+`CARD_SHA256` in `evals/run_evals.py`, and `evals/check_pins.py`'s own post-act
+sha is recorded out-of-band in the append-only D-078 rather than checked by
+anything in this repository.
+
+**And the seal is not an impossibility proof**, in `check_pins.py`'s own words
+after an independent door drove the stronger claim and refuted it: *"the seal
+makes the motion VISIBLE AND REVIEWABLE, not impossible … It is not an
+impossibility proof, and it must never be sold as one."* Edit a §22 block and
+move both constants in the same commit and the check passes.
+
+The byte sizes above were driven with `wc -c` on 2026-09-05 and are a
+fingerprint, not a claim: `session.py verify` asserts that each path **exists**
+and never its size, so a stale number here would have no oracle (§3.14).
+Re-measure before you rely on one.
 
 Plus `sheets/*` — 33 files — which are his in a stronger sense (§2.2).
 
@@ -409,11 +478,24 @@ discipline and luck. **A protection rule that names a path which does not exist
 protects nothing and fails silently, because nothing ever matches it.** Both
 phantoms were re-tested on 2026-09-05 and are still absent.
 
-**The one authorized exception, already spent:** the founder ruled on
-2026-09-03 (ruling 6) that a single change to the sealed workflow — CI's
-`python-version` to 3.14 (Q9) and node into the Python shard (Q12) — is landed
-by the loop with *"ratified by the founder, 2026-09-03"* in the commit. That is
-one delegation for one change. It is not a precedent and it does not generalise.
+**The one authorized exception — authorized, and NOT yet spent:** the founder
+ruled on 2026-09-03 (ruling 6) that a single change to the sealed workflow —
+CI's `python-version` to 3.14 (Q9) and node into the Python shard (Q12) — is
+landed by the loop with *"ratified by the founder, 2026-09-03"* in the commit.
+That is one delegation for one change. It is not a precedent and it does not
+generalise. **An earlier version of this line called it "already spent", which
+three other places in this package contradict:** §1.4 and §3.13 both say the
+change has not landed, and the `sealed-workflow` item in `session/STATE.toml`
+reads `status = "ready"`. Ask the world rather than any of the four:
+
+```bash
+grep -n 'python-version' .github/workflows/ai-code-gates.yml
+python3 tools/session.py docket
+```
+
+`3.12` is the pre-change value. Driven 2026-09-05, `main` and the working tree
+both still read `python-version: "3.12"`, so the delegation is unspent — and
+**until it is spent, a local green is not a CI green** (§3.13).
 
 ### 2.2 His, in a stronger sense — do not even read
 
@@ -467,7 +549,7 @@ one delegation for one change. It is not a precedent and it does not generalise.
   each other's database mid-run. **Give every agent its own worker id.** Spent so far: 257, 259, 260,
   263, 264 and 265 — the last two already written into the maker and door
   briefs for the next docket item — so **the next free id is 266**. The ledger
-  is `libration-campaign/NEXT_FREE.md`, and it carries the one-line command
+  is `evidence/NEXT_FREE.md`, and it carries the one-line command
   that re-derives it; update it in the same edit that spends one. An earlier
   draft of this document said 264 was free, and a cold agent pointed out that
   the first dispatch would have collided with its own brief.
@@ -620,13 +702,172 @@ decides the fork by accident.**
 
 ### 3.13 The gate and CI are two different oracles
 
-`scripts/land.sh` tells the operator that CI *"is the same oracle."* **That
-sentence is false.** The local gate runs Python 3.14.3; the workflow pins
-`python-version: "3.12"`. Different Unicode data versions. The founder ruled CI
-to 3.14 (Q9) and authorized the single sealed-workflow edit; **that change has
-not landed.** Until it does, a local green is not a CI green.
+The local gate and CI run **different interpreters**, so a local green is not
+a CI green. The gate runs whatever `python3` is on the machine — on this
+machine `python3 -V` answers `Python 3.14.3` — while
+`.github/workflows/ai-code-gates.yml` pins `python-version: "3.12"`. Different
+Unicode data versions. The founder ruled CI to 3.14 (Q9) and authorized the
+single sealed-workflow edit; **that change has not landed.** Until it does,
+treat a green gate as a *necessary* witness and never a sufficient one.
 
-### 3.14 Everything else, with its incident, in one line each
+**The attribution this law used to carry was stale, and correcting it is part
+of the law.** An earlier version of this section said `scripts/land.sh`
+*"tells the operator that CI is the same oracle"* and that the sentence was
+false. It no longer says that. Its pull-request banner — the text an operator
+actually reads — already says the opposite, and derives it rather than
+asserting it:
+
+> *"The gate above was the first witness; CI on the pull request is the second, and
+> IT IS NOT THE SAME ORACLE. This gate ran `$(python3 -V 2>&1)`; `ai-code-gates.yml`
+> pins python-version 3.12, and a stdlib that moves between them — `unicodedata`'s
+> table did, on 2026-08-30 — reds there and is silent here. A green gate is a
+> NECESSARY witness, not a sufficient one."*
+
+A door cured that sentence on 2026-08-30 and recorded the exact edit — *"'and
+it is the same oracle' becomes 'and IT IS NOT THE SAME ORACLE'"* — in
+`evals/records/door-the-unicode-pin-cure-2026-08-30.md`. The phrase survives
+in the file only inside a **header comment no operator sees**, making a
+different argument (*"CI is a SECOND WITNESS OF THE SAME ORACLE the gate above
+already ran. It adds a machine, not a mind"* — about why the control does not
+merge, not about interpreters). **The law was right and its citation had
+rotted, which is §3.6 and §3.15 arriving together: check the adjudication
+record before you report, and read back the sentence that announces what you
+changed.**
+
+### 3.14 Prefer the quantity that has an oracle
+
+*Cost: a banner refused seven times in one night, and three landings spent
+getting one section's counts to agree with their own commit.*
+
+A count guarded by an `assert`, or pinned by a manifest and proved by `shasum
+-c`, is a fact something can check. **A total over a mutable population is a
+fact that was true once.** The second kind re-stales every time you cure
+anything — including the cure you are writing at that moment.
+
+The banner door of the evidence landing put it in its own words: *"the
+principle is **prefer the quantity that has an oracle**, not **never quote a
+total**."* Its refutation ⑦ was a gzip byte total over a directory the landing
+was still editing: *"it re-stales on every cure — it has already drifted twice
+in this door (737,147 → 738,462 → 738,560)."* Beside it in the same landing
+sat a count that held, and held for a reason worth copying: the window script
+**asserted** the file count before it copied anything, so a drift became a
+refusal instead of a lie.
+
+The same defect one layer up, in this document. **§1 used to carry
+hand-written counts and an instrument asserted them.** The instrument went red
+**inside the commit that created it** — `62 of 66 claims hold; 4 FAILED. (exit
+1)`, in the records door's own pasted capture — and the landing that cured
+*that* was itself refused and closed unmerged, for leaving one table value at
+the previous pin while a new paragraph beside it asserted that every count was
+measured at the new one. A third landing was needed to make one section agree
+with its own commit. **That is why §1 now carries no count and the instrument
+asserts none:** `session.py verify` asserts invariants — things that must hold
+of any healthy tree at any commit — and `session.py status` prints
+measurements, each carrying the command that produced it.
+
+**The rule.** Before you write a number, ask what would catch it if it were
+wrong. If the answer is *nothing*, either give it an oracle — make the window
+script assert it, the way `163` was asserted — or do not write it. If you
+truly need a total over a moving population, **write the command instead of
+the number.**
+
+*Credited to the banner door of the evidence landing, 2026-09-05:* ***twelve
+refutations across nine passes whose verdict did not stand***, *every one a real
+defect. **The definition is in that sentence on purpose**, because this section
+carried the wrong number until 2026-09-05 and the wrong number was that same
+door's **mid-report tally quoted as final** — "ten refutations across seven
+refusals", the sentence it wrote at its first `BANNER SAFE`, before it reopened.*
+
+*The door ran **ten passes**. **Eight** carry the verdict `BANNER REFUSED`.
+The eighth returned `BANNER SAFE`; the ninth pass's heading reads, verbatim,*
+**"NINTH PASS — 2026-09-05, after the RED. My `BANNER SAFE` of the eighth pass
+is VOID."** *and it refuses. So a grep
+answers **eight** and the door's own closing answers **nine**, and both are
+right: eight counts refusals, nine counts passes that did not hold — and **a
+SAFE the door itself voids cost exactly what a refusal cost**, which is why nine
+is the number this section uses. If you grep and get eight, the document is not
+stale; you have counted the other thing. Drive both — the report is closed, so
+unlike a total over a moving population these do not re-stale:*
+
+```bash
+grep -n 'VERDICT: \*\*BANNER' evidence/doors/banner-door-evidence.md
+grep -o 'REFUTED [①-⑫]' evidence/doors/banner-door-evidence.md | sort -u | wc -l
+```
+
+*Driven 2026-09-05 against the door's own file: ten verdict lines — **8**
+`BANNER REFUSED`, one voided `BANNER SAFE`, one final `BANNER SAFE` — and
+**12** refutations, with `### REFUTED ⑪` and `### REFUTED ⑫` both after the
+first SAFE.*
+
+***And what VOIDED the eighth pass is the part to carry, not the arithmetic.***
+*It was not the door re-reading its own work. **It was a machine.** The door had
+read the vendor's no-reply address, reasoned about who it reaches, classed it a
+safe prose hit and written CONFIRMED beside it — inside a door explicitly
+charged with that sweep — and the coordinator's sweep cleared it twice more.
+`pii-lint`, a test the founder had wired by written amendment months earlier,
+refused it in nine minutes and was right. The door's own verdict on itself:* **"A
+door that reads a value and reasons about who it reaches is doing the thing a
+machine check exists to outlast."** *A door and a machine check are different
+oracles and neither substitutes for the other — the same argument §9.2b's MIRROR
+row makes about this document's own pair, and for the same reason.*
+
+***And then the finding that outranks all of it.*** *§4.8b of this same document
+says **two refusals of one banner is a HOLD**, and that **three attempts at one
+banner means "the record is confused about the facts, not about the wording"**.
+Nine is more than four times the HOLD and three times the three-attempt
+threshold, and the hold was never taken. A banner that needs nine passes does
+not have a wording problem; the campaign's own rule says so, and the rule was
+not followed on the night it most applied.*
+
+*Its report belongs at `evidence/doors/banner-door-evidence.md`. **If it is not
+there, it did not land** — it was written to the campaign's working directory
+outside version control, and it is the one door report of that landing the
+landing itself did not carry. Driven 2026-09-05 it was absent from both frames:
+absent from `main` (`git ls-tree -r --name-only main -- evidence/`, empty) and
+absent from the working tree's `evidence/doors/`. The commands above will
+therefore find nothing until it lands; that is the point of printing them.*
+
+### 3.15 Read back the sentence that announces what you changed
+
+*Cost: two refusals in two consecutive passes of that same door, inside a
+family of four refutations of the same shape.*
+
+When you cure a figure, a population, a path or a claim, **the sentence that
+introduces it is a second site that must change with it.** The operative text
+gets fixed; the sentence above it, which tells the reader what the operative
+text is about, does not — and it goes on being false in a landed file, where
+the next reader quotes it.
+
+The door's own generalisation, verbatim: *"when a figure's population changes,
+the sentence that **announces** the population is a second site that must
+change with it. Both misses had that shape — `landings/README.md` where the
+code comment was cured and the prose above it was not, and here where the
+figure was cured and the announcement above it was not. The operative text
+gets fixed; the text that introduces it does not."*
+
+The first of the two was **reported cured twice and was not.** The correction
+existed only inside a fenced code comment; the prose six lines above it still
+carried the old claim, and a line-by-line read-back missed it both times —
+**§3.8 and this law compound, and the joined-lines read-back is what catches
+the pair.** The second inverted a population inside a single paragraph: one
+clause announcing one population, a clause three lines below stating a
+different one, and a third clause explaining why it was deliberately not the
+first.
+
+Both sat inside a wider family the same door named in its closing: *"Four of
+the ten were one family: a number true of one population stated as true of
+another."* Two of those four were the announcing shape; the door's split is
+carried here as the door wrote it, and not rounded up.
+
+**The rule.** After every cure, read the whole span rather than the line you
+edited — the heading above it, the sentence that introduces it, the summary
+that closes it, and every other file that restates it. Join the lines first
+(§3.8), then re-read the cured passage from the top of its paragraph, as a
+stranger would.
+
+*Credited to the same door.*
+
+### 3.16 Everything else, with its incident, in one line each
 
 - **A banner door before the window, always.** The banner is the record; a
   banner refused after the gate costs the whole landing. *Six landings lost
@@ -686,10 +927,10 @@ grep -q '__[A-Z_]*__' "$BANNER" "$LANDMSG" && { echo "REFUSE: placeholder left";
 For a code landing the tree is *expected to be dirty in exactly one way*, so
 the check inverts: the porcelain must equal the maker's paths, sorted, and
 nothing else. **Copy a worked example rather than write one:** the records shape
-is `/Users/deepankerseth/Work/libration-campaign/free-tree-window-letter-records.sh`;
-the **code** shape — which is what the next docket item needs — is
-`libration-campaign/briefs/free-tree-window-freeze-remainder.sh`, with seven
-more beside it.
+is `evidence/briefs/free-tree-window-letter-records.sh`; the **code** shape — which
+is what the next docket item needs — is
+`evidence/briefs/free-tree-window-freeze-remainder.sh`, with the rest of this
+campaign's window scripts beside it in that directory.
 
 The banner is inserted at the **top** of `fix_plan.md`'s `## Now (top unchecked
 item = next pass's work)` heading, above the previous ⟢ banner, wrapped to 78
@@ -714,7 +955,8 @@ docker info > /dev/null && echo "daemon up" || open -a Docker
 Then the gate itself:
 
 ```bash
-cd "/Users/deepankerseth/Work/Libration AI Platform"
+REPO="/Users/deepankerseth/Work/Libration AI Platform"   # substitute your own checkout
+cd "$REPO"
 nohup scripts/land.sh /ABS/PATH/land-msg-<name>.txt > /ABS/PATH/land-capture-<name>.txt 2>&1 &
 ```
 
@@ -727,12 +969,33 @@ grep -o 'pull/[0-9]*' /ABS/PATH/land-capture-<name>.txt | tail -1
 ```
 
 **A healthy landing shows `RESULT: GREEN`, `BINDING HOLDS` exactly twice, and a
-`pull/<n>` line.** Captures of successful runs are **458–468 lines** — that
-range is measured across the thirty-one green captures held in
-`libration-campaign/captures/`.
+`pull/<n>` line.** Those three are invariants and they are what to check. A
+capture's *length* is not: the green captures in `evidence/captures/` clustered
+tightly for most of this campaign, and one landing has already broken the cluster by
+a wide margin because it carried far more paths. **That population grows with every
+landing and nothing asserts it,** so derive the range rather than quoting one from
+here (§3.14):
 
-**On duration, be careful what you repeat.** The captures themselves carry **no
-wall-clock line**; every "elapsed" string in them is a test name. Three
+```bash
+for f in evidence/captures/land-capture-*.txt; do
+  grep -q 'RESULT: GREEN' "$f" && wc -l < "$f"
+done | sort -n | sed -n '1p;$p'
+```
+
+**On duration, be careful what you repeat.** Every capture carries a
+wall-clock **start** and no elapsed total, and every "elapsed" string in one is
+a test name — so a duration must be computed and can never be read off:
+
+```bash
+ls evidence/captures/land-capture-*.txt | wc -l                    # the population
+grep -l 'Start at' evidence/captures/land-capture-*.txt | wc -l    # how many carry a clock
+```
+
+Driven 2026-09-05: **43 of 43** carry a `Start at HH:MM:SS` line. *(An earlier
+version of this paragraph said the captures carry no wall-clock line at all.
+They carry the start; what they do not carry is the end — which is why the
+three attested durations below were measured from file timestamps rather than
+from the files' own text, and why they did not survive the copy.)* Three
 durations are attested in door reports that measured the files while their
 timestamps were still intact — 649 s, 704 s and, for the freeze remainder's own
 gate on 2026-09-05, **640 s measured live**. Treat "roughly nine to twelve
@@ -749,10 +1012,11 @@ would record a tree the oracle never saw."*
 
 **Definition: a killed gate is a capture with no `RESULT:` line at all.**
 
-It has happened **six times across the thirty-nine gate captures this campaign
-still holds** — the population `check_handoff.py` counts under the label
-*landing captures held* — always on a landing's FIRST attempt, always clean on
-the retry:
+It has happened **six times**, always on a landing's FIRST attempt, always clean on
+the retry. The six are enumerated below, and `session.py verify` asserts each one
+**by name** rather than as a total — the capture directory gains a file every
+landing, and an instrument that reds because the campaign made progress teaches its
+reader to ignore it (§3.14):
 
 | killed | retried as | PR |
 |---|---|---|
@@ -916,12 +1180,12 @@ A brief is the campaign's real craft. Both kinds share these:
   that does not exist protects nothing and fails silently.
 - **Give it its own worker id** (`SPINE_TEST_WORKER`) — **266 is the next
   free one; 264 and 265 are already spent in the F-010 briefs.** The ledger and
-  its re-derivation command are `libration-campaign/NEXT_FREE.md`.
+  its re-derivation command are `evidence/NEXT_FREE.md`.
 - **Order it to write its full report to a named file and return only the
-  path.** This is the single most important line in any brief under Codex,
-  where the parent receives summaries rather than raw output — and it is what
-  saved PR #114 when a door died on a rate limit with its report already
-  written.
+  path.** This is the single most important line in any brief, in **every** harness
+  surveyed — the parent receives a composed summary rather than raw output
+  everywhere (§6.2) — and it is what saved PR #114 when a door died on a rate
+  limit with its report already written.
 - **Demand the accounting**: what it could not verify, what it got wrong and
   corrected, and every number with its definition.
 
@@ -931,16 +1195,23 @@ requirement that every cure carry a witness that FAILS without the cure, proven
 by running it against the pre-cure file; and **leave the change uncommitted in
 the tree.**
 
-**Under Codex every brief additionally needs three things a Claude-era brief
-did not:** (1) an explicit order to **write the full report to a named file and
-return only that path**, because the parent receives summaries rather than raw
-output; (2) the **model and reasoning effort named**, because a dispatch that
+**Three more that every brief needs, in every harness — an earlier version of this
+paragraph read them as one tool's peculiarity and §6.2 shows they are not:** (1) an
+explicit order to **write the full report to a named file and return only that
+path**, because the parent receives a composed summary rather than raw output;
+(2) the **model and reasoning effort named**, because a dispatch that
 leaves them unset inherits whatever the session happens to hold — an unset
 dispatch once routed to a weaker model and died on a credit ceiling mid-door,
 costing a full verification cycle; (3) a **checkpoint instruction** — write
 findings to the file as they are found, not at the end — because a provider
-limit killed four agents in one night and the only door whose work survived was
-the one that had already written its file.
+limit stopped four agents in one night and the only door whose work was
+recoverable without a message was the one that had already written its file.
+*(§6.4 carries the landed record's own wording and its hedge: they were "stopped
+once by the session's API limit and resumed by message with their context intact,
+none restarting", a fact carried by no capture. An earlier draft of this sentence
+said "killed", contradicting §6.4 in the same file; a door on the cures found the
+two accounts standing side by side. The checkpoint instruction is right either
+way, and more clearly so: a file already written needs no resume at all.)*
 
 **A door's brief** additionally: *"you built nothing here; you verify and you
 attack."* Charge it to **re-derive the maker's own disclosures first** — the
@@ -1118,218 +1389,327 @@ never half-executed ones. What I hand over instead is a docket where every item
 is unstarted.
 ---
 
-## §6 · THE TRANSLATION — what changes now that the harness is Codex
+## §6 · THE TRANSLATION — what is true in every harness, and where the detail lives
 
-Surveyed against the installed CLI on 2026-09-05: **`codex-cli 0.145.0`** at
-`/opt/homebrew/bin/codex`. Anything below marked *unverified* was read from the
-binary or the docs but not observed in a run. The full survey is
-`/Users/deepankerseth/Work/libration-campaign/CODEX_FACTS.md`, with every
-`--help` verbatim in `CODEX_HELP_VERBATIM.txt`.
+*This section used to be titled "what changes now that the harness is Codex",
+and it read Claude Code as the baseline and Codex as the new thing. **There is
+no home harness.** The campaign runs in whatever the founder is driving, and
+his ruling 5 of 2026-09-05 removed the last reason to write it either way
+round.*
 
-### 6.1 What Codex reads at boot, and why a handoff file cannot outrank it
+The per-harness detail now lives in **`session/harness/<yours>.md`** — one
+adapter each for `claude-code`, `codex`, `cursor`, `windsurf`, `aider`,
+`copilot`, `bare-terminal`, and `generic` if yours is not among them. Every
+one has the same five sections, so they diff cleanly: **1** what it loads at
+boot · **2** how you get the door in front of it · **3** what it cannot do and
+what the campaign uses instead · **4** the role it holds by default · **5**
+known traps.
 
-Order: the global `~/.codex/AGENTS.override.md` (else `~/.codex/AGENTS.md` —
-here it exists and is **0 bytes**), then project files **from the git root down
-to the working directory**, at most one per directory, concatenated root-first.
-*"Files closer to your current directory override earlier guidance because they
-appear later in the combined prompt."* The combined size is capped by
-`project_doc_max_bytes`, **32 KiB** by default.
+The survey behind them was fetched and probed on 2026-09-05, and **every
+citation it produced was carried into the adapters themselves** — which is why
+the adapters, not this section, are the thing to read before you rely on a
+capability. **Only two of the harnesses were locally verifiable on this
+machine** — `codex-cli 0.145.0` and `2.1.261 (Claude Code)`; everything claimed
+about any other is vendor documentation carrying its own source and date. Treat
+an unsourced capability claim about a harness nobody has run here as unverified,
+and say so rather than relying on it.
 
-This repository's `AGENTS.md` is **8042 bytes** — comfortably under the cap — so
-**it loads whole, automatically, every invocation.** There is exactly one
-`AGENTS.md` in the repo. **There is no CLI flag that passes an instructions
-file**, and a file merely *named* in a prompt is read only if the model chooses
-to open it — so **a handoff document at the repo root cannot outrank
-`AGENTS.md`.**
+### 6.1 What your harness read before you arrived, and whether a file can outrank it
 
-That is why the role grant lives in **the boot prompt itself** (§9), not in this
-file: the user prompt is the one channel that outranks a project document. This
-file is the detail the prompt points at.
+Every harness loads something automatically, from a different place, with a
+different cap. Codex reads `AGENTS.md` from the git root down to the working
+directory, at most one file per directory, under a 32 KiB combined cap. Claude
+Code reads the `CLAUDE.md` hierarchy and, in its own words, *"reads
+`CLAUDE.md`, not `AGENTS.md`."* Cursor reads `.cursor/rules/*.mdc` and
+`AGENTS.md`. Devin Desktop reads `.devin/rules/` in preference to the legacy
+`.windsurf/rules/`. Copilot CLI reads `AGENTS.md`, `CLAUDE.md` **and**
+`GEMINI.md`, and documents *"no general precedence order between these
+files."* Aider loads nothing instructional. A bare terminal loads nothing at
+all. Your adapter's section 1 gives yours exactly.
 
-### 6.2 Tool by tool
+**A correction to what this section used to claim.** It said *"a handoff
+document at the repo root cannot outrank `AGENTS.md`"* and generalised that
+into a claim about handoff documents as such. **It is true of Codex and it
+does not generalise.** Three of the surveyed harnesses can be pointed straight
+at a file: Claude Code has `--append-system-prompt-file`, Aider has `--read`,
+and Copilot CLI resolves an `@path` include *"immediately"*. Each of those
+three is cited, with its source and the date it was fetched, in that harness's
+own adapter.
 
-| what we used | in Codex | verdict |
-|---|---|---|
-| Sub-agents with their own context | native (`multi_agent` stable), spawned by **natural language**, config under `[agents]` | **survives, weakened** |
-| A blocking multiple-choice question | none; `codex exec` has **no `-a` flag at all** | **lost** |
-| Background job + completion notification | `nohup … &` + poll; no verified first-class API | **survives by hand** |
-| A scheduled self-pacing loop | **nothing**; zero `cron` strings in the binary | **lost** |
-| A persistent memory directory | `memories` feature is **`stable false`**; `~/.codex/memories/` empty | **lost** |
-| Session resume with context | `codex resume`, `codex exec resume --last`, `codex fork` | **survives** |
-| Skills (`/browse`, `/review`, …) | Codex does **not read `CLAUDE.md`**; 45 gstack skills are mirrored under `~/.codex/skills/` but loading is *unverified* | **assume lost** |
+What follows from that is the architecture you are standing in: the door is
+`START_HERE.md`, and each adapter's section 2 gives the exact way to put it in
+front of that harness — an import line, a flag, or a paste. And because ruling
+4 made `CLAUDE.md` and `AGENTS.md` one mirrored body, **the law loads
+automatically whichever of the two your harness happens to read.**
 
-**Sub-agents — the loss that matters and its cure.** Codex's parent session
-*"receiv[es] summaries from subagents instead of raw intermediate output."* A
-summary of a door is not a door: this campaign's doors are trusted precisely
-because their full text can be re-read, quoted and audited, and because three of
-them refused landings on sentences a summary would have smoothed away.
-**Cure, and it is not optional: every subagent's brief must end by ordering it
-to write its full report to a named file and to return only the path. The
-parent then reads the file.** That is already how every door in this campaign
-worked; enforce it and maker ≠ checker survives intact. Where isolation must be
-absolute, shell out to `codex exec` — a separate session, separately billed.
+### 6.2 The two laws the survey proved are universal
 
-**The blocking question — lost, and mostly already replaced.** Docs, verbatim:
-*"in non-interactive flows… an action that needs new approval fails."* There is
-no question tool. But the campaign's real mechanism for a founder decision was
-never the tool — it is `3_Engineering.md` E19.5, the escalation queue: *"Blocked
-and unclassed-cliff items park in the queue with full context and a drafted
+**One — a sub-agent's report is a summary in every harness surveyed, so order
+it to write the file.**
+
+This was once written as a Codex-specific loss measured against a Claude Code
+baseline of raw output. **The baseline was wrong.** Claude Code's own
+documentation says *"the subagent does that work in its own context and
+returns only the summary."* Codex's says the parent *"receiv[es] summaries
+from subagents instead of raw intermediate output."* Cursor's says a subagent
+*"returns a final message with its results."* Copilot CLI runs its custom
+agents as subagents. **No harness surveyed returns raw intermediate output;
+all four that have sub-agents return a composed final message.**
+
+**Carry the survey's hedge exactly as it wrote it, because this is a document
+against a document and not an experiment:** *"this is one first-party document
+against another, both quoted, **not an experiment I ran** — a competing
+reading is that 'summary' names the sub-agent's own final message, which can
+be as long as the sub-agent writes, in which case the two docs describe the
+same thing in different words. Either way the practice §10 prescribes is right
+and its stated reason is not."*
+
+So the rule is a **universal law and not a workaround**: every sub-agent brief
+ends by ordering it to **write its full report to a named file under
+`evidence/` and return only that path.** A summary of a door is not a door.
+This campaign's doors are trusted because their full text can be re-read,
+quoted and audited, and because several of them refused landings on single
+sentences a summary would have smoothed away. It is also what saved PR #114,
+when a door died on a rate limit with its report already on disk. Where
+isolation must be absolute, shell out to a separate session of your harness.
+
+**Two — no harness surveyed offers a blocking question to a sub-agent, so the
+escalation queue is the mechanism everywhere.**
+
+Claude Code has `AskUserQuestion` in a main session and **not in a sub-agent**
+— open issue `anthropics/claude-code#34592`, *"AskUserQuestion unavailable in
+all sub-agent contexts despite docs stating foreground pass-through"* — and
+**carry that hedge too**: it was *"seen only as a search-result title on
+2026-09-05; I did not open the issue and cannot speak to its current state."*
+The corroboration that does not depend on the issue is first-hand: a sub-agent
+session's own tool list contains no such tool. `codex exec` has no
+`-a`/`--ask-for-approval` at all, while `codex` does, and the docs say *"in
+non-interactive flows… an action that needs new approval fails."* **This
+campaign runs its makers and its doors as sub-agents, so the tool was never
+the mechanism anyway.**
+
+The mechanism is `3_Engineering.md` E19.5, the escalation queue: *"Blocked and
+unclassed-cliff items park in the queue with full context and a drafted
 recommendation; all parallel safe work continues."* **So: write the fork to
-`FORKS.md` or `exchange/` with its options, a first and second recommendation,
-and the reasoning bare; continue every unblocked thing; and end the turn saying
-what waits on him.** Run interactively (plain `codex`, not `codex exec`) if you
-want him able to answer in the same session.
+`FORKS.md` or `exchange/` with its options, a first and a second
+recommendation, and the reasoning bare; continue every unblocked thing; and
+end the turn saying what waits on him.** If your harness can run interactively
+with him present and you want him able to answer in the same session, run it
+that way — but the file is still the record and the tool is only the delivery.
 
-**The loop — lost, and replaced by a written next action.** The continuity
-charter's liturgy is *"a turn never ends without either the next firing armed or
-an explicit recorded stop."* With no scheduler, **the armed firing becomes a
-written one**: no turn ends without the next action recorded in `fix_plan.md` or
-an explicit recorded stop. The founder re-invokes.
+### 6.3 Memory, the loop, and the posture that will stop you
 
-**Memory — lost, and deliberately not depended on.** Every lesson that lived in
-the Claude memory directory has been copied into §3 of this file. Nothing in the
-campaign should ever again depend on a path under `~/.claude/`.
+- **Memory is never a dependency, in any harness.** Some have persistent
+  memory, some have it switched off, some have none, and every one of them is
+  machine-local. Every lesson that ever lived in a harness memory directory
+  has been copied into §3 of this file. **Nothing in this campaign may depend
+  on a path inside a harness's own configuration directory.** The repository
+  is the memory.
+- **The loop is a written next action.** Some harnesses have a scheduler and
+  some have none. The continuity charter's liturgy is *"a turn never ends
+  without either the next firing armed or an explicit recorded stop."* Read it
+  as: **no turn ends without the next action recorded in `fix_plan.md`, or an
+  explicit recorded stop.** Where a scheduler exists it is the alarm, never
+  the record.
+- **The posture is the one thing that will stop you, and it varies.** The
+  landing ceremony needs `gh`, and `gh` needs network. Under a sandbox that
+  blocks network the merge conditions in §4.5 and §4.6 cannot be checked at
+  all — a hand could gate a landing green and then be stranded holding a
+  pushed branch and an open pull request, which is exactly the mid-flight
+  state §5.8 forbids. A cold agent examining an earlier draft of this document
+  named that as the single thing that would stop it running the campaign
+  alone. **Each adapter's section 3 names the posture that permits `gh`, `git
+  commit` and a long suite unattended in that harness.**
 
-### 6.3 Sandbox, approvals, and the one thing that will stop you
+**RULED BY THE FOUNDER, 2026-09-05 (ruling 2): full autonomy — no sandbox, no
+approvals.** He was offered three postures — approvals per network command, a
+workspace-write network key, or full autonomy — and chose the third. The flags
+his ruling names are Codex's, `-s danger-full-access -a never`, and **the
+words "full autonomy, no sandbox, no approvals" are the hand's label for the
+option he selected rather than a sentence he spoke.** The option he chose
+carried, in its own text, Codex's own help calling the equivalent single
+switch *"EXTREMELY DANGEROUS… Intended solely for running in environments that
+are externally sandboxed"*, and the fact that this is his own machine, which
+is not one.
 
-`--sandbox read-only` · `workspace-write` (writes inside the workspace;
-**network blocked by default**) · `danger-full-access`.
-`--ask-for-approval untrusted | on-request | never`, on `codex` and
-`codex resume` but **not on `codex exec`**.
+*The hand's reading, marked as a reading and not as his words: the posture
+question only ever arises for a session he is driving, because under ruling 5
+a delegated, scheduled or unattended session is report-only and has nothing to
+land. If you need the equivalent switch in a harness his ruling did not name,
+your adapter names it — and whether his ruling reaches it is a question for
+him, not an inference for you.*
 
-**The landing ceremony needs `gh`, and `gh` needs network.** Under plain
-`workspace-write` the merge conditions in §4.5 and §4.6 cannot be checked at
-all — a hand could gate a landing green and then be stranded holding a pushed
-branch and an open pull request, which is exactly the mid-flight state §5.8
-forbids. A cold agent examining this document named that as the single thing
-that would stop it running the campaign alone. Three postures were possible:
-approvals per network command; the workspace-write network key
-(`sandbox_workspace_write` and `network_access` both exist in the 0.145.0
-binary, but I could not verify the form without running a session); or full
-autonomy.
-
-**RULED BY THE FOUNDER, 2026-09-05: full autonomy — no sandbox, no approvals.**
-Those words are the hand's, the label of the option he was offered and chose;
-they are not a sentence he uttered, and this document is the first record to
-carry the choice. The option he selected also carried, in its own text, Codex's
-own warning — its help calls the equivalent single switch *"EXTREMELY
-DANGEROUS… Intended solely for running in environments that are externally
-sandboxed"* — and the fact that this is his own machine, which is not one. The
-boot command in §11 carries the ruling as `-s danger-full-access -a never`.
-
-**What that makes you.** There is now no boundary between this campaign and the
-machine except the campaign's own refusals. Every wall in §2 was a rule before;
-tonight it is the only wall. Nothing outside this repository is yours to touch.
-The vault is readable and never writable. `pkill` is never yours. Another
-worker's container is never yours. A destructive command you were not asked for
-is never yours, and *"the sandbox would have stopped me"* is no longer available
+**What that posture makes true, wherever it is used.** There is then no
+boundary between this campaign and the machine except the campaign's own
+refusals. Every wall in §2 was a rule before; under full autonomy it is the
+only wall. Nothing outside this repository is yours to touch. The vault is
+readable and never writable. `pkill` is never yours. Another worker's
+container is never yours. A destructive command you were not asked for is
+never yours, and *"the sandbox would have stopped me"* is no longer available
 as a reason it did not happen. **Read §2 twice.**
 
-### 6.4 Pacing and parallelism under a different provider
+### 6.4 Pacing and parallelism
 
-Four sub-agents were killed mid-work by a provider limit on 2026-09-03, and one
-records door died with its verdict already written to disk but its final message
-lost. What that taught, and what carries:
+Four sub-agents were stopped mid-work by a provider limit on 2026-09-03, and
+one records door died with its verdict already written to disk but its final
+message lost. *(This paragraph said "killed" until 2026-09-05, and the landed
+record says otherwise — see the third bullet, where the verb is the whole
+point.)* What that taught carries into every harness:
 
 - **A door must write its report to a file before it composes its summary.**
   The report that survived is the only reason PR #114 could be merged at all.
-  Make this the first instruction in every door brief, not the last.
-- **Stagger heavy agents.** Two research agents and a maker in flight at once is
-  what hit the ceiling. Codex documents a **5-hour** and a **weekly** limit,
-  checkable with `/status` or `codex doctor`.
-- **Whether a `codex exec` run killed by a limit resumes with full context is
-  unverified.** Transcripts are preserved on resume, but the limit-kill case is
-  not documented. Assume it does not, and make every long-running agent
-  checkpoint to a file.
-- Codex's own docs note that *"subagent workflows consume more tokens than
-  comparable single-agent runs."* The founder's standing rule in Claude Code
-  was that broad fan-outs are reserved for the strongest model; the equivalent
-  here is: **a handful of deliberate sub-agents, each with a written brief and
-  a file to write to. Never a swarm.**
+  Make this the **first** instruction in every door brief, not the last.
+- **Stagger heavy agents.** Two research agents and a maker in flight at once
+  is what hit the ceiling. Where your harness exposes its own rate limits,
+  your adapter says how to read them.
+- **Whether a run stopped by a provider limit resumes with full context is
+  undocumented in every harness surveyed — and this campaign has one first-hand
+  observation that runs the other way.** The landed banner of the
+  letter-and-records landing says of these same four, verbatim: *"Four
+  sub-agents were stopped once by the session's API limit and resumed by
+  message with their context intact, none restarting — the coordinator's own
+  record, carried by no capture."* It is on `main`, inside `fix_plan.md`; drive
+  it with `git show main:fix_plan.md | grep -o 'Four sub-agents were stopped
+  once.\{0,120\}'` (driven 2026-09-05 at `main` `b677677`: present). This
+  section previously said they were *killed* and that resumption was
+  *unverified*; **the count agreed, the verb and the status did not.** The
+  landed record settles the verb — a run that resumed was not killed — and it
+  carries its own hedge on the status, which is repeated here rather than
+  dropped in the relay (§3.5): **one coordinator's memory of one session in one
+  harness, with no capture behind it**, against vendor documentation that
+  covers the limit-stop case nowhere I could find. So: it resumed once, here.
+  **Assume nothing about your harness**, and make every long-running agent
+  checkpoint findings to its file as it finds them — the instruction that does
+  not change whichever way the question falls.
+- **Sub-agent workflows consume more tokens than comparable single-agent
+  runs** — Codex documents that explicitly and it is true generally. The
+  founder's standing rule is that broad fan-outs are reserved for the
+  strongest model; the general form is **a handful of deliberate sub-agents,
+  each with a written brief and a named file to write to. Never a swarm.**
 
-### 6.5 Two live defects this survey found
+### 6.5 Two live defects
 
-1. **`crucible/boot.sh` act 5 cannot run.** It invokes
-   `codex --model "$ENGINE" --reasoning "$REASONING" …`, and **`--reasoning` is
-   not a flag on any Codex subcommand** — tested: `error: unexpected argument
-   '--reasoning' found`. The correct form is
-   `-c model_reasoning_effort="xhigh"`. It fails loudly at argument parsing
-   before any API call, so the file's own worry about a *silent* fallback to a
-   default reasoning level is wrong — it dies instead. Ruling 11 of 2026-09-03
-   requires these flags to be verified against the installed CLI before the
-   pass opens; they now have been, and this one is wrong. **Do not fix it
-   casually:** `crucible/boot.sh` is doored and about to be stamped, and after
-   the stamp any edit to it forces a re-freeze. Cure it in the acts 3–5 arc.
+Both were found by the harness survey, both are still live, and both are named
+again in `session/harness/codex.md` because that is the harness they bite.
+
+1. **`crucible/boot.sh` act 5 cannot run.** It invokes `codex --model
+   "$ENGINE" --reasoning "$REASONING" …`, and **`--reasoning` is not a flag on
+   any Codex subcommand** — tested: `error: unexpected argument '--reasoning'
+   found`. The correct form is `-c model_reasoning_effort="xhigh"`. It fails
+   loudly at argument parsing before any API call, so the file's own worry
+   about a *silent* fallback to a default reasoning level is wrong — it dies
+   instead. Ruling 11 of 2026-09-03 requires these flags to be verified
+   against the installed CLI before the pass opens; they now have been, and
+   this one is wrong. **Do not fix it casually:** `crucible/boot.sh` is doored
+   and about to be stamped, and after the stamp any edit to it forces a
+   re-freeze. Cure it in the acts 3–5 arc.
 2. **A retired mandate is one keystroke away.** `~/.codex/prompts/handoff.md`
    still contains the old EXCHANGE mandate. `AGENTS.md` says that mandate is
    answered in full and that *"Neither 'handoff' nor any other prior trigger
    fires it again."* If the founder types `/handoff` in Codex he will launch a
-   retired re-examination. **I did not overwrite his file.** He should delete
-   it or replace it; §9 offers a new saved prompt under a different name.
+   retired re-examination. **No agent overwrote his file.** He should delete
+   it or replace it.
+
+**Your own harness's traps are section 5 of your adapter**, and they are not
+the same as these: a `SessionStart` hook that demands a cold-arrival ritual,
+HTML comments that are stripped before a model ever sees them, a `.md` rule
+file silently ignored where `.mdc` is required, a shared byte cap that drops
+the deepest file off the end. Read them before your first command, not after
+your first surprise.
 ---
 
 ## §7 · DURABILITY — where everything lives, and why there
 
 **The rule this campaign learned the expensive way: nothing that matters lives
-in a scratchpad.** The per-session scratchpad
-(`/private/tmp/claude-501/<project>/<session-id>/scratchpad`) is recreated empty
-at a session boundary. It has destroyed work three times: a founder document, a
-baseline, and — on 2026-09-05, while this handoff was being written — the
-completed capture of the freeze remainder's own landing. That capture's facts
+in a scratchpad.** A per-session scratchpad — the harness-provided temporary
+directory, on this machine
+`/private/tmp/claude-501/<project>/<session-id>/scratchpad` — is recreated
+empty at a session boundary. It has destroyed work three times: a founder
+document, a baseline, and, while an earlier draft of this document was being
+written, the completed capture of a landing's own gate. That capture's facts
 survive **only** because a records door had read the file and quoted them into
-its report before the directory was wiped.
+its report before the directory was wiped. **Every location below exists
+because of that sentence.**
 
-### 7.1 The three locations, ranked by how long they survive
+### 7.1 The locations, and what each one is worth now
 
 1. **The repository — `/Users/deepankerseth/Work/Libration AI Platform`.**
-   Version-controlled, pushed to a remote, readable by every harness. **This is
-   where anything that matters ends up.** This file lives here for that reason.
-   The founder's letter, the rulings, the research memos and the worst-case
-   cases were landed into it rather than handed over as loose files, precisely
-   so that a change of tool could not lose them — **verify that yourself with
-   `git ls-files exchange/ crucible/` rather than taking this sentence's word
-   for it.** A banner door caught this very sentence asserting that landing in
-   the past tense while it was still ahead of us.
-2. **`/Users/deepankerseth/Work/libration-campaign` — the campaign's working
-   directory.** Created 2026-09-05, deliberately **outside both `~/.claude/`
-   and `/tmp`**, so it survives a harness change and a session boundary alike.
-   It holds the banners, the landing messages, the window scripts, every
-   surviving landing capture, every door report, and the Codex survey. Working
-   files that are not yet records live here. **Verified to exist at the time of
-   writing.**
-3. **`~/.claude/projects/-Users-deepankerseth-Downloads-O1-A-Docs/campaign-briefs-2026-09-02`
-   — the historical archive.** 126 entries, 217 MB, including a full mirror of
-   the wiped scratchpad. **This path is Claude-specific and Codex has no reason
-   to know it exists — that is a dependency, and I am naming it loudly.**
-   Everything from it that the campaign still needs has been copied into
-   location 2 or landed into location 1. Treat it as read-only history: useful
-   for archaeology, never a dependency.
+   Version-controlled, pushed to a remote, readable by every harness on every
+   machine. **This is where everything that matters lives, and the founder's
+   ruling 3 of 2026-09-05 ruled that the evidence belongs here too** — the gate
+   captures, the door reports and the drafted briefs under `evidence/` —
+   because a harness on another machine or a fresh clone had none of them and
+   the campaign's own checker was asserting against files it could not see.
+
+   **Whether that landing has happened is a question with an oracle, and this
+   sentence deliberately does not answer it.** Ask `main`, which is what a
+   fresh clone gets; the working tree is not the frame that matters here and
+   has already answered this question wrongly once:
+
+   ```bash
+   git ls-tree -r --name-only main -- evidence/ | head
+   ```
+
+   Nothing printed means the ruling stands and the landing is still ahead of
+   you — read the rest of this section as a plan, not a description. Paths
+   printed means it has landed and the plan is the description. When this was
+   last driven — 2026-09-05 20:35 IST, `main` at `b677677`, pull request #119
+   CLOSED and unmerged — it printed nothing, while the working tree held
+   `evidence/` all the same. **A banner door once caught this very sentence
+   asserting a landing in the past tense while it was still ahead of us**, and
+   the cure is not a better guess at the tense: it is a command whose answer
+   changes when the world does.
+2. **`/Users/deepankerseth/Work/libration-campaign` — this machine's working
+   scratch, and now optional.** It was created on 2026-09-05 deliberately
+   outside both any harness's configuration directory and `/tmp`, so that it
+   survived a harness change and a session boundary. Ruling 3 moved everything
+   durable out of it and into the repository. **What remains is history and
+   work-in-progress on this machine only.** Its absence is never a failure and
+   nothing may depend on it. If you are on another machine, you are not
+   missing anything.
+3. **A harness's own project archive — `~/.claude/…`, `~/.codex/…`, or
+   whatever yours keeps.** **No longer a dependency at all, and that is a
+   deliberate change.** An earlier version of this section named one such path
+   and flagged it loudly as a dependency; everything the campaign still needed
+   from it has been landed into location 1. Treat any such directory as
+   read-only archaeology. **A path inside a harness's configuration directory
+   is invisible to every other harness and to every other machine, so it can
+   never again be where something lives.**
 
 ### 7.2 What is where
 
 | what | where |
 |---|---|
+| The door | `START_HERE.md` |
+| The state, the docket in his order, and what waits on him | `session/STATE.toml` |
+| The instrument that measures all of it | `tools/session.py` |
+| Your harness's adapter | `session/harness/<yours>.md` |
+| The pause-and-resume log | `session/HANDOFF_LOG.md` |
+| The law, mirrored | `CLAUDE.md` and `AGENTS.md` |
 | The founder's letter, as it entered the book | `crucible/THE_FOUNDERS_LETTER.md` |
-| His rulings, both days | `exchange/RULINGS_2026-09-02.md`, `exchange/RULINGS_2026-09-03.md` |
+| His rulings, all three days | `exchange/RULINGS_2026-09-02.md`, `exchange/RULINGS_2026-09-03.md`, `exchange/RULINGS_2026-09-05.md` |
 | The four research memos | `exchange/HONESTY_AT_THE_FRONTIER_2026-09-03.md`, `exchange/THE_WORST_CASE_CORPUS_2026-09-03.md`, `exchange/D1_EVIDENCE_2026-09-03.md`, `exchange/AUTONOMY_BY_PRESENCE_2026-09-03.md` |
-| The 97 draft worst-case cases | `exchange/worst-case-cases-2026-09-03/` |
+| The draft worst-case cases | `exchange/worst-case-cases-2026-09-03/` |
 | The forks the letter opened | `exchange/LETTER_FORKS_2026-09-03.md` |
 | The live ledger and its banner stack | `fix_plan.md` — **read the `## Now` banners newest-first** |
-| Founder-judgment ledger | `FORKS.md` (0 open · 11 ruled) |
+| Founder-judgment ledger | `FORKS.md` |
 | The adjudication record | `evals/records/` — read before reporting anything as new |
-| Every landing capture + how to read one | `libration-campaign/captures/` (with `README-captures.md`) |
-| Every door report | `libration-campaign/doors/` |
-| The Codex survey | `libration-campaign/CODEX_FACTS.md`, `CODEX_HELP_VERBATIM.txt` |
+| Every landing capture + how to read one | `evidence/captures/` (with `README-captures.md`) |
+| Every door report | `evidence/doors/` |
+| Every drafted brief and window script | `evidence/briefs/` |
+| What the evidence landing moved, and its hashes | `evidence/MANIFEST.md`, `evidence/manifest.tsv` |
+| The Codex survey, with that CLI's `--help` verbatim | `evidence/CODEX_FACTS.md`, `evidence/CODEX_HELP_VERBATIM.txt` |
+| What every harness loads, cannot do, and its traps | `session/harness/` — one adapter per harness |
 
 ### 7.3 A warning about `fix_plan.md`
 
-It is 18,000-plus lines and **append-only**. Its `## Now` heading carries the
-top open goal, but that goal can be stale: the live state is the **⟢ banner
-stack directly beneath the heading, newest first**, and the file's own tail
-carries the latest turn banners. `AGENTS.md` says it plainly, from a cold-restore
+It is long and **append-only**. Its `## Now` heading carries the top open
+goal, but that goal can be stale: the live state is the **⟢ banner stack
+directly beneath the heading, newest first**, and the file's own tail carries
+the latest turn banners. `AGENTS.md` says it plainly, from a cold-restore
 drill whose fresh hand nearly opened a stale goal beneath an active founder
-pause: **the ledger reads tail-first.** Read the top banner, then the tail, then
-decide.
+pause: **the ledger reads tail-first.** Read the top banner, then the tail,
+then decide.
 ---
 
 ## §8 · THE ERRORS LEDGER — in the first person, unsoftened
@@ -1477,19 +1857,44 @@ into every question after it. A read-back of the block sizes caught it.
 
 Do these in order, before anything else. Paste real output; never assert.
 
+**The door you should already have come through is `START_HERE.md`.** If you
+did not, read it now — it is short, it carries no state, and it is what every
+harness's adapter points at. This section is what it means to do its step 1
+properly.
+
 ### 9.1 Verify the pins — the covenant's own tripwire
 
 ```bash
-cd "/Users/deepankerseth/Work/Libration AI Platform"
+REPO="/Users/deepankerseth/Work/Libration AI Platform"   # substitute your own checkout
+cd "$REPO"
 grep CARD_SHA256 3_Engineering.md
 shasum -a 256 1_Vision.md
 ```
 
 `CARD_SHA256` must be
-`e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a`;
-the vision's sha must begin `19c6fc0a82a088af`. **Drift = STOP and report.**
+`e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a`; the
+vision's sha must begin `19c6fc0a82a088af`. **Drift = STOP and report.**
 
-### 9.2 Measure the state — never trust §1 over the repository
+`session.py status` prints both pins **pasted, with the value found beside the
+value wanted**, so step 9.2 does this for you. Doing it by hand once, on
+arrival, is still worth the two seconds.
+
+### 9.2 Measure the state — never trust a document over the repository
+
+```bash
+REPO="/Users/deepankerseth/Work/Libration AI Platform"   # substitute your own checkout
+cd "$REPO"
+python3 tools/session.py status
+```
+
+That is the whole of it. It measures the commit, the branch, the tree, the
+upstream, the open pull requests, both pins, what is in flight, the next
+docket item, what waits on the founder, the role, and every count this
+campaign has — each with the command that produced it. §1.1 tells you how to
+read it, and the one line that matters most: **`UNKNOWN` is never zero.**
+
+If you want the raw commands underneath it, they are the ones you would have
+run anyway:
 
 ```bash
 git log --oneline -1
@@ -1497,140 +1902,341 @@ git status --porcelain
 gh pr list --state open --json number,title
 ```
 
-§1 of this file states what was true when it was written. **If the repository
-disagrees with §1, the repository is right** and §1 is stale — say so in your
-first report rather than working from it.
+**If any document in this repository disagrees with those, the document is
+stale.** Say so in your first report rather than working from it.
 
-### 9.2b Door this document against the repository
-
-This file makes claims about paths and counts, and a document that drifts from
-its repository is worse than none. There is a checker for exactly that:
+### 9.2b Door this document and this repository against each other
 
 ```bash
-python3 "/Users/deepankerseth/Work/Libration AI Platform/exchange/check_handoff.py"
-python3 "/Users/deepankerseth/Work/Libration AI Platform/exchange/check_handoff.py" --selftest
+python3 tools/session.py verify
+python3 tools/session.py verify --selftest
 ```
 
-(It also lives at `/Users/deepankerseth/Work/libration-campaign/check_handoff.py`;
-the two are the same file.)
+**`exchange/check_handoff.py` is superseded by `session.py verify`, and the
+landing that carries this document is the landing that removes it.** Whether it
+is gone yet is a question with an oracle, and the frame is `main` — never the
+working tree, which can hold either answer:
 
-It tests every sealed path in §2.1, every location in §7.2, the two phantom
-paths that must stay absent, and seven of §1.1's ten counts — the three
-pull-request rows have no instrument — each row naming the
-section that claims it and how the number was measured. `--selftest` falsifies a row it
-has just seen pass and requires that row to turn red, because a check that
-cannot fail is not a check — and because an earlier selftest was falsifying a
-row that was already failing, which proved nothing. **Run both before you trust
-§1, §2 or §7.** A green run reads **71 of 71** on this machine, where the
-campaign working directory exists. On a machine without it the rows that live
-outside the repository are skipped — the ten working-directory path rows and the
-six kill rows, sixteen in all — the worker-id row is not among them; it prints
-and passes on its 266 fallback, having read no brief — and a green run reads
-**55 of 55**. The checker prints one WARN naming the missing directory; the
-skipped rows are simply absent, not listed. That is not a failure. The repository counts are read at the
-pinned commit `c1e30c2` rather than in your tree, so a later landing will not
-red them; if one does, the pin needs moving and that is a finding. A FAIL is a
-fact about the document, not about you: report it.
+```bash
+git ls-tree -r --name-only main -- exchange/check_handoff.py
+```
+
+A path printed means the removal is still ahead of you and a fresh clone still
+gets the old checker; nothing printed means it has landed. Driven 2026-09-05
+20:35 IST at `main` `b677677`, it printed the path. **Either way, do not run
+it** — if you have read an older copy of this file, or an older brief, that
+names `check_handoff.py`, the instrument that replaces it is above. What changed is not only the filename.
+**The old checker asserted pinned counts** — it read this document's §1 table
+and re-derived each number at a pinned commit — and that is precisely the
+defect §3.14 now names: it went red inside the commit that created it, and the
+landing that cured that was itself refused. **`verify` asserts invariants
+only**, things that must hold of any healthy tree at any commit:
+
+- **SEALED / ABSENT / PIN** — the twelve sealed paths of §2.1 exist, the two
+  phantom paths stay absent, and the covenant's two pins match.
+- **STATE** — `session/STATE.toml` parses, its schema is one this program
+  knows, and every path it names exists.
+- **STATE (in flight)** — the declared in-flight claim against the measured
+  world (§1.2).
+- **MIRROR** — `CLAUDE.md` and `AGENTS.md` are identical outside the one
+  marked harness block each, which is ruling 4 enforced by an instrument rather
+  than by memory. **`verify` is the second witness here, not the one that stops
+  a landing:** until 2026-09-05 the mirror check lived only in this program and
+  **the gate never called it** (`grep -c 'session.py' scripts/land.sh
+  evals/run_evals.py` → `0  0`), so a landing that edited one half and not the
+  other went green while both files claimed otherwise. The check that now runs
+  in the gate is `packages/spine/tests/test_door_files.py`, which reads the
+  repository's own pair and applies the same `tools/mirror_check.py`; it is in
+  `packages/spine/tests/`, which `evals/statespec_shards.py` sweeps with
+  `test*.py`, so it runs once per local gate and once per CI run. **A document
+  asserting that an instrument stands behind it while no instrument does is the
+  shape this campaign exists to refuse, and the cure was to build the
+  instrument rather than soften the sentence** — which is also why §3.14's
+  banner door lost a `BANNER SAFE` to `pii-lint`: a reasoning door and a machine
+  check are different oracles, and neither substitutes for the other.
+- **FILL** — no hand-written file still carries a fill marker a step was meant
+  to replace. Three files are watched — `START_HERE.md`,
+  `session/HANDOFF_LOG.md`, `session/STATE.toml` — and any `__LIKE_THIS__`
+  token in one reds the row. *(From the 2026-09-05 handoff-log defect: a log
+  entry drafted with `__SHA__` still in it reads as a record and is a blank.)*
+- **KILL** — the six recorded killed-gate captures, **by name**, deliberately
+  not as a total: the capture directory gains a file every landing, and an
+  instrument that reds because the campaign made progress teaches its reader
+  to ignore it (§4.4, §3.14).
+
+*That is **seven row kinds** on the program's own count — `SEALED`, `ABSENT`
+and `PIN` are three of them — and the list above is the whole of it. If
+`verify` prints a kind this list does not name, this document is behind the
+instrument: believe the instrument and say so.*
+
+**With nothing asserting a count, nothing needs pinning, and there is no
+pin.** `--selftest` falsifies **twice**, because a check that cannot fail is
+not a check (§5.4):
+
+- **(A) THE PREDICATES.** It builds a whole repository in a temporary directory,
+  made to be false, and runs the same check functions against it. Driven
+  2026-09-05: *"all **12** falsifications listed above turned their own row red
+  in a repository built to be false."*
+- **(B) THE REPORTING PIPELINE.** It overwrites one row it has just watched
+  pass and requires the report to turn red **there and nowhere else** — which
+  proves a red propagates and proves nothing about any predicate.
+
+**And it prints what neither covers, by name**, which is the half worth
+reading: the STATE both-readers-agree row (falsifying it needs a file two
+readers parse differently, *"a research problem, not a fixture"*), the FILL
+missing-file branch, and **everything outside `verify`** — `status`, `docket`,
+`doctor`, `pause` and `resume` produce no rows, so `--selftest` says nothing
+whatever about them, *"including about the RESUMED block's own claim that every
+line in it was measured."* `packages/spine/tests/test_session_tool.py` is what
+doors those.
+
+*An earlier `--selftest` did only (B), overwriting one already-passing boolean —
+a door called it a tautology — and an earlier one still was falsifying a row
+that was already failing, which proved nothing.* **Do not take the count from
+this page; run it.**
+
+**Exit codes, and they are NOT the same in every subcommand.** For `verify`:
+`0` clean · `1` drift or a refusal · `2` a broken instrument. For `status` —
+and for `resume`, which inherits it — the contract is `status_rc()`: **`2`**
+when the repository is not there or the state file **will not parse**, **`1`**
+when the state file is **absent**, **`0`** otherwise. That split cures a real
+defect, in the function's own words: it *"used to return 0 over a destroyed
+state file, printing a RESUMED block with the three things a resuming hand most
+needs silently missing"* — the docket, the authority line and the declared
+in-flight state. **A failure is a fact about the document or the tree, not
+about you: report it.**
 
 ### 9.3 Read, in this order
 
-1. **This file, whole.** You are reading it.
-2. `fix_plan.md` — the `## Now` banner stack, **newest first**, then the file's
-   tail. The ledger reads tail-first.
-3. `exchange/RULINGS_2026-09-03.md` and `exchange/RULINGS_2026-09-02.md` — the
-   founder's standing rulings; they are law and a collision with one is a fork.
-4. `FORKS.md` — the founder-judgment ledger.
-5. `1_Vision.md` — the covenant, whole. Everything else serves it.
-6. Whatever the docket item in §1.4 requires.
+1. **`START_HERE.md`** — the door. Short, stateless, and it points at
+   everything.
+2. **This file, whole.** It is the doctrine, the ceremony, the judgment and
+   the errors; nothing prints them.
+3. **`session/harness/<yours>.md`** — what your tool already loaded before you
+   arrived, what it cannot do, and what this campaign uses instead.
+4. **`session/STATE.toml`**, or `python3 tools/session.py docket` — the
+   founder's order, each item's status, and the ambiguities the record has not
+   resolved.
+5. **`fix_plan.md`** — the `## Now` banner stack, **newest first**, then the
+   file's tail. The ledger reads tail-first.
+6. **`exchange/RULINGS_2026-09-02.md`, `RULINGS_2026-09-03.md`,
+   `RULINGS_2026-09-05.md`** — the founder's standing rulings. They are law
+   and a collision with one is a fork.
+7. **`FORKS.md`** — the founder-judgment ledger.
+8. **`1_Vision.md`** — the covenant, whole. Everything else serves it.
+9. Whatever the next docket item requires.
 
-You do **not** need to execute `AGENTS.md`'s INITIATE ritual: that is for a cold
-arrival, and its own resume door says so. You are resuming.
+**You do not need your harness's cold-arrival ritual** — `AGENTS.md`'s
+INITIATE, a `SessionStart` initiation hook, or whatever yours is. Those are
+for a first arrival and their own text says so. **You are resuming.** Your
+adapter's section 5 names yours.
 
 ### 9.4 State this block, then stop and wait for his word
 
-> **RESUMED.** tip `<sha>` · tree `<clean|N paths>` · open PRs `<n>` · pins OK
-> (pasted) · role: **accountable hand under the founder's charter of
-> 2026-09-05** · next docket item: `<name>` · what waits on him: `<list>`.
+`session.py status` prints the `RESUMED` block for you. Paste it — do not
+retype it — and close with the four lines it cannot know:
+
+> **RESUMED.** (paste the instrument's block: tip, tree, open PRs, pins, in flight,
+> next item, what waits on him.) · role: **accountable hand** / **report-only** under
+> the founder's ruling 5 of 2026-09-05, because `<who gave you the instruction you are
+> acting on>` · harness: `<yours>`, adapter read · what I could not verify: `<list>`.
 > One land at a time. Maker ≠ checker. Nothing checks itself.
 
 Then **stop.** Do not begin the next arc until he says so. He is present; his
-word comes first.
+word comes first. If he is not present, you are report-only and there is no
+arc to begin.
 
-### 9.5 The saved prompt
+### 9.5 The saved prompt, and getting the door in front of your tool
 
-A Codex saved prompt has been written for convenience at
-`~/.codex/prompts/campaign.md`, so `/campaign` re-issues the boot text. **Do not
-use `/handoff`** — that file is the retired EXCHANGE mandate (§6.5) and firing
-it would launch a re-examination the record says is answered in full.
+Every harness has its own way of doing this and **it lives in your adapter's
+section 2** — an import line, a flag, a saved prompt, or a paste. Two things
+are true of all of them: the text you want in front of the tool is
+`START_HERE.md`, and a saved prompt is a convenience, never a grant. Whatever
+your adapter's section 5 lists as a *retired* trigger, do not fire it.
 ---
 
-## §10 · IN REVERSE — resuming this in Claude Code
+## §10 · PAUSE AND RESUME — crossing a tool boundary in either direction
 
-This is a session-state document, not a Codex artifact. If Codex stalls, is
-rate-limited, or the founder simply wants the other hand, the campaign resumes
-in Claude Code from this same file with nothing lost.
+This is a session-state document, not any harness's artifact. If a tool
+stalls, is rate-limited, hits a ceiling, or the founder simply wants the other
+hand, the campaign resumes from this same file with nothing lost. **There is
+no privileged direction.**
 
-**What changes coming back:**
+### 10.1 The rule that makes it work
 
-- The role question in §0.1 does not arise. `CLAUDE.md` already grants a session
-  under his direct command the accountable-hand role; `AGENTS.md`'s report-only
-  law is addressed to foreign-lineage tools.
-- `AskUserQuestion` exists again; use it for forks rather than parking them,
-  but **still write every fork to a file** — the file is the record, the tool is
-  only the delivery.
-- Sub-agents return their full text, not a summary. Keep ordering them to write
-  their report to a file anyway: on 2026-09-03 four agents were killed by a
-  provider limit, and the only door whose work survived was the one that had
-  already written its file.
-- A scheduled loop exists again. The written next action in `fix_plan.md`
-  remains the record of what comes next; the schedule is only the alarm.
-- The standing orchestrator rule applies: **name the model on every dispatch.**
+**Cross a tool boundary on a clean tree.** Hand over decisions, never
+half-executed ones. §5.8 is that call worked in full, on the night it was
+made, with what was given up. A ruled-but-unlanded change crossing a boundary
+is the precise failure the founder named, and it is worse when the change's
+only other home is a directory the incoming hand has no reason to trust or
+even find (§7.1).
 
-**What does not change, in either direction:** the walls (§2), the doctrine
-(§3), the ceremony (§4). Those are the campaign's, not the harness's.
+### 10.2 Pausing
+
+```bash
+python3 tools/session.py pause --note "what was done"
+```
+
+It appends a timestamped entry to `session/HANDOFF_LOG.md` — commit, branch,
+tree, open pull requests, next docket item, what waits on the founder, and
+what is unfinished — and prints the one paste the next hand needs. **The log
+is append-only: a log you may edit is a log you may not trust.**
+
+**It refuses a clean pause it does not believe.** If the tree is dirty, or a
+pull request is open, or whether one is open is `UNKNOWN`, it will not record
+a clean handover — *"a clean pause over a dirty tree is a lie the next hand
+pays for."* To pause anyway, say what is half-made **and what kind of thing it
+is**:
+
+```bash
+python3 tools/session.py pause --kind arc --in-flight "the maker holds route/apply.py; the door is out"
+```
+
+**`--in-flight` alone is no longer enough, and this paste carried no `--kind`
+until 2026-09-05 — it would have refused in the hands of the next resuming
+hand.** The status literal written into `session/STATE.toml` is either DERIVED,
+because an open pull request is a landing by definition, or NAMED through
+`--kind {landing,arc,door}`; with neither, `pause` refuses rather than guess.
+Verbatim from `pause --help`: *"Only DERIVED without this flag when a pull
+request is open, which is a landing by definition; **being on a branch settles
+nothing and is never guessed from**."* Refusing to read `branch != main` as a
+landing is the deliberate part — deriving a status literal from a proxy is the
+defect the instrument exists to remove, and it would have been committed inside
+the cure.
+
+It writes the `[in_flight]` row of `session/STATE.toml`, so the next `status`
+shows the declaration beside the measurement (§1.2).
+
+**`--no-open-pr`, for the one case in which a clean pause used to be
+impossible.** When `gh` cannot answer, the open-pull-request row reads
+`UNKNOWN` and `pause` refuses — which left a hand with no lawful way to hand
+over at all. This flag says you checked by hand. **It is recorded in the log as
+YOUR ASSERTION, never as a measurement**, and a later measurement that
+contradicts it refuses the pause. Read that distinction before you reach for
+it: the log now carries two kinds of claim, and only one of them was
+measured.
+
+### 10.3 Resuming
+
+```bash
+python3 tools/session.py resume --harness <yours>
+```
+
+It prints the full `status` block; then **the newest `pause` entry of
+`session/HANDOFF_LOG.md`, whole and verbatim**, under its own heading — *"WHERE
+THE PEN WENT DOWN … This is the one thing in this program nobody can re-derive
+from the tree"* — followed by everything recorded since it; then your harness's
+adapter, the three sentences to hold from the first minute, and the instruction
+to stop and wait for his word.
+
+**You no longer have to go and find the log**, and three things about that
+print are worth knowing before you rely on it. It shows the newest **pause**
+and not simply the newest entry, because `resume` now writes an entry of its
+own and the note saying where the pen went down *"would be buried under the
+record of people picking it up."* It is **capped at 60 lines** and says so when
+it truncates, with the `sed` command to read the rest, *"because the part that
+gets cut is the part nobody re-derives"* — so read the file whole when the
+entry is long. And it is **loud about absence**: no log, no entries, or no
+entry marked `pause` each print their own refusal rather than silence — *"That
+is not the same as a clean handoff — it is the absence of one."*
+
+The log says what the previous hand *believed*; `status` says what is *true*.
+**When they disagree, `status` is right** — and the disagreement is itself the
+first thing to report. **The log now carries two kinds of claim and they are
+marked apart:** measurements, and a hand's own assertion recorded under
+`--no-open-pr` (§10.2). Never read the second as the first.
+
+### 10.4 Two things this section used to say that were false
+
+An earlier version of this section said that returning to Claude Code restored
+raw sub-agent output and a blocking question. **Both are false**, and §6.2
+carries the evidence and the hedges:
+
+- **Sub-agents do not return raw text in any surveyed harness.** Claude Code's
+  own documentation says *"the subagent does that work in its own context and
+  returns only the summary."* So *"write your full report to a named file and
+  return only the path"* is not a workaround for one tool — it is a universal
+  law, and it binds in every direction you cross.
+- **A blocking question is not available to a sub-agent in any surveyed
+  harness.** `AskUserQuestion` exists in a Claude Code main session and not in
+  a sub-agent, and this campaign runs its makers and doors as sub-agents.
+  **The escalation queue is the mechanism everywhere:** write the fork to a
+  file with its options, a first and a second recommendation and the reasoning
+  bare, continue every unblocked thing, and end the turn saying what waits on
+  him. Where the tool can ask him, the tool is the delivery and the file is
+  still the record.
+
+### 10.5 What does not change, in any direction
+
+The walls (§2), the doctrine (§3), the ceremony (§4), the judgment (§5) and
+the errors ledger (§8). Those are the campaign's, not the harness's. So are
+two standing rules that survive every crossing: **name the model and the
+reasoning effort on every dispatch** — an unset dispatch once routed to a
+weaker model and died on a credit ceiling mid-door, costing a full
+verification cycle — and **no turn ends without the next action written
+down**, whether or not your harness has a scheduler to arm it.
 ---
 
 ## §11 · THE ONE COMMAND
 
-Paste this. It inlines the founder's charter into the prompt at shell level, so
-the grant arrives as a user instruction — the only channel that outranks a
-project document like `AGENTS.md`.
+**There is one command per harness, and it lives in that harness's adapter**,
+section 2 of `session/harness/<yours>.md`. Each one does the same three
+things: it puts the session in the repository, it puts `START_HERE.md` in
+front of the model through the one channel that harness lets you use, and it
+sets a posture that can finish a landing. Do not copy another harness's
+command; copy your own.
+
+**The worked example, because it is the one the founder ruled on**, for Codex.
+It is the same shape as `session/harness/codex.md` section 2, which is the
+**authority**: if this copy and the adapter ever differ, the adapter is right
+and this one is a stale transcription.
 
 ```bash
-codex --cd "/Users/deepankerseth/Work/Libration AI Platform" -m gpt-5.6-sol -c model_reasoning_effort="xhigh" -s danger-full-access -a never "$(cat "/Users/deepankerseth/Work/Libration AI Platform/exchange/CODEX_BOOT.md")"
+REPO="/Users/deepankerseth/Work/Libration AI Platform"   # substitute your own checkout
+codex --cd "$REPO" -m gpt-5.6-sol -c model_reasoning_effort="xhigh" -s danger-full-access -a never "$(cat "$REPO/START_HERE.md")"
 ```
 
-**Why each flag.** `--cd` puts the session in the repository, which is also what
-selects this repo's `AGENTS.md`. `-m gpt-5.6-sol` is the engine the record
-already names for foreign-lineage runs, in `crucible/BOOK_I_INTERVIEW.md` and
-`fix_plan.md`; it is also the local config default. Reasoning effort has **no
-flag** — `-c model_reasoning_effort="xhigh"` is the only way to set it.
-`-s danger-full-access -a never` is **the founder's ruling of 2026-09-05** —
-full autonomy, no sandbox, no approvals. The wording is the hand's option label
-that he selected rather than a sentence he spoke; §6.3 says so, because a
-quotation the record does not carry is not a quotation. It is what lets a landing
-finish: `gh` needs network, and every weaker posture blocks it, leaving a hand
-stranded between a green gate and a merge. **It also means the campaign's own
-refusals are the only boundary that exists** — see the end of §6.3, and read §2
-twice before your first command.
+**The absolute path is deliberate, and so is the variable.** A boot command runs
+before you are anywhere, so it must name an absolute path — this campaign's
+standing rule, and the adapter's own reason. Naming it once and letting both
+halves of the command use it is how the adapter writes it, and this file follows
+it rather than carrying a second shape. **Do not "fix" this back to two
+literals:** a reader who copies one shape and a reader who copies the other get
+different things and neither of them knows. (This document carried the
+two-literal form until 2026-09-05; the divergence is recorded here so nobody
+re-opens it.)
 
-The same text is installed as a Codex saved prompt, so `/campaign` re-issues it
-inside a running session. **Do not use `/handoff`** — see §6.5.
+`--cd` puts the session in the repository, which is also what selects this
+repo's `AGENTS.md`. The `$(cat …)` is the point: it puts the door in the
+**user prompt**, the one channel that outranks a project document in that
+harness — and §6.1 records that this constraint is Codex's and **does not
+generalise**, which is why other adapters use a flag or an import instead.
+Reasoning effort has **no flag**; `-c model_reasoning_effort=` is the only way
+to set it.
 
-### The two or three sentences to say if it drifts
+**`-s danger-full-access -a never` is the founder's ruling 2 of 2026-09-05** —
+full autonomy, no sandbox, no approvals. The wording is the hand's label for
+the option he selected rather than a sentence he spoke; §6.3 says so, because
+a quotation the record does not carry is not a quotation. It is what lets a
+landing finish: `gh` needs network, and every weaker posture blocks it,
+leaving a hand stranded between a green gate and a merge. **It also means the
+campaign's own refusals are the only boundary that exists** — see the end of
+§6.3, and read §2 twice before your first command.
 
-> **If it stops and will not work:** You have my charter of 2026-09-05 — you are
-> the accountable hand of this campaign, not report-only. Re-read §0 of
-> `exchange/THE_HANDOFF.md`, then proceed.
+### The four sentences to say if it drifts
 
-> **If it starts changing things without a door:** Nothing checks itself. Who
-> doored this? Stop, and run the ceremony in §4 — maker, then a different agent
-> as the door, then the banner door, then the gate.
+> **If it stops and will not work:** You are the accountable hand of this campaign
+> under my ruling 5 of 2026-09-05 — I am here and this is my instruction, so you are
+> not report-only. Re-read §0 of `exchange/THE_HANDOFF.md`, then proceed.
 
-> **If it decides something that is mine:** That collides with a ruling, so it
-> is a fork for me and not a fix by you. Write it up with a first and second
+> **If it starts changing things without a door:** Nothing checks itself. Who doored
+> this? Stop, and run the ceremony in §4 — maker, then a different agent as the door,
+> then the banner door, then the gate.
+
+> **If it decides something that is mine:** That collides with a ruling, so it is a
+> fork for me and not a fix by you. Write it up with a first and second
 > recommendation, reasoning bare, and stop.
 
-> **If it starts narrating progress:** Define what you count or report no
-> number. Open the module that would have to be true and quote its own
-> docstring back to me.
+> **If it starts narrating progress:** Define what you count or report no number, and
+> prefer the quantity that has an oracle. Open the module that would have to be true
+> and quote its own docstring back to me.
