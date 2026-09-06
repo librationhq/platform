@@ -1,0 +1,18 @@
+You are a MAKER building the front door's fourth arc, D-04, in /Users/deepankerseth/Work/Libration AI Platform. Verify `git rev-parse --short HEAD` = `__HEAD__` and `git status --porcelain` empty before starting; if either fails, STOP and say so. You WRITE code for this one arc; an independent door checks you afterward (maker ≠ checker) — leave your change in the working tree; do NOT commit, land, push, open a PR, or `git stash`. Your final text is returned to the coordinator as data — return the full report.
+
+## THE ARC — tripwire-seeded starvation (the record's D-04, confirmed at HEAD and re-driven by a door; the founder's ruled fourth front-door arc)
+The facts, re-derived against HEAD on 2026-09-02: `intake/damper.py::_CLAIM_SQL` claims the next overflow row `ORDER BY array_position(ARRAY[tripwire, lep, normal], priority), enqueued_at LIMIT 1 FOR UPDATE SKIP LOCKED`, and migration 0008's index expression mirrors that order; priority dominates age, so a sustained tripwire-seeded flood holds the front forever — the record's door starved a genuine `normal` report 0 of 12 windows under a tripwire flood while an identical-volume normal flood drained it at window 0. SEC-5's concentration is real; the un-alarmed queue growth is Q-6, parked, his.
+
+## WHAT TO BUILD — age bounds priority
+1. A per-campus setting, `overflow_age_bound` (or the repo's own naming register), read the way the damper reads its other campus settings (find them: the quiet-hours and cascade settings are precedents), with a DEFAULT of 15 minutes declared in one place and named in the report as a value the founder may change.
+2. `_CLAIM_SQL` becomes: rows older than the bound first (by age), then the priority rank, then age — so no row waits longer than the bound behind a newer higher-priority one; keep the claim atomic (`FOR UPDATE SKIP LOCKED`) and keep 0008's index usable or say plainly why a new index would be needed (a migration is NOT in this arc — if the plan cannot use the existing index, say so and stop at the query change with the cost measured).
+3. Guards: with an empty bound (setting absent) the order is today's; the tripwire lane still goes first within the bound.
+4. Tests (mutant-testable): (i) the record's starvation probe as a witness — a sustained tripwire flood, a genuine `normal` report enqueued at t0: it is claimed within the bound (drive with the damper's own clock helpers; never push a clock back); on HEAD this FAILS (starved); sabotage: drop the age term → FAILS; (ii) within the bound priority still wins — a tripwire row enqueued after a normal row is claimed first; sabotage → FAILS; (iii) the existing damper suites green; (iv) an `EXPLAIN` of the new query captured in the report, showing the index used or not.
+5. NOTHING ELSE. No migration; Q-6's alarm is his; nothing under `sheets/`.
+
+## LAW (absolute)
+- Edit only what this arc needs under `packages/spine/intake/` and `packages/spine/tests/`. Never touch `sheets/`, `crucible/ANSWERS*`, any `DOSSIER`, `.env`, `exchange/founder-lane/`; never a §22-sealed path; never a migration.
+- DB tests: `export SPINE_TEST_WORKER=__WORKER__` FIRST; workers 1–6 are the gate's; SERIALLY; NEVER `run_shard()`; reap only your own container. NO compound `&` chains; captures under the scratchpad. Cite by file+symbol; shas hex. DRIVE any claim; carry every hedge verbatim. Smallest diff; strike-and-amend, never erase.
+
+## RETURN
+Files + symbols changed and why; the setting's name, default, and read path; the new query and its EXPLAIN; the RED/GREEN proof on the starvation witness; each witness and its sabotage; anything you could NOT do (the index) and why; `git diff --numstat` and sha256 of each changed file; your container gone.

@@ -1,0 +1,468 @@
+== land: THE LANDING CONTROL (MX-06) ==
+   repo /Users/deepankerseth/Work/Libration AI Platform  branch main  tip e37fdf9
+
+-- 1 · derived from the tree: 6 dirty path(s), 0 declared held
+   stage fix_plan.md
+   stage exchange/D02_STEMS_DRAFT_2026-09-02.md
+   stage exchange/PROGRAM_2026-09-02.md
+   stage exchange/RULINGS_2026-09-02.md
+   stage exchange/SEALED_WORKFLOW_CHANGE_FOR_HIS_HAND_2026-09-02.md
+   stage exchange/SEATING_DRAFTS_2026-09-02.md
+-- 2 · staged 6 path(s)
+-- 3 · before verification · BINDING HOLDS · working tree ≡ index, except the 0 declared held path(s)
+
+-- 3b · branch derived from the message: records-the-drafts-for-the-founder-s-ratification-and-the-da
+   current with origin/main (e37fdf9)
+-- 4 · verifying · index tree 3b8afd8e013d1e2565e6aadaa941e62b0a666b65
+
+> libration-member-web@0.1.0 test
+> vitest run --reporter=verbose
+
+
+ RUN  v4.1.10 /Users/deepankerseth/Work/Libration AI Platform/web
+
+ ✓ src/console/Dispatch.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 15ms
+ ✓ src/console/Dispatch.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits the failure with the bold LEAD and the server sentence 7ms
+ ✓ src/console/Dispatch.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a FALSY 200 body rather than sitting blank 3ms
+ ✓ src/console/Dispatch.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a 200 missing half the contract (pages without assignments) 5ms
+ ✓ src/console/Dispatch.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > 401 admits the SEAT is needed, never the calm and never blank 4ms
+ ✓ src/console/Dispatch.test.tsx > §7.1 — the calm speaks only on a wholly empty success > renders the calm sentence when BOTH lists are empty 5ms
+ ✓ src/console/Dispatch.test.tsx > §7.1 — the calm speaks only on a wholly empty success > one open assignment forbids the calm even with zero pages 5ms
+ ✓ src/console/Dispatch.test.tsx > the lane, drawn whole in the ceremony's grammar > renders both organs from the full contract — the page's subject in the mono voice, its card, its contact; the assignment's card and seat 17ms
+ ✓ src/console/Dispatch.test.tsx > the lane, drawn whole in the ceremony's grammar > marks a STALE page loud — and ordinary rows stay quiet 6ms
+ ✓ src/console/Dispatch.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat — on all three 6ms
+ ✓ src/console/Dispatch.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will sign, on each button itself 9ms
+ ✓ src/console/Holds.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 14ms
+ ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > speaks the calm only when all four clauses are clear 8ms
+ ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a FAILED read is an amber admission and never the calm 5ms
+ ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > the gated read's ORDINARY 401 rides the amber branch, and the sentence says what to do 5ms
+ ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a 200 that is NOT the contract is admitted, never read as calm 7ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > renders every hold from the full contract 15ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > THE OVERLAY IS A HOLD ONLY WHEN THE READ SAYS SO — this surface keeps no copy of OVERLAY_LIVE 3ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an ENGAGED overlay says why there is no act, and offers none 4ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an APPROVED notice says which act owns it, and offers none 4ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > the live notice row says its DISPATCH is live — never that a person is reading it 7ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an audience whose slot carries a LIVE NOTICE offers NO discharge and points at the resolve 8ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > the audience row is PER-SLOT — a live notice on one slot says nothing about another 11ms
+ ✓ src/console/Storm.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits the failure and does NOT say "no cards waiting" 66ms
+ ✓ src/console/Storm.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a FALSY 200 body rather than a blank storm 7ms
+ ✓ src/console/Storm.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a 200 missing the contract (rows without total/backlog) 7ms
+ ✓ src/console/Storm.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > LOADING IS NOTHING (§7.2, DON'T 10) — never a spinner sentence 1ms
+ ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > keeps the SERVED order (the ascending-rank re-sort would flip it) 8ms
+ ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > renders the three content states as DIFFERENT FACTS — and the member's own act outranks the shield 7ms
+ ✓ src/console/Quarantine.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 16ms
+ ✓ src/console/Quarantine.test.tsx > THE MACHINE-COMPOSED REASON stays in the MACHINE VOICE (§3.1) > renders the reason VERBATIM in the mono slot — never re-worded 9ms
+ ✓ src/console/Quarantine.test.tsx > THE MACHINE-COMPOSED REASON stays in the MACHINE VOICE (§3.1) > renders an UNKNOWN reason exactly as well — the domain is unbounded 4ms
+ ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > flags the tripwire-lane row with the amber classification 6ms
+ ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > does NOT flag an ordinary destroyed row — loud is EARNED 7ms
+ ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > NEVER takes the alarm register — §2.3 reserves it for breakage 9ms
+ ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > shows the payload's CLAIMS as claims, and SAYS a missing one 3ms
+ ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > renders the destruction as an ELAPSED AGE, never a wall clock 6ms
+ ✓ src/console/Quarantine.test.tsx > §7.1 — an empty dead-letter is the calm best-state > renders a calm sentence, no card, no alarm 3ms
+ ✓ src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits the failure and does NOT say the machine destroyed nothing 3ms
+ ✓ src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 4ms
+ ✓ src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > a 401 admits the SEAT is needed, never the calm and never blank 3ms
+ ✓ src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will be recorded, on the button itself 7ms
+ ✓ src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat 4ms
+ ✓ src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > shows a row the act REFUSES, and offers no button on it 4ms
+ ✓ src/console/Escalations.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 16ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > flags the high-need row with the amber attention register 12ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > does NOT flag an ordinary unreached row — loud is EARNED 6ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NAMES the person — the §11-A26 departure, the machine voice 4ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NEVER takes the alarm register — a person unreached is not breakage 9ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > carries the reason in words (DON'T 5) and the notice context 5ms
+ ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > speaks the THIRD reason in HIS words — the bare token is gone (A35) 5ms
+ ✓ src/console/Escalations.test.tsx > §7.1 — no one unreached is the calm best-state > renders a calm sentence, no card, no alarm 4ms
+ ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits the failure and does NOT show "no one unreached" 5ms
+ ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 4ms
+ ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > R3 — a 401 admits the SEAT is needed, never the calm and never blank 5ms
+ ✓ src/console/Escalations.test.tsx > F4 — opened_at renders the ELAPSED AGE, never a wall clock > renders a days-old task as its age ("3d"), not a HH:MM time 6ms
+ ✓ src/console/Escalations.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will close it, on the button itself 7ms
+ ✓ src/console/Escalations.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat 7ms
+ ✓ src/console/CaseRoom.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 18ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > shows owner · the NAMED approver + reason + time · expiry 13ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > a DRAFT says no human has signed — never an anonymous gravity 8ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > never renders "valid until None" for a notice with no expiry 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders a gateway_accepted rung with ALL THREE presumption signals 7ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > a gateway_accepted rung NEVER claims a read; confirmed_read does 6ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders the withheld variant — the audience's people, not shown 5ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — the fates that did not go carry their reason > shows a suppression (◦, held) and a failure (✕, gone), each with why 8ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — the fates that did not go carry their reason > renders a fate with NO sentence as the wire's own word, never prose 9ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > reads "awaiting signature", not the column's word 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > the ACT card asks the SAME home — one state, one sentence 8ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > says WHY the floor lifted a card (the warn kicker), the holds, and the pattern count 6ms
+ ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > the BANNER rides verbatim and the BRIEF tells the whole arithmetic — shown, total, and the backlog behind the page 4ms
+ ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > a non-empty BACKLOG forbids the calm even with zero rows 4ms
+ ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > the TRUE calm: only a successful, WHOLLY empty read says it 5ms
+ ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > has no serious axe violations 45ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > refuses to arm without a typed reason 13ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > the clock act PROMISES NOTHING about the card closing 10ms
+ ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an ENGAGED overlay says the row will OFFER ITS ACT — never that it clears 4ms
+ ✓ src/console/Holds.test.tsx > DON'T 11 — asking is free; acting signs your name > offers no ceremony at all when nobody is at the seat 7ms
+ ✓ src/console/Holds.test.tsx > DON'T 11 — asking is free; acting signs your name > names the human who will sign, on each button itself 8ms
+ ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > refuses to arm without a typed reason 8ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for draft 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for approved 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for dispatching 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_active 7ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_resolved 5ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for expired 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for withdrawn 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for rejected 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > keeps the URGENCY raw — the axis he ruled, not a gap 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > names the corrected event and its same-audience reach 3ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > keeps a literal he never drew RAW, rather than inventing one 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > says so honestly when the corrected event is not readable 5ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API's FLAT refusal without narrowing it 2ms
+ ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 3ms
+ ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > says how many phones will ring, from the WIRE's count 6ms
+ ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > follows the count the read carries — never a number of its own 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > is a TO-BE-REACHED count and never claims a delivery (DON'T 4) 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > offers NO signature when the lineage has no assessed count 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — only a DRAFT is offered a signature > shows the act on a draft and on a re-touched pending_approval 9ms
+ ✓ src/console/CaseRoom.test.tsx > §5.6 — only a DRAFT is offered a signature > shows NO signature on a notice already in flight or ended 12ms
+ ✓ src/console/CaseRoom.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will sign, on the button itself 4ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > renders THE SANDBOX STRIP, which nothing rendered before 34ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > keeps the STANDING SAFETY LINE above the console 47ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > renders the wordmark and the SESSION seat — never a constant 9ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+stderr | src/a11y.test.tsx > AC-7's two NAMED failures > moves FOCUS to the status region when the async result lands
+An update to ReportPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ src/console/Ledger.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 12ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — the header states the chain's condition > shows entries AND breaks, in the seal register, when clean 14ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — the header states the chain's condition > names WHAT IT DID NOT CHECK, so "verified" is not a soft claim 6ms
+ ✓ src/console/Ledger.test.tsx > §2.3 — alarm-red is truth-of-breakage, and here it is true > renders a BREAK as breakage, and REFUSES the sealed mark 5ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > reads a human's act as `act of` and a machine's as `by` 6ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > carries the seal chip with the event id and its sealed time 4ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders a literal HE HAS NOT RULED ON as the machine wrote it, in mono 3ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders a RATIFIED headline in his words, and drops the machine voice 5ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders HIS SENTENCE where he drew one, and drops the machine voice 4ms
+ ✓ src/console/Ledger.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API’s FLAT refusal without narrowing it 3ms
+ ✓ src/console/Ledger.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 4ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — the export is the one act that is only asking > points at the export route and downloads a file 4ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — the export is the one act that is only asking > WITHHOLDS the link with a reason when nobody is signed in 5ms
+ ✓ src/console/Ledger.test.tsx > the shell mounts it, and only when a card was asked for > renders no ledger on a bare /console 18ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/a11y.test.tsx > §5.1a leg (i) — the standing safety line > renders inside the BANNER landmark on a matched route 64ms
+ ✓ src/a11y.test.tsx > §5.1a leg (i) — the standing safety line > reaches a MATCHED route, not only the failure paths 12ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+stderr | src/a11y.test.tsx > AC-7's two NAMED failures > ANNOUNCES the async result in a live region whose text CHANGES
+An update to ReportPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: Window's scrollTo() method
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: Window's scrollTo() method
+stdout | src/console/Ledger.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the ledger, clean or broken
+axe ledger: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+Not implemented: Window's scrollTo() method
+ ✓ src/console/CaseRoom.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat 3ms
+ ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > refuses to arm without a typed reason 7ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > says NO OPERATOR SIGNED IN and offers sign-in when the session is absent 24ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > shows the RETIRED password door and the crossing that replaced it 40ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > admits it could not read the seat rather than showing a name 9ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > paints the card and materializes NOTHING while the read is in flight 5ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the OPEN state in the seal register 7ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders a FROZEN switch with the named human and the reason 9ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO EPISODE RECORDED rather than naming nobody 8ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read rather than claiming a state 5ms
+Not implemented: Window's scrollTo() method
+stdout | src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /, and REPORTS what it could not judge
+axe /: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+Not implemented: Window's scrollTo() method
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/Ledger.test.tsx > the shell mounts it, and only when a card was asked for > renders it when `?card=` names one 11ms
+stdout | src/console/Ledger.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the ledger, clean or broken
+axe ledger: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/Ledger.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the ledger, clean or broken 107ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — the VOICE moves with the answer, in the cascade > an UNMAPPED headline really renders mono, not merely asks to 6ms
+ ✓ src/console/Ledger.test.tsx > §5.7 — the VOICE moves with the answer, in the cascade > a MAPPED headline really renders Switzer — the law's other half 4ms
+ ✓ src/console/Ledger.test.tsx > the lexicon answers only what it holds > does not walk Object.prototype for a key the map never had 0ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/a11y.test.tsx > AC-7's two NAMED failures > moves FOCUS to the status region when the async result lands 62ms
+ ✓ src/a11y.test.tsx > AC-7's two NAMED failures > ANNOUNCES the async result in a live region whose text CHANGES 9ms
+ ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > scans EVERY route the router declares — the census, not a list 0ms
+ ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > reaches a GRANDCHILD route, which the retired census could not 0ms
+ ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /, and REPORTS what it could not judge 45ms
+stdout | src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge
+axe /console: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+stdout | src/console/ConsoleShell.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge
+axe /console: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: Window's scrollTo() method
+stdout | src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /emergency-help, and REPORTS what it could not judge
+axe /emergency-help: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read when a 200 PARSES TO A FALSY BODY 6ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > REFUSES the four rows that have no read behind them 8ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the LAST BEAT as an elapsed AGE, never a wall clock 6ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO HEARTBEAT RECORDED when there is none — never amber, never blank 7ms
+ ✓ src/console/ConsoleShell.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge 52ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > keeps the ACT BEHIND A COVER — nothing to hold until it is lifted 8ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > states the CONSEQUENCE in his own words, and keeps it on screen 6ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > refuses to arm without a typed reason 6ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge 53ms
+ ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /emergency-help, and REPORTS what it could not judge 17ms
+ ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > scans the console DEGRADED state too, which is what it used to scan 27ms
+ ✓ src/a11y.test.tsx > the FAILURE paths — never rendered by any test until now > the stranded page carries the line IN ITS OWN SUBTREE 6ms
+ ✓ src/a11y.test.tsx > §5.1a leg (ii) — the affirmative emergency control > is a real LINK, reachable by keyboard 7ms
+ ✓ src/a11y.test.tsx > what this harness CANNOT do > proves jsdom cannot measure layout, so REFLOW is owed 0ms
+ ✓ src/a11y.test.tsx > what this harness CANNOT do > records the SCREEN-READER half as a HUMAN duty 0ms
+ ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses zero-width space U+200B 1ms
+ ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses zero-width joiner U+200D 0ms
+ ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses byte-order mark U+FEFF 0ms
+ ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses ideographic space U+3000 0ms
+ ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses two ASCII spaces 0ms
+ ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses mixed invisibles 0ms
+ ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses empty 0ms
+ ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > passes a real reason 0ms
+ ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > passes a real reason carrying an invisible, and never edits it 0ms
+ ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > pins what the old spelling would have done 0ms
+ ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for zero-width space U+200B 25ms
+ ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for zero-width joiner U+200D 4ms
+ ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for byte-order mark U+FEFF 4ms
+ ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for ideographic space U+3000 4ms
+ ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for two ASCII spaces 4ms
+ ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for mixed invisibles 4ms
+ ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for empty 3ms
+ ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > arms for a real reason — the cure shut no lawful door 3ms
+ ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > arms for a real reason carrying an invisible 3ms
+ ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > a full hold on the page row POSTS to the page's own path with an EMPTY body naming nobody 931ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "confirm the handoff" POSTS to its own path with the reason and NOBODY'S NAME 916ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > commits NOTHING on an early release 1035ms
+ ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > commits NOTHING on an early release 1034ms
+ ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > commits NOTHING on an early release 1034ms
+ ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > a full hold on the assignment row POSTS to the assignment's own path — offered only to the assignee's OWN seat 933ms
+ ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > a seat that is NOT the assignee gets the ON-BEHALF ceremony, never the plain ack — the lead clause still names whose act an ack is 12ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "discharge the obligation" POSTS to its own path with the reason and NOBODY'S NAME 915ms
+ ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > a full hold POSTS a reason and NOTHING that names a resolver 929ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > a full hold POSTS a reason and NOTHING that names an operator 937ms
+ ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > a full hold POSTS a reason and NOTHING that names an approver 936ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "resolve the notice" POSTS to its own path with the reason and NOBODY'S NAME 934ms
+ ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > the on-behalf hold arms only on a visible reason, POSTS it to its own path, and names nobody in the body 929ms
+ ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > never closes on Enter — pointer-hold or Space-hold only 1034ms
+ ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > keeps its SAFETY DURATION and marks itself for reduced motion 17ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > never commits on Enter — pointer-hold or Space-hold only 1037ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > keeps its SAFETY DURATION and marks itself for reduced motion 9ms
+ ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > never signs on Enter — pointer-hold or Space-hold only 1035ms
+ ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > keeps its SAFETY DURATION and marks itself for reduced motion 17ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > commits NOTHING on an early release 3211ms
+ ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > the REASSIGN act renders on the row, arms on all three facts, and POSTS exactly them to its own path 923ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "answer the clock" POSTS to its own path with the reason and NOBODY'S NAME 925ms
+ ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > re-READS after a close — the queue is the record's answer 927ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > re-READS after the act — the list is the record's answer 928ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > shows the server's refusal, quietly, and stays unsigned 919ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room
+axe case-room: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > the reason travels AS TYPED — never a cleaned copy 928ms
+ ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > the assign form refuses to arm until all three facts are typed, then POSTS exactly them 931ms
+ ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > the ack clock MOUNTS at the ratified default and RETURNS to it after a successful assign 5ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > shows the server's refusal quietly and leaves the person STANDING 921ms
+ ✓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a queue row 87ms
+ ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > shows the server's refusal quietly and leaves the row STANDING 922ms
+stdout | src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface
+axe escalations: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+ ✓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface 17ms
+ ✓ src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act panel 102ms
+ ✓ src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room 22ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers the refusal on pending_approval 5ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers the refusal on a DRAFT — D-081, the state a beat really makes 4ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers NO refusal on any state the schema refuses — approved and after 14ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers the refusal even when the consequence CANNOT be counted 3ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > refuses to arm without a typed reason 4ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > keeps its own reason — the signature's words never become the NO's 3ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > commits NOTHING on an early release 1031ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a button with NO VISIBLE reason never arms — a ZWSP is not a reason 1036ms
+ ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > commits NOTHING on an early release 1036ms
+ ✓ src/console/Quarantine.test.tsx > OVERFLOWED is not smoothed into success (§5.6a, one law over) > says the report went back into the QUEUE, not onto the desk 913ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > a full hold POSTS a reason and NOTHING that names a refuser 929ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > a full hold POSTS a reason and NOTHING that names a thrower 3029ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > an EARLY RELEASE commits nothing 1041ms
+ ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > never commits on Enter — pointer-hold or Space-hold only 1033ms
+ ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > keeps its SAFETY DURATION and marks itself for reduced motion 8ms
+ ✓ src/console/Quarantine.test.tsx > OVERFLOWED is not smoothed into success (§5.6a, one law over) > says NOTHING of the kind when the report ADMITTED 934ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+stdout | src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the dead-letter surface
+axe quarantine: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+ ✓ src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a destroyed row 99ms
+ ✓ src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the dead-letter surface 17ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > never refuses on Enter — pointer-hold or Space-hold only 1039ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > carries the SAME safety ring and the SAME 900ms clock 21ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > names the human who will refuse, on the button itself 8ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > offers NO refusal at all when no one is at the seat 4ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > CLAIMS NO DELIVERY — the record carries the reason, not the drafter 4ms
+ ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > re-READS after an act — the lane is the record's answer 937ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > shows the server's refusal, quietly, and the notice stays 918ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > gives the second act its OWN ids — one label, one input 17ms
+ ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > finds no axe violation with BOTH exits on the panel 38ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > renders the notice's own body in `.well.draftwell`, in typographic quotes 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > shows whatever the WIRE says — nothing in this file is the body 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > sits in §5.3's fixed order — kicker → title → draft well → terms 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > carries the operator's typed line inside the words it shows 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > shows the SERVER's reason, never a blank well, when there are no lawful words 4ms
+ ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > FLAGGED, NOT RULED — a SIGNED notice is shown no well at all 3ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > shows the server's refusal quietly and leaves the row STANDING 923ms
+ ✓ src/console/Dispatch.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the lane with every act armed 120ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > ENTER never commits — only a pointer-hold or a Space-hold does 1939ms
+ ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > the ring is EXEMPT from reduced motion — deliberation is not decoration 6ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/Holds.test.tsx > §7.3 — a refused act shows the SERVER's sentence and the hold STAYS > renders the refusal whole and leaves the row standing 922ms
+ ✓ src/console/Holds.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the lane with every act armed 108ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > never throws on Enter — pointer-hold or Space-hold only 3222ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > spends the DRAWN 3000ms and marks itself for reduced motion 8ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > names the human the SERVER will record, on the button itself 7ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > offers NO ACT AT ALL when nobody is at the seat 7ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers only the LIFT on a frozen campus, and NOT in the alarm register 3023ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers the THROW under a PLATFORM freeze this seat does not own 3036ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > wears the ALARM REGISTER on the throw and only there 22ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > flips the STANDING STRIP from the act's own answer 3033ms
+Not implemented: Window's scrollTo() method
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > shows the server's refusal quietly and leaves the switch WHERE IT WAS 3026ms
+ ✓ src/console/ConsoleShell.test.tsx > axe — the freeze switch > finds no violation on the throw face 58ms
+
+ Test Files  10 passed (10)
+      Tests  257 passed (257)
+   Start at  15:45:59
+   Duration  23.69s (transform 1.40s, setup 0ms, import 3.81s, tests 61.67s, environment 9.39s)
+
+
+> libration-member-web@0.1.0 build
+> tsc -b && vite build
+
+vite v8.2.0 building client environment for production...
+[2Ktransforming...✓ 116 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:   0.29 kB
+dist/assets/index-rEseP39a.css   15.28 kB │ gzip:   3.86 kB
+dist/assets/index-BuVs2mEk.js   337.37 kB │ gzip: 100.24 kB
+
+✓ built in 99ms
+== run_evals: the oracle ==
+• drift: ✓ loop.sh
+• drift: ✓ evals/run_evals.py
+• drift: ✓ .github/workflows/ai-code-gates.yml
+• drift: ✓ .gitignore
+• drift: ✓ evals/statespec_shards.py
+• card:  ✓ intact
+• gate: canon-pins             $ python3 evals/check_pins.py
+  ✓ pass
+• gate: spine-statespec        $ python3 evals/statespec_shards.py
+  ✓ pass
+• gate: db-apply               $ python3 db/apply_harness.py
+  ✓ pass
+• gate-check: judgment-invariants    ⊘ WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. No adverse-judgment surface exists in this repo yet: no authority-citation field, no bounds-check, no appeal path, and §18 still records the Judge-Agent charter as owed before the first feature that can judge a person. The waiver lifts in the act that builds that surface — a judgment the machine can make is what Gate 1 exists for, and may not ship unguarded.
+• gate-check: exit-drill             ⊘ WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. There is no deployment, no infrastructure to rebuild and no restore target; DEPLOY_COUNCIL.md names IaC as what will make the drill's 'rebuild' a command, and it does not exist yet. test_proof_export.py round-trips a sealed proof through a file — the verifier half, carrying no freshness clock — so naming it here would report a quarterly operational drill as done by running a unit test. Lifts at the first environment; Gate 4 is 'built to be left', and an undrilled exit is a lock-in.
+• gate-check: notice-invariants      $ python3 -m unittest packages.spine.tests.test_console_notices
+  ✓ pass
+• gate-check: action-plane-typed     $ python3 -m unittest packages.spine.tests.test_understand
+  ✓ pass
+• gate-check: policy-floors          $ python3 -m unittest packages.spine.tests.test_policy_floors
+  ✓ pass
+• gate-check: pii-lint               $ python3 -m unittest packages.spine.tests.test_fictional_register packages.spine.tests.test_pii
+  ✓ pass
+== RESULT: GREEN ✅ ==
+-- 4b · after verification · BINDING HOLDS · working tree ≡ index, except the 0 declared held path(s)
+-- 5 · GREEN · index tree unchanged; committing on records-the-drafts-for-the-founder-s-ratification-and-the-da
+[records-the-drafts-for-the-founder-s-ratification-and-the-da c9c92ce] records: the drafts for the founder's ratification and the day's instruments moved from the scratchpad into exchange
+ 6 files changed, 245 insertions(+)
+ create mode 100644 exchange/D02_STEMS_DRAFT_2026-09-02.md
+ create mode 100644 exchange/PROGRAM_2026-09-02.md
+ create mode 100644 exchange/RULINGS_2026-09-02.md
+ create mode 100644 exchange/SEALED_WORKFLOW_CHANGE_FOR_HIS_HAND_2026-09-02.md
+ create mode 100644 exchange/SEATING_DRAFTS_2026-09-02.md
+remote: 
+remote: Create a pull request for 'records-the-drafts-for-the-founder-s-ratification-and-the-da' on GitHub by visiting:        
+remote:      https://github.com/librationhq/platform/pull/new/records-the-drafts-for-the-founder-s-ratification-and-the-da        
+remote: 
+-- 6 · pushed records-the-drafts-for-the-founder-s-ratification-and-the-da
+
+== land: PULL REQUEST OPENED — THE MERGE IS A NAMED HUMAN'S ACT ==
+   commit  c9c92ce  on  records-the-drafts-for-the-founder-s-ratification-and-the-da
+   pr      https://github.com/librationhq/platform/pull/100
+
+   The gate above was the first witness; CI on the pull request is the
+   second, and IT IS NOT THE SAME ORACLE. This gate ran Python 3.14.3;
+   `ai-code-gates.yml` pins python-version 3.12, and a stdlib that moves
+   between them — `unicodedata`'s table did, on 2026-08-30 — reds there
+   and is silent here. A green gate is a NECESSARY witness, not a
+   sufficient one. Neither is a person. This control does not merge, by
+   decision — see this file's header.
+
+   watch:  gh pr checks --watch
+   merge:  gh pr merge --squash --delete-branch   # linear history required
+   return: git checkout main && git pull

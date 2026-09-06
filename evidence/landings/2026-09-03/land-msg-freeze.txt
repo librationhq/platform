@@ -1,0 +1,31 @@
+the freeze mechanism: boot.sh can now verify a stamp it writes; acts 3 to 5 stay the skeleton they are
+
+The founder's ruling 2 (correct Book V section 7, then freeze) and his
+ruling 18 (he stamps after a door confirms, in the landing after). The
+correction landed as PR 102. This landing is the mechanism only; the stamp
+itself is his. crucible/boot.sh: act 1 now verifies that CRUCIBLE_TIP is an
+ancestor of HEAD, that nothing bound moved since it (git diff --quiet from
+the tip to HEAD excluding only boot.sh and the manifest), and that the tree
+is clean, where before it compared HEAD to a literal it could never equal;
+act 2 is real: the manifest's self-check first, then every bound row by size
+then hash, then both directions against the bind list derived from the
+manifest's own section 2; two modes: --verify (acts 1 and 2, read-only, exit
+0 or 1) and --freeze (regenerates the section 4 block and writes the tip
+literal from HEAD alone, its own literal written before any row is hashed);
+acts 3 to 5 byte-identical, still the skeleton the file says they are; the
+default mode now refuses with exit 64 before any act, the skeleton guard
+moved inside main. Re-landed after a records door refused the first landing
+for saying the default mode was untouched. A witness under
+packages/spine/tests, no database:
+packages/spine/tests/test_crucible_boot.py, fifteen cases each in its own
+throwaway repo, green on 3.14 and 3.12, discovered by the shard runner; a
+governed test-growth addition, disclosed here per CAMPAIGN_CONTRACT
+Amendment 1; the door's own matrix of twenty-six cases refused every listed
+tamper, and its named defeat routes (git replace, GIT_DIR-class variables, a
+PATH shim, an index flag, a second tip line) plus the test's temp-dir leak
+are docketed to land before the stamp. The real repo's --verify at HEAD
+refuses with the tip sentence, as it must until he stamps. fix_plan.md: one
+append-at-top banner. Nothing of his touched.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WmPouHnahPUiJYJyJFiauP
