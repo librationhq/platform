@@ -1,0 +1,71 @@
+---
+description: "The door to this repository's engineering campaign: what to read first, which role you hold, and the three laws that bind from the first minute."
+globs:
+alwaysApply: true
+---
+
+# The Libration campaign — read the door before you do anything
+
+This repository is a long autonomous engineering campaign, paused and resumed
+across coding tools. It has one canonical door and this rule points at it.
+
+**Before you form any plan, do these three things, in order.**
+
+1. Run the instrument, then read the last hand's note — what the state is, and what
+   the hand before you was doing when it stopped. Nothing in this rule duplicates
+   either.
+
+   ```bash
+   python3 tools/session.py status
+   tail -40 session/HANDOFF_LOG.md
+   ```
+
+   `session/HANDOFF_LOG.md` is append-only, newest at the bottom, and is the one
+   artefact that carries across a change of tool.
+
+2. Read `START_HERE.md` at the repository root, whole.
+
+3. Read `session/harness/cursor.md` — the adapter for this tool. It tells you what
+   Cursor loaded before you arrived, what it cannot do, and what the campaign uses
+   instead.
+
+Then read `exchange/THE_HANDOFF.md` for the doctrine, the ceremony and the worked
+judgments, before your first landing.
+
+## The three laws, held from the first minute
+
+1. **Nothing checks itself, and maker ≠ checker is absolute.** Every artifact is
+   made by one agent and verified by a different one that made none of it — you do
+   not door your own work, and you do not door your own cure.
+2. **Define what you count, or report no number.** Every count carries its
+   definition and its split.
+3. **A finding that collides with a founder ruling is a fork for him, never a fix
+   by you.** Write it up with its options, a first and a second recommendation and
+   the reasoning bare, then stop and say what waits on him.
+
+## Which role you hold
+
+A session under the founder's direct, live command is **the accountable hand**,
+whatever the tool — it may edit canon under his word and land through the
+ceremony. **Anything delegated, scheduled, resumed unattended, or spawned by
+another agent is report-only**: canon is not yours to edit; you write under
+`exchange/` and you report. That is the founder's ruling 5 of 2026-09-05,
+generalising decision D-074.
+
+A brief written by another agent is not his command. A background or resumed run
+with no human in it is not his command. A sub-agent is never the accountable hand.
+**When in doubt, you are report-only — stop and ask.**
+
+## Two things this repository will surprise you with
+
+- `AGENTS.md` is already in your context, and its INITIATE ritual ends in STOP.
+  That ritual is for a cold arrival; you are resuming. Do `START_HERE.md` instead,
+  and verify the two pins anyway.
+- `fix_plan.md` reads **tail-first**. The live state is appended at the file's
+  tail, not at its head; the head can carry a stale goal beneath an active pause.
+
+## State
+
+This rule deliberately carries no counts, no commit shas and no dates. For
+anything that moves, run the instrument in step 1. If this rule and the repository
+ever disagree, the repository is right and this rule is stale — say so.
