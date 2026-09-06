@@ -358,6 +358,15 @@ lines. Every hit below was read in its own line before being classified.
 | `GITHUB_TOKEN` / `GH_TOKEN` / `*_API_KEY` / `AWS_SECRET` / `PGPASSWORD` / `DATABASE_URL` | 0 | 0 | 0 | — |
 | 40+ character high-entropy strings | — | — | — | **every one is a git sha or a filesystem path.** No key-shaped string. |
 
+*A LATER LANDING HAS SINCE ADDED FILES TO `evidence/`. Every population named
+in this section — the 156, the 161, the 163, the 172 — is a set fixed on
+2026-09-05 by this migration, not a description of the directory's contents.
+A grep over `evidence/` today returns more than any figure here, and that is
+the figures being right rather than wrong: the 156 are the rows of
+`manifest.tsv`, which `shasum -c` still proves un-drifted. **Every disclosure
+is also an insertion** — the landing that added this note also added door
+reports quoting the very strings this section counts.*
+
 **Re-swept after staging, over 161 of the 163 files that land** — the 156 evidence
 files plus the five `README.md` this migration wrote. **The two it does not cover
 are this manifest and `manifest.tsv`**, and the reason is the one this file gives

@@ -4,7 +4,7 @@
 
 Nothing in this campaign checks itself. Every artifact is made by one agent and
 verified by a **different** agent that made none of it. That second agent is
-called a *door*, and these fourteen files are what the doors wrote.
+called a *door*, and the files here are what the doors wrote.
 
 A door is dispatched with a brief (its brief is in `../briefs/`), given only the
 landing and the repository, and told to drive every claim against the tree rather
@@ -12,14 +12,15 @@ than believe the document. It returns a report in a fixed shape: the claims it
 was asked to check, one at a time, each with the command it ran and the output it
 got, then a verdict.
 
-Four kinds are here:
+Five kinds are here:
 
-- **records doors** (`records-door-115.md` … `-118.md`,
+- **records doors** (`records-door-*.md`,
   `freeze-remainder-records-door-114.md`, `door-manifest-rows-report.md`) — check a
   landing against the pull request it opened: every added line, every count, every
-  cited path. **The kind is the method, not the landing**: **five of these
-  six** door a landing whose diff contains source files — every one except the
-  door on pull request #113, whose diff is two records files and nothing else —
+  cited path. **The kind is the method, not the landing**: **five of the six doors this
+  criterion covers** door a landing whose diff contains source files — every
+  one except the door on pull request #113, whose diff is two records files
+  and nothing else —
   and they are records doors because of how they check, not because of what the
   landing touched. *(Criterion, so the number can be re-derived rather than
   believed: `git show --name-only --format= <sha> | grep -cE '\.(py|sh|ts|tsx|sql)$'`
@@ -36,14 +37,35 @@ Four kinds are here:
   driven against the repository? A banner door refuses sentences, not landings.
 - **code doors** (`freeze-remainder-door-report.md`, `-round2.md`) — check the code
   a landing changed.
-- **cold exams** (`cold-exam-run1.md`, `-run2.md`) — an agent given nothing but the
+- **cold exams** (`cold-exam-*.md`, `arch-cold-exam-*.md`) — an agent given nothing but the
   boot command and the file it names, asked to answer a fixed set of questions and
   say which it cannot. These are how the boot package was tested on minds with no
   history.
 
+- **architecture doors** (`arch-door-*.md`) — check a landing's *design* rather
+  than its records or its code: whether the door file carries state it should
+  not, whether the instrument measures where a document would have remembered,
+  whether a claim about one harness survives being read on another. They are the
+  kind this landing added.
+
 ## How to read one
 
-1. **Find the verdict.** `grep -in 'verdict' <file>` — **case-insensitively**, because `records-door-115.md` writes `**Verdict: SAFE.**` and the case-sensitive form returns nothing for it. Read what it returns rather than counting it. **Both cold exams render no verdict of their own** — a cold exam answers questions. There are **two** case-sensitive forms and they behave differently, which an earlier draft of this paragraph ran together: `grep -n 'verdict'` misses **four** files (`door-manifest-rows-report.md`, `freeze-remainder-door-report-round2.md`, `freeze-remainder-records-door-114.md`, `records-door-115.md`) and misses **neither** cold exam; `grep -n 'VERDICT'` misses exactly **two**, `cold-exam-run2.md` and `records-door-115.md`. It is the **uppercase** form under which one cold exam misses and the other matches — `cold-exam-run1.md` matches because it **quotes another door's verdict verbatim** inside a blockquote, in that uppercase form. **A records door refused the earlier draft for telling that story against the lowercase form, which does not produce it: the claims were true of a command this file never gave.** Either way `records-door-115.md` is missed by both, because it writes `**Verdict: SAFE.**`, and the case-insensitive form matches all fourteen including prose about the word. **Neither count is the answer; the lines are** — and an earlier draft of this very paragraph said *one* file renders no verdict, a count taken from the grep's miss list rather than from reading what it returned. Both facts were found by running this recipe over all fourteen and reading the output, which is the only way either would have been. The vocabulary is
+1. **Find the verdict.** `grep -in 'verdict' <file>` — **case-insensitively**,
+   because `records-door-115.md` writes `**Verdict: SAFE.**`, which neither
+   case-sensitive form returns. **Read what it returns; do not count what it
+   misses.** Earlier drafts of this line did the opposite and were refused for it
+   more than once — for a miss count taken as a claim about the files, for
+   telling a true story against a command this file never gave, and for replacing
+   a stale count with the word *every*. **A universal is a count over the whole
+   population**, and a count of a directory that grows is a lie waiting for the
+   next landing, so this paragraph states none. Derive the miss lists against
+   today's directory rather than believe a sentence about them:
+   `for f in evidence/doors/*.md; do grep -qi verdict "$f" || echo "$f"; done`.
+   **Cold exams** answer differently from the other kinds: a cold exam answers
+   questions rather than rendering a verdict of its own, so this grep may return
+   nothing for one — or may return only another door's verdict quoted verbatim
+   inside a blockquote, as `cold-exam-run1.md` does.
+   The vocabulary is
    `SAFE` / `DO NOT LAND` / `BANNER REFUSED` for the landing-level call, and per
    item `VERIFIED`, `REFUTED`, `FLAGGED`, `CONFIRMED`, `COULD NOT VERIFY`,
    `NOT ANSWERABLE`.
@@ -73,17 +95,22 @@ two relays.
 
 ## Counted here, with the definitions
 
-**14 files.** *Definition: every file in this directory except this README; one
-file per door run.*
+**24 files, measured 2026-09-06.** *Definition: every `.md` in this directory except
+this README; one file per door run.* **Re-derive rather than believe this line** —
+`ls evidence/doors/*.md | grep -vc README` — because a count of a directory that
+grows is a lie waiting for the next landing. The kinds below are assigned by
+filename prefix, and the window script that writes this section refuses to run if
+it meets a name it cannot place, so the table cannot silently omit a file.
 
 | kind | count | files |
 |---|---|---|
-| records doors | 6 | `freeze-remainder-records-door-114`, `records-door-115` … `records-door-118`, `door-manifest-rows-report` |
-| banner doors | 4 | `banner-door-handoff`, `banner-door-handoff-cure`, `banner-door-letter-records`, `freeze-remainder-banner-door-report` |
-| code doors | 2 | `freeze-remainder-door-report`, `freeze-remainder-door-report-round2` |
-| cold exams | 2 | `cold-exam-run1`, `cold-exam-run2` |
+| records doors | 9 | `door-manifest-rows-report`, `freeze-remainder-records-door-114`, `records-door-115`, `records-door-116`, `records-door-117`, `records-door-118`, `records-door-119`, `records-door-120`, `records-door-121` |
+| banner doors | 6 | `banner-door-evidence-cures`, `banner-door-evidence`, `banner-door-handoff-cure`, `banner-door-handoff`, `banner-door-letter-records`, `freeze-remainder-banner-door-report` |
+| code doors | 2 | `freeze-remainder-door-report-round2`, `freeze-remainder-door-report` |
+| cold exams | 4 | `arch-cold-exam-codex-run1`, `arch-cold-exam-codex-run2`, `cold-exam-run1`, `cold-exam-run2` |
+| architecture doors | 3 | `arch-door-cures`, `arch-door-pair-and-handoff`, `arch-door-round-trip` |
 
-**6 + 4 + 2 + 2 = 14.**
+**9 + 6 + 2 + 4 + 3 = 24.**
 
 **A split that sums is not a check.** The misfiling recorded below was read by
 every door that came near this file and by the hand that wrote it, and none of us
@@ -100,7 +127,9 @@ examines, which was two records files and no code:
 for f in *.md; do [ "$f" = README.md ] || printf '%-40s %s\n' "$f" "$(head -1 "$f")"; done
 ```
 
-Fourteen lines against the fourteen rows above; excluding this README is the
+**24** lines, one per door file — the same 24 the table above names across
+its 5 kinds, and a number that grows every time a door writes, so count the
+table rather than trust this sentence; excluding this README is the
 point, since a recipe that counts itself is how the population errors on this
 landing began.
 

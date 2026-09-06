@@ -53,6 +53,13 @@ every landing.
 
 ## Counted here, with the definitions
 
+*A LATER LANDING HAS ADDED 3 FILE(S) HERE — two gate captures from the evidence
+landing's own fifth and sixth attempts, and a note explaining the first killed
+gate this campaign can name a cause for. **Every count in this file is a set
+measured on 2026-09-05, not a description of the directory today.** Count the
+directory if you want today's answer; the counts here are right about the day
+they name. Every disclosure is also an insertion, and so is every landing.*
+
 **This directory holds 51 files: this README, and 50 others.** Of those 50, **43
 are `land-capture-*.txt`** — the gate runs — and the other seven are not runs:
 `README-captures.md`, the four `ci-raw-*.txt` and the two `ci-watch-*.txt`.

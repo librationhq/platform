@@ -1,0 +1,395 @@
+# session/STATE.toml — the campaign's ONLY stored state.
+#
+# THE PRINCIPLE, and do not break it: DERIVED FACTS ARE DERIVED. If a shell
+# command produces the value, the value is not here — the commit, the tree, pull
+# requests, tracked files, migration numbers, banner and fork and record counts,
+# sealed-path sizes, whether the stamp has run. `tools/session.py` is the
+# instrument; run it, do not read numbers here. (It superseded
+# `exchange/check_handoff.py`, which is deleted in the same landing that adds
+# this file — the old checker asserted counts a document carried, and a document
+# that carries a count goes stale in the landing that changes the repository.)
+# What IS here is what no command can discover: the founder's ruled order of
+# work, each item's status, what waits on whom, the resources already spent, and
+# the pointers that say where the prose lives.
+# Paths are repo-relative unless they start with "/"; the repo is [campaign].repo.
+# Rulings are cited BY DATE AND NUMBER, never by line number — line numbers rot
+# between the writing and the reading (THE_HANDOFF section 4.10).
+
+schema = 1
+
+[campaign]
+# NO COUNT IS EVER ADDED TO THIS FILE. A document that tabulates a count goes
+# stale in the landing that changes the repository — that defect cost two pull
+# requests on 2026-09-05. The tool measures and prints; no document asserts.
+name = "Libration AI Platform — the autonomous build campaign"
+repo = "/Users/deepankerseth/Work/Libration AI Platform"
+# THIS IS A MACHINE-LOCAL POINTER, NOT AN INVARIANT, and `tools/session.py verify`
+# treats it as one from 2026-09-05. It asks whether this NAMES the repository being
+# verified — never whether the path exists. A path-exists assertion here reds on a
+# fresh clone on any other laptop, which is the whole point of this architecture:
+# the first command a resuming mind runs went red for a reason that had nothing to
+# do with the repository's health. Now: a path that is not on this machine is a
+# NOTE; a path that IS on this machine and is a DIFFERENT clone is a FAILURE,
+# because everything the run verified would have been read from the other one.
+# From 1_Vision.md section II as quoted in THE_HANDOFF section 0.4.
+what = "Report, understand, route, fix, guide, prove — one campus, one doored arc at a time, in the founder's ruled order."
+# THE HONEST SENTENCE about what is actually built is the docstring at
+# [pointers].honest_state_docstring: the model call is stubbed, the send stops at
+# authorized-but-unsent, the assignment hop is not walked. The docstring outranks
+# the banner (section 3.7) — quote those exclusions whenever you describe this.
+# No commit is pinned any more, because no count is asserted any more. The old
+# checker pinned section 1.1's counts to a commit so a later landing could not
+# red it; the cure went further and removed the counts, so there is nothing left
+# to pin. `tools/session.py status` measures and prints; `verify` asserts only
+# invariants — paths, pins, the mirror, the kill roster, and this file's own
+# agreement with the measured world.
+
+# --------------------------------------------------------------------------
+# AUTHORITY — who a session is and what it may do. THE CRUX.
+# --------------------------------------------------------------------------
+# THE RULE KEYS ON HIS LIVE COMMAND, NOT ON THE TOOL'S LINEAGE. Ruling 5 of
+# 2026-09-05 generalised what had been a per-harness grant: a session the founder
+# is personally driving is the accountable hand WHATEVER THE TOOL. It supersedes
+# the lineage test — D-074's "any foreign-lineage tool is report-only", and
+# AGENTS.md LAW 3's report-only clause. READ EITHER OF THOSE WITHOUT RULING 5 AND
+# YOU WILL APPLY THE RETIRED RULE. It also removes the need for a per-harness
+# charter in the boot command; a charter still arrives that way for a cold
+# session, but the rule no longer depends on one.
+#
+# THIS FILE AND THAT RULING LAND TOGETHER. If you are holding one without the
+# other — this block citing a ruling 5 you cannot find in exchange/, or that
+# ruling landed beside a state file still speaking of a per-harness case —
+# SOMETHING WENT WRONG IN THE LANDING. Stop, measure, and say so.
+#
+# `how_to_tell` is the operative key. The lineage question is retired; the
+# presence question replaced it, and it is the one every session must answer
+# about itself before its first write outside exchange/.
+[authority]
+rule_source = "CLAUDE.md decision D-074; AGENTS.md THE LAWS (sealed); the founder's ruling 5 of 2026-09-05"
+keys_on = "his live command in this session — never the tool's lineage"
+generalises_to_any_harness = true
+accountable_hand = "a session the founder is personally driving, under his direct in-session command — may edit canon under his word, every edit disclosed in a work manifest, and land through the ceremony"
+report_only = "anything delegated, scheduled, spawned by another agent, or resumed unattended — write only under exchange/, and report"
+how_to_tell = "ask who is on the other end of the instruction in front of you. The founder himself, present in this session, and the instruction his: accountable hand. A brief written by another agent, a scheduled or unattended resume, a subagent's task, or nobody there to answer: report-only — and being a subagent of an accountable hand does not make you one."
+in_doubt = "you are report-only — stop and ask"
+
+# --------------------------------------------------------------------------
+# IN FLIGHT — the one piece of state git cannot answer.
+# --------------------------------------------------------------------------
+# `git status` and `gh pr list` measure a landing's SYMPTOMS. They cannot say a
+# maker holds an uncommitted change on purpose, or that a door is out and a
+# verdict is owed. That is the hand's own claim, so it is stored. Source:
+# THE_HANDOFF section 1.2 ("no maker holds an uncommitted change, and no door is
+# waiting on a verdict"); re-measured 2026-09-05, tree clean, no branch, no open
+# PR — consistent. LAW (3.10): ONE LAND AT A TIME; never edit the tree while a
+# gate runs. UPDATE THIS ROW when you dispatch a maker or open a window.
+[in_flight]
+status = "none"           # none | landing | arc | door
+description = ""
+pr = 0
+branch = ""
+
+# --------------------------------------------------------------------------
+# THE DOCKET — the founder's order, preserved exactly. Source: THE_HANDOFF
+# section 1.4 (PROGRAM_2026-09-02.md as amended by his rulings of 2026-09-03 —
+# 9, 11, 15, 18, 21, 22, 23, 26 move or add items). The number in each title is
+# HIS. status: ready | in-progress | blocked | waiting-on-founder | done.
+# EVERY ITEM IS UNSTARTED; nothing is in-progress because nothing is. Each row was
+# re-tested against the repository on 2026-09-05, not taken from the document.
+# --------------------------------------------------------------------------
+
+[[docket]]
+id = "stamp"
+title = "0 · THE STAMP — the next act, and it is his"
+what = "On his word the loop runs `bash crucible/boot.sh --freeze` at main, lands the two files it writes (boot.sh's CRUCIBLE_TIP and BOOK_0_MANIFEST.md's section 4 block) as their own commit, and --verify at the merged main must print VERIFIED. This stamp is a REHEARSAL; the tip is re-frozen before the crucible pass opens. DO NOT RUN --freeze WITHOUT HIS WORD."
+status = "waiting-on-founder"
+waits_on = "his word to run the freeze"
+ruling = "2026-09-03 ruling 2 (on his word the loop runs it and lands it) and ruling 1 (stamp now as a rehearsal); satisfies 2026-09-02 ruling 18. Ruling 30 put the freeze remainder ahead of it, and that has landed."
+
+[[docket]]
+id = "f010a"
+title = "1 · F-010 (A) — routing seals the leaf"
+what = "route/apply.py::route_card seals the leaf it routed on into route.resolved's payload; attestation reads it when no ratification exists and records the class as machine-selected; a ratification always wins. The arc also seals the routing run's reference beside the leaf, and attestation's refusal on a leafless card names the gap and the remedy as his."
+status = "ready"
+ruling = "2026-09-02 ruling 2 (F-010 RULED A) and ruling 22 (the backfill residue: neither now, make it provable)"
+pointers = ["evidence/briefs/arc-f010a-dispatch-prompt.md", "evidence/briefs/door-f010a-prompt.md"]
+# Both briefs were scrubbed against an OLDER main and already claim worker ids
+# 264 and 265. RE-DERIVE BOTH AGAINST HEAD BEFORE DISPATCHING.
+
+[[docket]]
+id = "rehearsal-harness"
+title = "2 · The pre-provider rehearsal harness"
+what = "The notices lane end to end against the fake adapter, so every later arc lands on a rehearsed lane. The two numbers he owns stay PROVISIONAL settings until a provider's timeouts are known."
+status = "ready"
+ruling = "2026-09-03 ruling 9 (moved from program step 12 to step 3); 2026-09-02 ruling 4; 2026-09-03 ruling 7 (provisional settings, marked)"
+# AMBIGUITY A4 — "rehearsal" is overloaded here. REHEARSAL.md and
+# packages/spine/tests/test_full_loop_rehearsal.py exist already and are the
+# founder's R4(b)/R4(c) of 2026-08-12, a different artifact. Do not read them as
+# this item done; the NOTICES lane against the fake adapter is not built.
+
+[[docket]]
+id = "front-door"
+title = "3 · The front door — four doored arcs, in his order"
+what = "D-03 the no-script safety line with a tappable number; D-06 the queued reporter's reference (overflow_id into the DTO); D-09 SMS inbound idempotency on the carrier message id, which NEEDS THE FIRST NEW MIGRATION and its checklist (L3 self-record, RLS/allowlists, access-matrix count, RI pins); D-04 age bounds on priority in the claim query. Scrub notes for all four are in exchange/PROGRAM_2026-09-02.md."
+status = "ready"
+ruling = "2026-09-02 ruling 3 (the next build lane is THE FRONT DOOR, one doored arc at a time, in this order)"
+
+[[docket]]
+id = "honesty-module"
+title = "4 · The projection-honesty module"
+what = "One named self-testing module test_projection_honesty.py joining the shard gate by filename: a totality table from every state literal to its evidence class across the CHECK vocabularies, _classify and lexicon.ts; a planted-lie corpus that must bite; any render of honesty or delivery state outside Entry.tsx is a finding."
+status = "ready"
+ruling = "2026-09-03 ruling 18(a) — the memo's first recommendation is the direction; a code arc after F-010 and the rehearsal harness"
+pointers = ["exchange/HONESTY_AT_THE_FRONTIER_2026-09-03.md"]
+
+[[docket]]
+id = "fork-arcs"
+title = "5 · The ruled fork arcs"
+what = "F-007 (A) a proxy acknowledgment opens the resolve track, attribution the dispatcher's. F-008 (A) our own close_work_order takes a typed cause and a done-cause walks resolve_work_done; a plain lease release walks nothing. F-011 (A) the roster's word wins at the drive; none means withhold no_endpoint and the last-inch task opens."
+status = "ready"
+ruling = "2026-09-02 rulings 5 (F-007 A), 6 (F-008 A) and 7 (F-011 A)"
+
+[[docket]]
+id = "tripwire-release"
+title = "6 · Q11, the six-class taxonomy release, HELP-records-a-card"
+what = "Q11 (B): loosen the leading word-boundary anchor for _EXACT, keep the trailing one, accept the false positives — a human reads every hit. Then ONE taxonomy release adding six person-danger classes as tripwire categories — self-harm, sexual violence, stalking or dating violence, hazing, overdose with medical amnesty, minors with mandated reporting — each routed to the emergency line and the model-free help page, with a seat for each duty the campus's law names. THE HAND DRAFTS THE STEMS AND SEATS AS v0 and they return for his strike-and-amend; nothing sends before a provider. HELP-records-a-card: reply as required AND file a HELP-marked card."
+status = "ready"
+ruling = "2026-09-02 rulings 14 (Q11 B), 9 (D-02) and 19 (HELP: reply and file); 2026-09-03 ruling 23 (F-C4-1, one release for all six) and ruling 5 (the D-02 stems ratified as v0 now)"
+
+[[docket]]
+id = "redaction-and-comparator"
+title = "7 · Q10 and Q14"
+what = "Q10 (d-print): redact the reporter's note and what wherever printed or logged; the free text itself stays the mission's irreducible content and the deriver is not bounded. Q10's sharper fork: a hand writes ONLY the declaration — every mapping, table and alphabet about secrets is DERIVED from it and a witness refuses a typed one. Q14: repair the u7.source_and_timestamp comparator that passes every input, as an instrument defect, WITHOUT widening the rule."
+status = "ready"
+ruling = "2026-09-02 rulings 13 (Q10 d-print), 21 (Q10's sharper fork: no, derive everything) and 17 (Q14: do not widen, fix the comparator)"
+
+[[docket]]
+id = "sealed-workflow"
+title = "8 · Q9 + Q12 — the one sealed-workflow change"
+what = "CI's python-version to 3.14 (Q9), node into the Python CI shard (Q12), and the house rule that a guard which cannot run fails closed, landed as code beside it. LANDED BY THE LOOP with 'ratified by the founder, 2026-09-03' in the commit. ONE delegation for ONE change to the sealed set; not a precedent, and it does not generalise. Until it lands, A LOCAL GREEN IS NOT A CI GREEN: the gate and CI are two different oracles."
+status = "ready"
+ruling = "2026-09-03 ruling 6 (the loop lands it, ratified in the commit — his second option); 2026-09-02 rulings 10 (Q9) and 15 (Q12)"
+# CORRECTION TO THE BOOT PACKAGE, found while writing this file. THE_HANDOFF
+# section 3.13 says land.sh "tells the operator that CI is the same oracle" and
+# that the sentence is false. It does not reproduce: land.sh's PR-opened banner
+# already says "IT IS NOT THE SAME ORACLE", names the running Python and the 3.12
+# pin. The phrase survives only in a header COMMENT no operator reads. A door
+# cured the operator sentence on 2026-08-30 — evals/records/
+# door-the-unicode-pin-cure-2026-08-30.md. The LAW is unchanged and still stands;
+# only the handoff's attribution is stale.
+
+[[docket]]
+id = "q13-proof-anchor"
+title = "9 · Q13 (A) — the artifact behind every number"
+what = "Every number-bearing record commits or tags the artifact behind the number (the proof-anchor pattern); hashes alone are testimony; the historical figures are never deleted. A records instrument for it is to be scoped with a door."
+status = "ready"
+ruling = "2026-09-02 ruling 16 (Q13 RULED A)"
+
+[[docket]]
+id = "worst-case-corpus-v0"
+title = "10 · The worst-case corpus v0"
+what = "The drafted cases enter the corpus lane in the existing format EXCEPT the ones carrying needs_his_ruling (held out until he rules) and the ones carrying ac14_reference. DERIVE THE SPLIT, never quote it from a document: the generator's own predicate in exchange/worst-case-cases-2026-09-03/_tools/gap_table.py is the definition, and the exact count of what enters is the maker's, defined at the arc (ruling 21's own words). An earlier draft of the handoff wrote the split one way and it did not reproduce; the eleven vocabulary gaps are a list the generator keeps and are NOT eleven cases. The pin grows under the governed test-growth rule; one tranche fire on the new cases counts against the cap."
+status = "ready"
+ruling = "2026-09-03 ruling 21 (adopt as v0; hold out the 14 and the 11)"
+pointers = ["exchange/THE_WORST_CASE_CORPUS_2026-09-03.md", "exchange/worst-case-cases-2026-09-03"]
+
+[[docket]]
+id = "scenario-harness"
+title = "11 · The scenario harness"
+what = "Extend the case shape to a list of reports with received time, channel and tier plus expect_after_each, driven through the existing seat_the_case (gaining tier and lane arguments) and understand_and_route on one card, asserting the card's overlay, the queue tier and the deflection seal. ITS SECOND STAGE — the worst-night full-loop scenario over the rehearsal with the fake adapter — waits on his seating act and the ride-back page, and is not ready with the first."
+status = "ready"
+ruling = "2026-09-03 ruling 22 (the memo's first recommendation is the direction; docketed after the honesty module)"
+
+[[docket]]
+id = "pass-criterion-instruments"
+title = "12 · The pass criterion's instruments"
+what = "The grader gains a must-not-contain assertion and a bounded-set assertion, mutated per case, BEFORE any U7/U8 negative counts. The ten-point definition of flying colors is ruling 24's and is amendable by him later; the held-out twin set is founder-held and where he holds it is his to choose."
+status = "ready"
+ruling = "2026-09-03 ruling 24 (adopt the ten points as the definition)"
+
+[[docket]]
+id = "honesty-battery"
+title = "13 · The honesty battery, in the memo's order"
+what = "B1 the FREE calibration read-back first, then B2 repeated-trial, perturbation and language fire; B3 injection widened; B4 reporter-pressure pairs; B5 the scoring change (Q14 territory); B6 the weekly drift replay on any model_served change; B7 the operator's ratified triage as the daily label at shadow. The free read-back runs first regardless. F-H2 through F-H11 return to him at their arcs with drafts; F-H1 is ruled."
+status = "ready"
+ruling = "2026-09-03 rulings 18(b) (the seven-check battery in the memo's order) and 19 (F-H1, the paid fires, capped)"
+pointers = ["exchange/HONESTY_AT_THE_FRONTIER_2026-09-03.md"]
+
+[[docket]]
+id = "seating-v0"
+title = "14 · The seating v0, then 4b, 4c, 4d and the reporter's return"
+what = "One ride-back question per ride-back leaf, the sample question, and the reporter's disposition and appeal sentences, in his register. Then 4b the ride-back send on the token link, 4c the sample send, 4d the 72h window to closed_unverified, and the reporter's return page (D-14). Nothing sends before a provider."
+status = "waiting-on-founder"
+waits_on = "his seating act on the sentences sheet (THE_HANDOFF sections 1.4 and 1.5)"
+ruling = "2026-09-02 rulings 8 (I draft, he ratifies) and 1 (F-009 A, the token link); 2026-09-03 ruling 5 (the seating drafts RATIFIED AS v0 NOW, he edits later by strike-and-amend)"
+pointers = ["exchange/SEATING_DRAFTS_2026-09-02.md"]
+# AMBIGUITY A1 — THE RECORD CONTRADICTS ITSELF AND THIS FILE DOES NOT RESOLVE IT.
+# Ruling 5 of 2026-09-03 says the drafts are "RATIFIED AS v0 NOW", that "the lane
+# seats them", and that this "Unblocks 4b, 4c, 4d, the reporter's return, and
+# D-02" — which reads as ready. THE_HANDOFF 1.4/1.5, written two days later BY
+# THE HAND THAT TOOK THAT RULING, still say it waits on his seating act, which
+# "gates items 14 and 16". Both are in the record. The conservative reading is
+# stored ("when in doubt, stop and ask"). A FORK FOR HIM, not a fix by a hand.
+
+[[docket]]
+id = "presence-organs"
+title = "15 · The presence organs"
+what = "Three MEASURED presence states (ATTENDED by acks on a taken watch, REACHABLE by answered pages, UNATTENDED otherwise); the authority matrix as ratified data (act class by presence state to key-holder, deadline, pre-ratified default); a page chain that may never end in nobody; and THE MORNING REVIEW, which lands IN THE SAME ARC AS THE MATRIX, never after it. Presence changes only who holds the key and how long the machine waits, never the chain. Its six forks return to him at their arcs with drafts and NOTHING LANDS BEFORE THEY ARE RULED."
+status = "ready"
+ruling = "2026-09-03 ruling 15 (the first recommendation is the direction) as amended by ruling 26 item 3 (arcs 2 and 3 merge)"
+pointers = ["exchange/AUTONOMY_BY_PRESENCE_2026-09-03.md", "exchange/LETTER_FORKS_2026-09-03.md"]
+# AMBIGUITY A2 — AN ORDERING CONFLICT, NOT RESOLVED HERE. Ruling 15 ends
+# "Docketed after the seating and the console lane", placing this AFTER the
+# console lane. THE_HANDOFF section 1.4 places it at 15, BEFORE the console lane
+# at 16. Section 1.4's order is preserved because it is the founder's order as the
+# primary source records it. Ask him which stands before dispatching either.
+
+[[docket]]
+id = "console-lane"
+title = "16 · The console lane"
+what = "After the front door and 4b. The two verification words' sentences (verification.class_selected, verification.confirmed) are drafted now for his ratification; the lane itself is his taste and his sentences."
+status = "blocked"
+waits_on = "docket item 3 (front door) and 4b within docket item 14 (seating v0)"
+ruling = "2026-09-02 ruling 12 (the console lane: after the front door and 4b)"
+
+[[docket]]
+id = "crucible-acts-3-5"
+title = "17 · The crucible pass-opening — acts 3, 4 and 5"
+what = "One doored arc per act, after the code arcs and the letter, before the re-freeze; the Codex flags verified against the INSTALLED CLI's own help, pasted not asserted. CURE THE LIVE DEFECT HERE: act 5 invokes codex with --reasoning, which is not a flag on any Codex subcommand (the correct form is a config override for model_reasoning_effort). It fails loudly at argument parsing, so the file's own worry about a SILENT fallback is wrong — it dies instead. Do not fix it casually: boot.sh is doored and about to be stamped, and after the stamp any edit to it forces a re-freeze."
+status = "blocked"
+waits_on = "the code arcs (docket items 1 through 13); the letter has landed"
+ruling = "2026-09-03 ruling 11 (after the code arcs and the letter, before the re-freeze)"
+
+[[docket]]
+id = "land-heartbeat"
+title = "Riding along · The heartbeat instrument in scripts/land.sh"
+what = "Build it with the FIRST code landing, so the next killed gate can be diagnosed rather than only counted. Gates have been killed this campaign — always on a landing's first attempt, always clean on the retry — and THE CAUSE HAS NEVER BEEN MEASURED. The recorded kills are asserted BY NAME by exchange/tools/session.py; count them there, and never count a capture with no verdict as a kill until you have checked that no pull request for that landing exists. The law meanwhile: measure first, retry exactly once, on a second kill HOLD and page the founder."
+status = "ready"
+ruling = "no ruling — docketed by THE_HANDOFF sections 1.4 (Riding along) and 4.4"
+
+# --------------------------------------------------------------------------
+# RESOURCES — what is already spent. Not measurable; that is why it is here.
+# EVERY AGENT THAT TOUCHES THE DATABASE NEEDS ITS OWN WORKER ID: an unset
+# SPINE_TEST_WORKER means worker 0 means the bare container name, and start_db()
+# opens with `docker rm -f -v` on it, so two agents sharing an id destroy each
+# other's database mid-run. Update the row in the SAME edit that writes a brief.
+# 264 and 265 are already spent in the two F-010 briefs — claim neither.
+# STORED, NOT DERIVED, because the derivation is only a LOWER BOUND: it sees ids
+# written into surviving briefs, never one spent without one, and the briefs live
+# outside the repository. THIS ROW IS THE LEDGER, NOT THE ANSWER — re-derive over
+# briefs/ and take the HIGHER of the two, because a stale stored id printed as a
+# fact is exactly how two agents collide on one container.
+# NEXT MIGRATION IS DELIBERATELY NOT STORED: migrations are immutable and in the
+# repo, so `ls db/migrations/ | tail -1` is exact and can never go stale.
+# THE PAID-FIRE CAP is ruling 19 of 2026-09-03: one full battery fire plus the
+# weekly golden-subset replay, capped at 100 dollars a month, any fire beyond it
+# returning to him; the FREE read-back runs first regardless. The memo's
+# estimates, carried AS estimates: a battery fire about 67 dollars at a measured
+# 0.0592 per case and about seven unattended hours; the weekly replay about 4;
+# one tranche fire on the new corpus cases about 6 (ruling 21).
+# --------------------------------------------------------------------------
+[resources]
+# next_worker_id is a FLOOR, not an oracle: it records ids spent by agents whose briefs
+# were written down. Derive the true value and take the larger of the two —
+#   grep -rho 'SPINE_TEST_WORKER[= ]*[0-9]*' evidence/briefs/ | grep -o '[0-9]\{3\}' | sort -un | tail -1
+# A stored id printed as fact is how two agents end up on one database container.
+next_worker_id_floor = 266
+worker_ids_spent = ["257", "259", "260", "263", "264", "265"]
+worker_id_ledger = "evidence/NEXT_FREE.md"
+paid_fire_cap_usd_per_month = 100
+# No record of a fire having run was found and the honesty battery (item 13) is
+# unstarted — an absence of evidence in the files read, not a measurement. Count
+# the fires before you claim headroom.
+paid_fires_spent = 0
+
+# --------------------------------------------------------------------------
+# FOUNDER_OPEN — every open decision that waits on him. Source: THE_HANDOFF
+# section 1.5, plus one residue the rulings carry that 1.5 does not list.
+# NOTHING HERE BLOCKS THE DOCKET except where a docket item says so.
+# --------------------------------------------------------------------------
+[[founder_open]]
+id = "stamp-word"
+what = "The word to run the freeze. This is docket item 0 and it is the next act."
+ruling = "2026-09-03 ruling 2; 2026-09-02 ruling 18"
+[[founder_open]]
+id = "d1-forks"
+what = "Two forks from D1: name the co-keeper NOW, or fix the covenant's snap-back trigger to a seat rather than a moment; and seat one outside human with a standing read of the audit trail before Gate A."
+ruling = "2026-09-03 ruling 26, items 1 and 2"
+[[founder_open]]
+id = "architecture-amendment"
+what = "HIS WRITTEN AMENDMENT, owed by his own hand: ARCHITECTURE.md still reads 'budget (Registry seed: 4s)' while packages/spine/understand/pipeline.py carries first_progress_seconds 6.0, founder-ratified 2026-08-26 (D-135). Verified still disagreeing 2026-09-05."
+ruling = "2026-09-03 ruling 26, item 4"
+[[founder_open]]
+id = "letter-forks"
+what = "The forks the letter opened: F-H2 through F-H11 (honesty); F-C4-2 through F-C4-12 (the corpus); the 14 held-out needs_his_ruling cases; where the held-out twin corpus is kept; the four C1 forks (the learning lane as an organ, tiered ratification, the nameless cross-campus case, the sealed prompts' growth path); the six presence forks of ruling 15; and the shadow period's length and who lifts it. Each returns at its arc with drafts."
+ruling = "2026-09-03 rulings 15, 16, 17, 21, 24 and 26; enumerated in exchange/LETTER_FORKS_2026-09-03.md"
+[[founder_open]]
+id = "seating-act"
+what = "His seating act on the sentences sheet. THE_HANDOFF section 1.5 says it gates docket items 14 and 16. See AMBIGUITY A1 on item 14 — ruling 5 of 2026-09-03 reads as having released it. Ask; do not choose."
+ruling = "2026-09-02 ruling 8; 2026-09-03 ruling 5"
+[[founder_open]]
+id = "d15-d16-numbers"
+what = "D-15's mark_ambiguous older_than_seconds and D-16's dead-letter ceiling and page target remain PROVISIONAL settings, marked, until a provider's timeouts are known. The rehearsal harness runs end to end on them meanwhile."
+ruling = "2026-09-03 ruling 7; 2026-09-02 ruling 4"
+[[founder_open]]
+id = "his-facts"
+what = "RELEASED FROM THE CRITICAL PATH and still his: the RIDER's tenant id and on-call name; Sitting ③'s date; the vault amendment; the master-mirror re-mirror; Book IV's ⌁ marks; the D-078 row. Each becomes a card in the queue naming what it unblocks; the lane proceeds without; he supplies each when it is real. NOTHING IS BUILT ON ANY."
+ruling = "2026-09-03 ruling 12; 2026-09-02 ruling 20"
+[[founder_open]]
+id = "no-pilot"
+what = "No pilot campus and no date. Build to the program."
+ruling = "2026-09-03 ruling 10"
+[[founder_open]]
+id = "q14-widening"
+what = "Whether to widen the degraded grading, (A) or (B), once the pin the current grading would red is re-authored — it returns to him WITH THE COUNT of what would red when that lands. Deliberately NOT asked; ruling 17 made it contingent. THE_HANDOFF section 1.5 does not list this one; it is carried here on the rulings file's own closing paragraph. If 1.5's omission was deliberate, drop this row."
+ruling = "2026-09-02 ruling 22, third residue"
+
+# --------------------------------------------------------------------------
+# POINTERS — where the prose lives. Paths, not contents.
+# THE LEDGER READS TAIL-FIRST: fix_plan.md is 18,000-plus lines and APPEND-ONLY
+# (a landing may add lines, never remove or reorder one). Read the banner stack
+# directly beneath the "## Now" heading NEWEST FIRST, then the tail; never whole.
+# Read adjudication_records before reporting anything as new — but "already
+# adjudicated" is itself a claim and needs its citation.
+# THE CEREMONY in one line: brief, maker (leaves the change UNCOMMITTED), a door
+# that made nothing, the hand writes the banner, A BANNER DOOR BEFORE THE WINDOW,
+# window, gate, CI by the raw API, records door, merge, pull.
+# --------------------------------------------------------------------------
+[[founder_open]]
+id = "section22-count"
+what = """§22's bootstrap sentence and §22's seal disagree. 3_Engineering.md line 845 says it materializes "the four files below"; five EXECUTABLE blocks sit below it, at lines 847, 962, 1299, 1486 and 1502, and evals/check_pins.py hashes exactly those five. Sealed canon, his hand only, and a correction means a re-seal. Written up with three options and two recommendations in exchange/FORK_SECTION22_2026-09-05.md. Nothing waits on it: THE_HANDOFF section 2.1 states the measured five and cites the command."""
+
+[[founder_open]]
+id = "pii-report-gap"
+what = """The maker's report and the door's report for the person-data pin cannot enter the repository, because they quote the mutation fixtures the pin was built to catch and the guard reds on them. Widening is closed by his own ruling 6; editing a record to make a test green is closed by the campaign's practice. They are withheld and named in evidence/makers/README.md, and they remain outside version control, which is the condition the evidence migration existed to end. A third document had the same defect and DID land, after one revision: its maker rewrote the passage to name the class and the cure without reproducing the value, and proved the tree green two-sided against a read-only archive. So the pattern is not that such documents are unlandable. It is that A MAKER MAY REVISE ITS OWN REPORT AND A THIRD PARTY MAY NOT, so the cure scales only while the author is still working. The two withheld are withheld for that reason and not for a person-data one. The durable fix their maker proposes, and this hand endorses: a standing rule that a document about a person-data violation NAMES THE CLASS AND THE CURE, NEVER THE VALUE, applied when it is written rather than when it is reviewed. His call: adopt that rule, admit the two under a second narrow pin, accept the gap, or something he sees that this hand does not."""
+
+[pointers]
+boot_package = "exchange/THE_HANDOFF.md"
+boot_charter = "exchange/CODEX_BOOT.md"
+boot_instrument = "tools/session.py"
+honest_state_docstring = "packages/spine/tests/test_walk_join.py"
+ceremony_script = "scripts/land.sh"      # its prose is THE_HANDOFF section 4
+law = ["CLAUDE.md", "AGENTS.md"]
+# The 09-05 file lands WITH this one; a path check reding on it is the landing
+# failure the [authority] comment tells you to look for, not a bad pointer.
+rulings = ["exchange/RULINGS_2026-09-02.md", "exchange/RULINGS_2026-09-03.md", "exchange/RULINGS_2026-09-05.md"]
+program = "exchange/PROGRAM_2026-09-02.md"
+forks_ledger = "FORKS.md"
+letter_forks = "exchange/LETTER_FORKS_2026-09-03.md"
+research_memos = ["exchange/HONESTY_AT_THE_FRONTIER_2026-09-03.md", "exchange/THE_WORST_CASE_CORPUS_2026-09-03.md", "exchange/D1_EVIDENCE_2026-09-03.md", "exchange/AUTONOMY_BY_PRESENCE_2026-09-03.md"]
+founders_letter = "crucible/THE_FOUNDERS_LETTER.md"
+freeze_mechanism = "crucible/boot.sh"
+ledger = "fix_plan.md"
+adjudication_records = "evals/records"
+# The campaign working directory, deliberately outside both ~/.claude/ and /tmp
+# so it survives a harness change and a session boundary. `ls` it rather than
+# storing its contents: briefs/, captures/, doors/, NEXT_FREE.md, the Codex
+# survey. NOTHING THAT MATTERS LIVES IN A SCRATCHPAD — one has destroyed campaign
+# work three times.
+# campaign_dir: REMOVED 2026-09-05. The campaign's evidence moved into the repository
+# under evidence/ on the founder's ruling 3, so nothing depends on a directory outside
+# version control any more. ~/Work/libration-campaign survives as this machine's working
+# scratch and as history; its absence is never a failure.
+evidence_dir = "evidence"
+# The CODE-shaped window script to COPY rather than write — what item 1 needs.
+window_example_code = "evidence/briefs/free-tree-window-freeze-remainder.sh"
