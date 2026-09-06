@@ -16,6 +16,283 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-05 · THE CAMPAIGN BECOMES HARNESS-AGNOSTIC — one door, one
+> instrument, one state file, 8 per-harness adapters and a pointer for a ninth
+> name, and one law mirrored across both entry points, so that the work can be
+> paused in one tool and resumed in another from exactly where it stopped.**
+> The founder's request is the acceptance standard and is quoted here so a
+> later reader can judge the answer against it rather than against a summary
+> of it: *"For this exact long running buildout of the complete Libration AI
+> Platform, I now want a TRUE harness agnostic architecture where I can pause
+> the work in Claude Code (you) and resume/continue it exactly from the point
+> we left off in Codex. Same goes for Cursor and other Harnesses/IDEs."* Three
+> rulings of 2026-09-05 govern what lands: **ruling 3**, the evidence moves
+> into the repository, which lands first as pull request **#124**, its first
+> five attempts closed unmerged when five records doors refused them in turn,
+> #119 through #123; **ruling 4**, `CLAUDE.md` and `AGENTS.md` become one
+> mirrored body and stay that way; **ruling 5**, which role a session holds
+> keys on his live command and not on the tool's lineage, and generalises
+> D-074 to any harness.
+>
+> **THE INSTRUMENT — `tools/session.py`, 2,847 lines of standard library and
+> nothing else, 114 tests in `packages/spine/tests/test_session_tool.py` that
+> need no database, no network and no `gh` and run in under five seconds.**
+> **One of those 114 sent this landing RED on CI after the gate had passed it
+> GREEN**, and the distinction is worth the sentence: the local gate runs
+> Python 3.14 on a machine that also holds the campaign's own working
+> directory, and CI runs 3.12 against a bare clone. A case reached an absolute
+> path that exists on one laptop, decorated to skip when it was absent — so it
+> ran here and skipped there, and `test_suite_integrity` treats a skipped test
+> as a **P0**, because a skip reports the same silence as a check that never
+> existed while the suite still exits 0. The case now derives its repository
+> from `__file__` and needs nothing outside the clone, which is what shipping
+> `session/STATE.toml` into this repository is for. **The gate and CI are
+> different oracles, and only the second could find this.** It has 6
+> subcommands — `status`, `verify`, `doctor`, `docket`, `pause`, `resume` —
+> each with `--json`. **What it refuses to do is the point.** It carries no
+> count of its own and no sha it is not checking — the two digests in it are
+> the covenant's pins and it prints want beside got; every number it prints
+> comes with the command that produced it, in a row of exactly three fields —
+> label, value, and how — with no fourth field holding something to compare
+> against, and a test pins that shape. Its predecessor,
+> `exchange/check_handoff.py`, is **deleted rather than repaired**: it
+> asserted counts that a document carried, which is the failure this campaign
+> has paid for repeatedly, and a `pin`/`repin` pair that would have written
+> counts back into documents was cut from `session.py` **before it ever wrote
+> to a document** — 248 lines removed against 28 added, a figure quoted from
+> the maker's own report rather than measured here. The pair did run once: the
+> maker built it, demonstrated it against two commits, found three of twelve
+> counts had moved, and deleted it. An earlier draft of this sentence said
+> *before it ever ran*, which the report it cites refutes. **When the state
+> file and the world disagree, the instrument prints `BELIEVE THE WORLD`** and
+> says which measurement refuted the declaration.
+>
+> **THE STATE FILE — `session/STATE.toml`, 395 lines**, holding the campaign,
+> the authority rule, the in-flight declaration, a 19-item docket, the spent
+> resources, 11 open questions that are the founder's and nobody else's, and
+> the pointers. It is read by two independent TOML readers — `tomllib` and a
+> hand-rolled one for older interpreters — and `verify` fails if they
+> disagree, because a state file that parses two ways is not a state file.
+> Every path it names must exist; 33 path rows are checked on every run.
+>
+> **THE MIRROR — the founder's ruling 4, enforced by an instrument and not by
+> memory.** The two entry points now share one body of **15,925 bytes,
+> byte-identical**, plus exactly one `## HARNESS BLOCK: <NAME> ONLY` fence
+> each. The fence is a markdown heading and **not** an HTML comment, because
+> Claude Code strips block-level HTML comments from a `CLAUDE.md` before
+> injecting it — a fence one of the two harnesses cannot see is not a fence.
+> `session.py verify` strips the marked block from both files and reds on any
+> difference including a difference in the marker structure itself, so a
+> landing that changes one file and not the other cannot go green. **THE LAWS
+> survive with exactly one line changed**: the phrase `this file)` becomes
+> `AGENTS.md)`, because in a mirrored pair "this file" names a different file
+> in each half and would silently change the law's scope; the replacement is
+> the same length. **The proof is the digest, not the byte count, and the
+> difference is the point.** Over the span the door files themselves name —
+> the `## THE LAWS` heading through everything before the `#` of the next `##`
+> heading, both trailing newlines included — the section is 1,938 bytes and
+> hashes `e11dd83b…` before and `77e3d082…` after, the two halves agreeing
+> exactly. Stop one newline earlier and the same unchanged section measures
+> one byte less; stop at the last law and it measures two less. **Two hands
+> measured it two ways tonight and each got a right answer**, which is why the
+> boundary is written into the law rather than left to the next reader. **One
+> sentence of the pre-mirror `CLAUDE.md` is not carried, and the file says so
+> in its own text rather than in this banner:** "Until the founder's §8b lock
+> word is spoken, the next act on this repo is his — orient, verify, and
+> stop." It was written before the lock and is refuted twice — by D-076, his
+> word *"locked — build it"* on 2026-07-31, and by the 103 pull requests
+> merged into `main` since, counted **2026-09-06** two ways that agree on the
+> same set. `CLAUDE.md` and `AGENTS.md`, the pair this landing mirrors, still
+> read **102, counted 2026-09-05**, and both are right: 98 had merged before
+> 2026-09-05 and 102 before 2026-09-06, and the hundred-and-third is this
+> campaign's own evidence landing, merged hours before this one. Restoring it
+> is his word, not a maker's. **`AGENTS.md` is on the covenant's read-only
+> list and his ruling 4 admitted this one merge**; the file now says a later
+> edit to either half still needs his word. The mechanical seal and the
+> covenant list are **different sets** and this landing drove the difference:
+> `evals/check_pins.py` seals 5 executable blocks inside `3_Engineering.md`
+> §22 — `.github/workflows/ai-code-gates.yml`, `.gitignore`,
+> `evals/run_evals.py`, `evals/statespec_shards.py`, `loop.sh` — and
+> `AGENTS.md` is not among them, so nothing mechanical was bypassed and
+> nothing mechanical was relied on.
+>
+> **THE DOOR AND THE ADAPTERS.** `START_HERE.md` at the repository root is the
+> one door, and it **deliberately carries no state** — no counts, no shas, no
+> docket — because a door that goes stale is worse than no door; it sends the
+> reader to the instrument for state, to `exchange/THE_HANDOFF.md` for
+> doctrine, ceremony and judgment, and to `session/harness/<yours>.md` for the
+> tool in front of them. There are 8 adapters — `aider`, `bare-terminal`,
+> `claude-code`, `codex`, `copilot`, `cursor`, `generic`, `windsurf` — each in
+> the same five-section shape. A ninth file, `session/harness/devin.md`, is a
+> **pointer and not an adapter**: it carries no sections and sends a Devin
+> Desktop operator to the Windsurf adapter, because the tool was renamed and a
+> second copy of an adapter is the defect this landing found in the rule
+> files. A test here asserts it is not among the adapters it checks, and the
+> banner's count is measured by that shape rather than by listing the
+> directory — a door refused an earlier draft that said nine, counting files
+> and calling them adapters. The five sections are, in the words the files
+> use: *what it loads at boot, and therefore already knows*; *how you get the
+> campaign's door in front of it*; *what it cannot do, and what the campaign
+> uses instead*; *the role it holds by default*; and *known traps*. An earlier
+> draft paraphrased them into a different five — splitting the third in two,
+> inventing a section about state, and dropping the last two — which matters
+> because this is the population the adapter count is measured over. **Every
+> claim about a tool's boot behaviour is sourced, and the sourcing is uneven
+> on purpose:** **two** — Claude Code and Codex — were observed running on
+> this machine; **four** — `aider`, `copilot`, `cursor` and `windsurf` — cite
+> first-party vendor documentation with the fetch date recorded; and the
+> remaining **two** cite no vendor at all, because they have none to cite, and
+> each says so in its own text rather than here: `bare-terminal` states that
+> its capability claims are observations on this machine, and `generic` marks
+> every row UNVERIFIED because yours is the harness it cannot name. **One
+> rebrand** — Windsurf to Devin Desktop — was found not from an announcement
+> but from a **307 redirect** off the old documentation host, which is
+> recorded as the evidence it is. Where a fact could not be established
+> first-party it is marked UNVERIFIED rather than smoothed over. Because which
+> rule directory a build prefers is version-dependent, the rule is written to
+> both `.devin/rules/` and `.windsurf/rules/`.
+>
+> **WHAT ELSE THIS LANDING CHANGES, because a landing that only describes its
+> headline is describing half of itself.** It **rewrites a tracked document**:
+> `exchange/THE_HANDOFF.md` goes from **87,830 bytes** to **123,163** — no
+> single line count is given, because that answer depends on the diff
+> algorithm, where the bytes and the digests do not: `--minimal` reports 1,179
+> added against 568 removed and the default reports 1,235 against 624 — and
+> the check that settles it needs no algorithm at all: added minus removed
+> must equal the net line delta, 2,247 − 1,636 = **611**, which an earlier
+> draft's pairs missed by five because a later cure grew this same file after
+> they were measured — retiring the framing in which the campaign moved one
+> way to one harness, which the founder's rulings of 2026-09-05 closed. Its
+> sha256 moves from `6a7d5f49…` to `0b3e2a34…`, **and that supersedes a claim
+> the evidence landing made hours ago**: `evidence/MANIFEST.md` records that
+> the thirteen `handoff-sections/` files reproduce the tracked handoff
+> byte-for-byte at `6a7d5f49…`, which was true of the file as it stood at
+> `574902c` and is why they were correctly dropped. They still reproduce that
+> file; they do not reproduce this one. **No figure in the manifest is
+> restated** — it is a landed record, correct as of the moment it stamps, and
+> editing a landed record so a later landing does not contradict it is the
+> same act the founder's ruling 6 refused. What this landing does instead is
+> **annotate**: it inserts a note into `evidence/MANIFEST.md`,
+> `evidence/README.md` and `evidence/captures/README.md` saying the
+> populations they name are sets fixed on 2026-09-05 rather than descriptions
+> of the directory today, and it **re-measures and re-classifies
+> `evidence/doors/README.md` whole**, because that file counts a directory
+> this landing grows. Those four files are in this landing's diff, and this
+> sentence is here so a reader who opens the diff is not surprised to find
+> them. It also writes **one new tracked file into the founder's lane** —
+> `exchange/ACCOUNTING_2026-09-05.md`, the accounting of this night addressed
+> to him — and **deletes** `exchange/check_handoff.py`, the checker this
+> instrument replaces. It asserts **50** paths in all — 38 that must exist, 2
+> that must not, and **ten outside the repository**, which are the ten the
+> evidence landing named as *paths it could not see*. An earlier draft of this
+> sentence carried the ten without its qualifier and so was wrong by a factor
+> of five: a hedge does not survive a relay unless it is carried verbatim. It
+> also **adds files under `evidence/`**, so the evidence landing's 163 / 156 /
+> 7 describe that landing and not this directory afterwards: the makers' own
+> reports and a README naming the gap, the door reports and dispatch briefs of
+> this round, and three captures. **Two records are withheld — a maker's
+> report and its door's** — and the reason is their own subject: both quote
+> the mutation fixtures the person-data pin was built to catch, so landing
+> them would put addresses in the repository that the guard correctly reds on.
+> The counts are in the commit rather than in this sentence, because the
+> window decides them by measurement: it refuses to run if any record under
+> `build/` matches neither a copy rule, the withheld list, nor an explicit
+> not-landing list — so a record nobody wired up stops the landing instead of
+> being dropped in silence.
+>
+> **WHAT THIS DOES NOT DO, stated plainly because a resume that silently loses
+> something is worse than one that admits it.** **A pause is only as good as
+> the note the pausing hand writes.** Everything measurable crosses exactly,
+> because it is re-measured on the far side and never carried; intention
+> crosses as prose, and prose is the one part of this that no check can drive.
+> **Across machines a resume is exact only as of the last landing:** a pause
+> writes into the working tree and is deliberately not committed on its own,
+> because every commit here goes through a ten-minute gate and a pause that
+> requires a landing is a pause nobody takes — so it rides the next landing.
+> On one machine that loses nothing, which is the founder's own case. On a
+> second machine the resuming mind sees the repository as of the last merge,
+> and the same is true of any draft still being written, since work in
+> progress is still drafted outside the repository before it lands. **Two of
+> the eight harnesses were observed running** — Codex CLI 0.145.0 and Claude
+> Code 2.1.261, both on this machine; **four** of the other six cite
+> first-party vendor documentation with fetch dates, and the last **two** cite
+> no vendor at all because they have none — `bare-terminal` and `generic`,
+> each saying so in its own text rather than here. **Whether a rule file
+> actually fires at boot was not verified for any tool that is not
+> installed**, because verifying it means running that tool. **And the sealed
+> set is checked for existence, not for bytes:** `verify` proves each of the
+> twelve protected paths is there and nothing proves it is unchanged, apart
+> from the five executable blocks that carry a content hash. The cold Codex
+> session found that gap on its own, unprompted, in the first ten minutes of
+> its life.
+>
+> **THE MAKER'S OWN ACCOUNTING.** **Nothing here was checked by the hand that
+> built it.** An independent round trip attacked the instrument and the round
+> trip itself and returned **ROUND TRIP HOLDS** with **24 findings**; a door
+> on the two door files and the revised doctrine returned **DO NOT LAND** with
+> twelve — eleven ranked findings beside the headline, which this sentence
+> then quotes as the worst and an earlier draft left out of its own count; the
+> coordinator found six against its own work before either ran — six of the
+> nine numbered in `ARCH_FINDINGS_MINE.md`, the last three of which postdate
+> the doors and say so; and a real `codex exec` session with no history, given
+> only the boot command, sat the ten-question cold exam. **The worst finding
+> is the one to read first:** the mirrored pair claimed *"a landing that
+> changes one file and not the other does not go green"* while **nothing ran
+> that check** — the mirror check lived in `session.py verify` and neither the
+> gate nor CI ever calls it. That was cured by building the instrument rather
+> than softening the claim: `packages/spine/tests/test_door_files.py` is
+> collected by the same discovery both oracles use, and a one-line edit to one
+> half now turns the suite red at the shared line, naming the file, both
+> versions and the ruling. **The next worst:** the one piece of state this
+> architecture stores rather than measures could be made to validate a
+> fabricated claim, self-corroborated by the dirt its own edit created; it now
+> prints `STALE DECLARATION`, refuses `session/STATE.toml` as evidence for the
+> declaration that file carries, and calls a branch **ambient** rather than
+> corroborating. **Four mutations the round trip found surviving now die** — a
+> remembered commit, a corrupted covenant pin, a deleted sealed file, and a
+> renderer that printed *clean tree, no open PR, on main* when nothing could
+> be measured; that last was cured by removing the default rather than
+> guarding it, on the ground that a row labelled `measured` which can carry a
+> default is mislabelled, because the label is the claim. **Two findings did
+> not survive being driven and are refuted on the record, not quietly
+> dropped:** that the package carries two contradicting merged-pull-request
+> counts — both passages narrate a dated act of reading on 2026-09-04, and 98
+> had merged before 2026-09-05, so the figure is exact; and that a Claude-only
+> import directive sits wrongly in the shared body — one adapter records that
+> Copilot CLI reads both halves and honours it, so moving it would have
+> falsified two adapters. **The makers' own accounting is the part worth
+> reading:** one built a source checker, reported it clean, and then found it
+> had excused 4 of 8 files and 22 of 39 rows through a clause it had added
+> *because those files failed its first run* — *"loosening a rule to make it
+> pass, done inside the instrument built to catch it"* — and rewrote it as a
+> test with a witness that goes red **eleven** ways — thirteen methods, of
+> which two assert the clean set stays green. **And the coordinator's:** a
+> banner about not remembering numbers nearly carried a remembered one; a
+> count of the sealed blocks came back seven because two matches were the
+> counting pattern's own source, where a cold Codex session got five right in
+> its first ten minutes; a defect was asserted from a symptom without opening
+> the line that refuted it; and a door was briefed to read two files that are
+> not in the commit it was examining. **What is not done, said plainly:** six
+> of the eight harnesses were never observed running, and whether a rule file
+> fires at boot is unverified for every tool not installed here. **And two
+> reports do not land at all, which is the sharpest thing in this landing.**
+> The maker's report and the door's report for the person-data pin quote the
+> mutation fixtures that pin was built to catch — addresses at
+> `realuniversity.edu`, `example.app` and `anthropic.com`, chosen precisely so
+> the guard would fire on them. Placed under `evidence/` they red `pii-lint`,
+> driven in a fresh clone before this sentence was written. Widening is closed
+> by his own ruling of this morning; editing a record to make a test green is
+> closed by this campaign's practice of annotating a door's mistake beside it
+> rather than correcting it. So they are withheld, the gap is named in
+> `evidence/makers/README.md`, and **they stay outside version control, which
+> is the exact condition the evidence migration existed to end.** **Two
+> questions go to him with this landing**, both on the docket where the
+> instrument prints them: that one, and `3_Engineering.md` §22, whose
+> bootstrap sentence says it materializes *the four files below* while five
+> sealed blocks sit below that sentence. Both are sealed or ruled ground and
+> his hand alone; the doctrine states the measured five and cites the command,
+> so nothing here waits on either answer.
+
 > **⟢ 2026-09-05 · THE CAMPAIGN'S EVIDENCE ENTERS THE REPOSITORY — 163 files
 > under `evidence/`, 156 of them moved and 7 written to navigate them, so that
 > a fresh clone in any harness on any machine carries the proof, not just the
