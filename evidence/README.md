@@ -16,6 +16,12 @@ They land here on the **founder's ruling 3 of 2026-09-05**:
 
 ## What is here
 
+*The counts below are of the files the 2026-09-05 migration **moved**, which is
+the set `manifest.tsv` pins and `shasum -c` proves. They are not the directories'
+live contents: the navigation files written for this migration are excluded, and
+later landings add files here that no manifest row covers. To count what is
+actually in a directory today, count it.*
+
 | directory | holds | count |
 |---|---|---|
 | `captures/` | the whole stdout and stderr of each `scripts/land.sh` run captured here, plus four CI check summaries, two watcher progress records (`captures/README.md` distinguishes them) and `README-captures.md`, the source of record for the killed-gate rule — 43 + 6 + 1. **Not every run:** one capture was lost to a wiped scratchpad, named below, and one of the 43 is a mid-run snapshot rather than a run | 50 |

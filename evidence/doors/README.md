@@ -4,7 +4,7 @@
 
 Nothing in this campaign checks itself. Every artifact is made by one agent and
 verified by a **different** agent that made none of it. That second agent is
-called a *door*, and these fourteen files are what the doors wrote.
+called a *door*, and the files here are what the doors wrote.
 
 A door is dispatched with a brief (its brief is in `../briefs/`), given only the
 landing and the repository, and told to drive every claim against the tree rather
@@ -73,17 +73,22 @@ two relays.
 
 ## Counted here, with the definitions
 
-**14 files.** *Definition: every file in this directory except this README; one
-file per door run.*
+**24 files, measured 2026-09-06.** *Definition: every `.md` in this directory except
+this README; one file per door run.* **Re-derive rather than believe this line** —
+`ls evidence/doors/*.md | grep -vc README` — because a count of a directory that
+grows is a lie waiting for the next landing. The kinds below are assigned by
+filename prefix, and the window script that writes this section refuses to run if
+it meets a name it cannot place, so the table cannot silently omit a file.
 
 | kind | count | files |
 |---|---|---|
-| records doors | 6 | `freeze-remainder-records-door-114`, `records-door-115` … `records-door-118`, `door-manifest-rows-report` |
-| banner doors | 4 | `banner-door-handoff`, `banner-door-handoff-cure`, `banner-door-letter-records`, `freeze-remainder-banner-door-report` |
-| code doors | 2 | `freeze-remainder-door-report`, `freeze-remainder-door-report-round2` |
-| cold exams | 2 | `cold-exam-run1`, `cold-exam-run2` |
+| records doors | 9 | `door-manifest-rows-report`, `freeze-remainder-records-door-114`, `records-door-115`, `records-door-116`, `records-door-117`, `records-door-118`, `records-door-119`, `records-door-120`, `records-door-121` |
+| banner doors | 6 | `banner-door-evidence-cures`, `banner-door-evidence`, `banner-door-handoff-cure`, `banner-door-handoff`, `banner-door-letter-records`, `freeze-remainder-banner-door-report` |
+| code doors | 2 | `freeze-remainder-door-report-round2`, `freeze-remainder-door-report` |
+| cold exams | 4 | `arch-cold-exam-codex-run1`, `arch-cold-exam-codex-run2`, `cold-exam-run1`, `cold-exam-run2` |
+| architecture doors | 3 | `arch-door-cures`, `arch-door-pair-and-handoff`, `arch-door-round-trip` |
 
-**6 + 4 + 2 + 2 = 14.**
+**9 + 6 + 2 + 4 + 3 = 24.**
 
 **A split that sums is not a check.** The misfiling recorded below was read by
 every door that came near this file and by the hand that wrote it, and none of us
