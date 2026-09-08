@@ -37,3 +37,34 @@ you are writing a plan, and a plan does not go in this file.
   a banner is read and a log entry is looked up. Two harnesses of the eight were
   observed running; the other six are documented, not driven, and every adapter
   says so in its own text.
+
+---
+
+## 2026-09-08T22:38:09+0530 · claude-code · landing
+
+- **commit** `3bf4f8a` — `git rev-parse --short HEAD` at the moment this entry
+  was written, on `main`.
+- **tree** `clean at 3bf4f8a when this landing opened`
+- **what was done** The founder installed the Cursor CLI, so a harness this
+  campaign could only document became one it could drive, and driving it found
+  a defect in its own adapter: the boot command in `session/harness/cursor.md`
+  omitted `--trust`, and a fresh checkout is untrusted, so a headless run
+  refused before reading anything — exit 1, stdout empty, the warning on
+  stderr. That is the resume case. The flag is now in the command, with the
+  refusal quoted and `--force`/`--yolo` named as the wrong reach.
+- **what this entry corrects** The entry above says *“two harnesses of the
+  eight were observed running; the other six are documented, not driven, and
+  every adapter says so in its own text”*. That was true when written. It is
+  now **three driven** — Claude Code, Codex, Cursor — and `cursor.md` no longer
+  says it was never observed. **This log is append-only, so the earlier entry
+  stands as written and this one supersedes it**. `fix_plan.md`'s two figures
+  are left as written too — `THE_HANDOFF.md`:532 puts that file under THE
+  WALLS as append-only, and a landed banner is in any case a record correct
+  at the moment it stamped. **`evidence/` is written to by this landing** — four
+  door reports are added under `evidence/doors/`, and that directory's README is
+  re-derived because it counts its own contents. No landed door report is edited:
+  those are records correct when they stamped, and ruling 6 refuses editing one so
+  a later landing agrees with it. An earlier version of this entry said nothing
+  under `evidence/` was touched; a banner door caught it, and it would have been
+  false in a file that cannot be edited.
+- **what is next** Unchanged: docket item 0, THE STAMP, and it is his.

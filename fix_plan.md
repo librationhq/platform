@@ -16,6 +16,148 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-08 · THE CURSOR ADAPTER IS FIXED WHERE DRIVING IT PROVED IT
+> WRONG.** 2 tracked files are rewritten and 4 door reports are added under
+> `evidence/doors/`; `session/HANDOFF_LOG.md` gains an entry,
+> `evidence/doors/README.md` is re-derived because it counts its own contents,
+> and this banner is appended — **9 paths in all.** The founder installed the
+> Cursor CLI, and a harness this campaign could only document became one it
+> could drive — which found a defect in its own adapter within twenty minutes.
+> `session/harness/cursor.md` goes 99 lines to 169, 6,119 bytes to 10,294, 79
+> added against 9 removed; `exchange/THE_HANDOFF.md` §6 changes by 19 added
+> against 3 removed; `session/HANDOFF_LOG.md` gains one entry rather than an
+> edit, because it is append-only.
+>
+> **THE GAP, AND WHY IT IS THE RESUME CASE.** The adapter's boot command
+> omitted `--trust`. A fresh checkout is a directory the tool has never seen,
+> so it refuses before it reads anything — `⚠ Workspace Trust Required`.
+> Measured on a fresh clone, `agent -p --mode ask` without the flag returns
+> **exit 1 with stdout empty and the warning on stderr**: a caller reading
+> stdout sees a blank answer and no error. **A hand arriving in a clone it did
+> not make is the one thing this architecture exists for**, so this failed
+> exactly where it mattered. The command now carries `--trust`, the refusal is
+> quoted whole with its one substitution marked, and the file says why
+> `--force`/`--yolo` is the wrong reach — `--trust` grants the workspace,
+> `--force` allows every command.
+>
+> **NO BYTE COUNT IS ASSERTED AS A CONSTANT FOR THAT STDERR, ON PURPOSE** —
+> the figures are the evidence that it varies, not a value to rely on. The
+> message embeds the absolute path, so its length is a function of where you
+> cloned. Three measurements returned 340, 355 and 357 bytes for paths of 49,
+> 64 and 66 characters — linear, and portable only as a shape. **A number that
+> changes with the reader is not a measurement of the tool.**
+>
+> **TWO CLAIMS THE SAME SESSION FALSIFIED, CURED IN THE SAME CHANGE.** The
+> file said no binary was on `PATH` and that nothing below had been observed
+> running, and marked the binary's name **COULD NOT VERIFY**. Both were true
+> when written and are not now: `agent` and `cursor-agent` are both on `PATH`,
+> `--workspace` is real on both, and the tool was driven here. **A file may
+> not assert it has never been run inside the commit whose reason for existing
+> is that it was run.** The header carries the correction and keeps its
+> predecessor's distinction between *installed* and *on `PATH`* — `Cursor.app`
+> was installed all along; no binary was on the path.
+>
+> **THE RULE FIRES, AND THE HANDOFF DOES NOT DEPEND ON IT.** The landing that
+> shipped these adapters said whether a rule file fires at boot was unverified
+> for any tool not installed. For Cursor it is measured: a phrase was placed
+> in `.cursor/rules/libration-campaign.mdc` and nowhere else in the tree, and
+> a session forbidden to read, search or grep any file — and told to answer
+> `NOT LOADED` if it did not already have it — returned the phrase. An
+> independent door reproduced it with its own phrase, with **zero tool calls
+> in the record**, and added the negative control: a phrase of the same shape,
+> a distinct token, placed only in `README.md` returned `NOT LOADED`. And the
+> converse was tested rather than assumed — the same bare question put to
+> three clones stripped of nothing, of `.cursor/`, and of `.cursor/` with
+> `AGENTS.md` and `CLAUDE.md` together. All three answered correctly from
+> `session/HANDOFF_LOG.md` and `session/STATE.toml`. **The state is carried by
+> the artifacts, not by any tool's rule mechanism**, and the adapter now says
+> to read its boot section as what the tool hands you early, never as what the
+> handoff needs.
+>
+> **WHAT THIS LANDING SUPERSEDES, AND WHAT IT REFUSES TO TOUCH.** Driving
+> Cursor makes older counts false, and they are handled three different ways
+> because three different rules bind them. `exchange/THE_HANDOFF.md` §6 said
+> *"Only two of the harnesses were locally verifiable on this machine"*; that
+> lane is writable and the sentence is corrected to three, with the date and
+> the warning that a count of what has been verified is a count a later
+> verification falsifies. `fix_plan.md`'s *"**two** — Claude Code and Codex —
+> were observed running"* and *"**Two of the eight harnesses were observed
+> running**"* are, by contrast, **not edited at all**.
+> `exchange/THE_HANDOFF.md`:532 states the rule under THE WALLS —
+> *"**`fix_plan.md` is APPEND-ONLY.** A landing may add lines; it may not
+> remove or reorder one"* — and ruling 6's principle points the same way: a
+> landed banner is a record correct at the moment it stamped. This banner is
+> the append that supersedes those two figures, and it quotes them rather than
+> citing line numbers, because inserting this banner moves every line number
+> below it. **Those two are named, not counted**: `fix_plan.md` carries others
+> equally falsified by driving Cursor — *"six of the eight harnesses were
+> never observed running"*, *"**four** — `aider`, `copilot`, `cursor` and
+> `windsurf` — cite first-party vendor documentation with the fetch date
+> recorded"* and *"**four** of the other six cite first-party vendor
+> documentation with fetch dates"* — and all of them are treated identically,
+> left standing and superseded by this append rather than edited. **Nothing
+> here claims these are the whole population.** `session/HANDOFF_LOG.md` is
+> append-only too, and its *"the other six are documented, not driven, and
+> every adapter says so in its own text"* is superseded by a new entry that
+> says so in its own words. **`evidence/` is added to, and no landed door
+> report in it is edited.** One file already standing there does change:
+> `evidence/doors/README.md`, which counts its own contents and so cannot be
+> left alone when the population it counts grows from 29 to 33.
+>
+> **A CONTRADICTION IN THE CANON, SURFACED RATHER THAN SETTLED HERE.**
+> `exchange/THE_HANDOFF.md` declares `fix_plan.md` append-only **three times**
+> — §2.3 at :532 and §4.7 at :1118, both above this landing's only hunk in
+> that file and so unmoved by it, and §7.3, cited by its heading because this
+> landing moves its line: *"A warning about `fix_plan.md`"*, under which the
+> line below the blank one reads *"It is long and **append-only**"*, a form a
+> literal-phrase grep does not see. The rule is stated again in `STATE.toml`,
+> in `DECISIONS.md`, and in the mirrored tails of `AGENTS.md` and `CLAUDE.md`.
+> Against all of that, `fix_plan.md`'s own header says *"checked items are
+> pruned once their proof is in the record"*, and **163 of its 449 commits
+> deleted lines**. Both sides are true. **The declaration binds**, because
+> §4.7 makes it a check a records door must run, and the tension between the
+> canon and the file's own history is **the founder's to resolve, not this
+> landing's**. That is a choice, not a wall: `THE_HANDOFF.md` is not in §22's
+> sealed set and this landing edits it, so that sentence could have been
+> rewritten here and deliberately was not — a landing about a Cursor flag is
+> not where a standing rule gets overwritten. Nothing here turns on it: this
+> landing deletes nothing from `fix_plan.md` under either reading — zero lines
+> removed, every base line surviving in order, which is the check §4.7.1 sets.
+> It does remove three lines from `exchange/THE_HANDOFF.md`, which no rule
+> forbids.
+>
+> **4 DOOR REPORTS LAND UNDER `evidence/doors/`**, because §4.7.3 asks a door
+> to check any account of another door's refusal against that door's own text,
+> and this landing's first attempt — pull request #137, closed unmerged —
+> carried none. The review that shaped this banner is recorded there, in
+> `banner-door-cursor.md`, a door's own bytes, and in
+> `banner-door-cursor-rounds.md`, the coordinator's transcription, each as of
+> its own writing; this banner does not retell it. Every carried report names
+> the bytes it examined, and none of them examined these: a landing cannot
+> carry the report of the door that clears it, because a records door runs
+> after the window. That report lands with whatever follows.
+>
+> **THE TRAPS GO FROM 5 TO 8.** The three added are the ones that cost this
+> session time: trust refusing before the door is ever read; the CLI buffering
+> its output and losing the whole transcript when the stream drops, so it is
+> driven in the foreground with a timeout and never under `nohup`; and `pgrep`
+> failing to see a live session that `ps -Ao args` shows, because the process
+> is `node`.
+>
+> **WHAT THIS DOES NOT DO.** It does not touch the other seven adapters, the
+> instrument, the state file, the door or the laws. Three harnesses have now
+> been driven against merged `main` — Claude Code, Codex and Cursor. **The
+> other five are not one group and this banner does not make them one.** Three
+> carry vendor documentation with its source and date — `aider`, `copilot`,
+> `windsurf` — and two carry none because they have no vendor to carry:
+> `bare-terminal`, whose **header** says every capability claim in its §3 is
+> an observation on this machine — while §3 itself says every absence below it
+> is definitional, not researched — and `generic`, which marks every row
+> UNVERIFIED **because yours is the harness it cannot name**. **3 + 3 + 2 =
+> 8.** It does not cure `.gitignore`, which carries no `.DS_Store` entry and
+> is §22 sealed canon — **his hand only**.
+
+
 > **⟢ 2026-09-05 · THE CAMPAIGN BECOMES HARNESS-AGNOSTIC — one door, one
 > instrument for the state, one state file, 8 per-harness adapters and a
 > pointer for a ninth name, and one law mirrored across both entry points, so
