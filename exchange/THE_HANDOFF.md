@@ -1408,9 +1408,19 @@ known traps.
 The survey behind them was fetched and probed on 2026-09-05, and **every
 citation it produced was carried into the adapters themselves** — which is why
 the adapters, not this section, are the thing to read before you rely on a
-capability. **Only two of the harnesses were locally verifiable on this
-machine** — `codex-cli 0.145.0` and `2.1.261 (Claude Code)`; everything claimed
-about any other is vendor documentation carrying its own source and date. Treat
+capability. **Three of the harnesses have been driven on this
+machine** — `codex-cli 0.145.0`, `2.1.261 (Claude Code)`, and Cursor CLI
+`2026.09.02-c22c1a3` as of 2026-09-08. Of the other five, **three** carry vendor
+documentation with its own source and date — `aider`, `copilot` and `windsurf` —
+and **two carry none, because they have no vendor to carry**: `bare-terminal`,
+whose §3 says every capability claim in it is an observation on this machine, and
+`generic`, which names no tool and marks every row UNVERIFIED. A door refused a
+draft of this sentence that collapsed those two into the vendor-documented group. This sentence read *"only
+two"* until Cursor was installed and driven, and driving it found a defect in its
+own adapter — a boot command that omitted `--trust` and so refused on any fresh
+checkout, which is the resume case. **A count of what has been verified is a
+count that a later verification falsifies**, so read the adapter's own header for
+each tool rather than this line; the adapters carry their own dates. Treat
 an unsourced capability claim about a harness nobody has run here as unverified,
 and say so rather than relying on it.
 
