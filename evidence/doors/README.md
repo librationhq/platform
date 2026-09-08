@@ -4,7 +4,7 @@
 
 Nothing in this campaign checks itself. Every artifact is made by one agent and
 verified by a **different** agent that made none of it. That second agent is
-called a *door*. **Who typed the bytes here is declared per file, not inferred**: of the 29 files, **5 were written by the door itself** — each dispatched with its output path and each having written its own report; **8 are the coordinator's record** of a door that reported by message, or an assembly around a read-only session that could not write here (`arch-cold-exam-codex-run1`, `arch-cold-exam-codex-run2`, `arch-door-pair-and-handoff`, `arch-door-round-trip`, `banner-door-evidence-cures`, `records-door-119`, `records-door-120`, `records-door-121`); and **16 were landed by earlier landings, and this landing does not claim to know whose hand typed them**. **The coordinator is the hand that makes the landings**, so nothing in the second group is independent bytes, and nothing in the third is vouched for. The window refuses to run if any file here is undeclared, so the split is exhaustive by construction — but **each entry is the coordinator's claim about its own hand, and a door may check any of them by opening the file**. Three earlier drafts inferred this split instead — from a universal, then a line-one marker, then a list of phrases — and a records door refused each one, because every inference was drawn from what the coordinator remembered writing rather than from the directory.
+called a *door*. **Who typed the bytes here is declared per file, not inferred**: of the 33 files, **6 were written by the door itself** — each dispatched with its output path and each having written its own report; **10 are the coordinator's record** of a door that reported by message, or an assembly around a read-only session that could not write here (`arch-cold-exam-codex-run1`, `arch-cold-exam-codex-run2`, `arch-door-pair-and-handoff`, `arch-door-round-trip`, `banner-door-cursor-rounds`, `banner-door-evidence-cures`, `records-door-119`, `records-door-120`, `records-door-121`, `records-door-137`); and **17 whose typing this landing does not claim to know** — 16 landed by earlier landings, and 1 added by this landing but produced in an earlier session (`code-door-cursor-adapter`), so this landing did not witness whose hand typed it. **The coordinator is the hand that makes the landings**, so nothing in the second group is independent bytes, and nothing in the third is vouched for. The window refuses to run if any file here is undeclared, so the split is exhaustive by construction — but **each entry is the coordinator's claim about its own hand, and a door may check any of them by opening the file**. Three earlier drafts inferred this split instead — from a universal, then a line-one marker, then a list of phrases — and a records door refused each one, because every inference was drawn from what the coordinator remembered writing rather than from the directory.
 
 A door is dispatched with a brief (its brief is in `../briefs/`), given only the
 landing and the repository, and told to drive every claim against the tree rather
@@ -118,7 +118,7 @@ two relays.
 
 ## Counted here, with the definitions
 
-**29 files, measured 2026-09-07.** *Definition: every `.md` in this directory except
+**33 files, measured 2026-09-08.** *Definition: every `.md` in this directory except
 this README; one file per door run.* **Re-derive rather than believe this line** —
 `ls evidence/doors/*.md | grep -vc README` — because a count of a directory that
 grows is a lie waiting for the next landing. The kinds below are assigned by
@@ -127,13 +127,13 @@ it meets a name it cannot place, so the table cannot silently omit a file.
 
 | kind | count | files |
 |---|---|---|
-| records doors | 9 | `door-manifest-rows-report`, `freeze-remainder-records-door-114`, `records-door-115`, `records-door-116`, `records-door-117`, `records-door-118`, `records-door-119`, `records-door-120`, `records-door-121` |
-| banner doors | 11 | `banner-door-arch-cures`, `banner-door-arch-round3`, `banner-door-arch-round4`, `banner-door-arch-round5`, `banner-door-arch`, `banner-door-evidence-cures`, `banner-door-evidence`, `banner-door-handoff-cure`, `banner-door-handoff`, `banner-door-letter-records`, `freeze-remainder-banner-door-report` |
-| code doors | 2 | `freeze-remainder-door-report-round2`, `freeze-remainder-door-report` |
+| records doors | 10 | `door-manifest-rows-report`, `freeze-remainder-records-door-114`, `records-door-115`, `records-door-116`, `records-door-117`, `records-door-118`, `records-door-119`, `records-door-120`, `records-door-121`, `records-door-137` |
+| banner doors | 13 | `banner-door-arch-cures`, `banner-door-arch-round3`, `banner-door-arch-round4`, `banner-door-arch-round5`, `banner-door-arch`, `banner-door-cursor-rounds`, `banner-door-cursor`, `banner-door-evidence-cures`, `banner-door-evidence`, `banner-door-handoff-cure`, `banner-door-handoff`, `banner-door-letter-records`, `freeze-remainder-banner-door-report` |
+| code doors | 3 | `code-door-cursor-adapter`, `freeze-remainder-door-report-round2`, `freeze-remainder-door-report` |
 | cold exams | 4 | `arch-cold-exam-codex-run1`, `arch-cold-exam-codex-run2`, `cold-exam-run1`, `cold-exam-run2` |
 | architecture doors | 3 | `arch-door-cures`, `arch-door-pair-and-handoff`, `arch-door-round-trip` |
 
-**9 + 11 + 2 + 4 + 3 = 29.**
+**10 + 13 + 3 + 4 + 3 = 33.**
 
 **A split that sums is not a check.** The misfiling recorded below was read by
 every door that came near this file and by the hand that wrote it, and none of us
@@ -150,7 +150,7 @@ examines, which was two records files and no code:
 for f in *.md; do [ "$f" = README.md ] || printf '%-40s %s\n' "$f" "$(head -1 "$f")"; done
 ```
 
-**29** lines, one per door file — the same 29 the table above names across
+**33** lines, one per door file — the same 33 the table above names across
 its 5 kinds, and a number that grows every time a door writes, so count the
 table rather than trust this sentence; excluding this README is the
 point, since a recipe that counts itself is how the population errors on this

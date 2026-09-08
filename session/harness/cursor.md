@@ -1,8 +1,12 @@
 # Cursor — the campaign's adapter
 
-*From `cursor.com/docs`, fetched 2026-09-05. Locally: `Cursor.app` **3.18.9** is
-installed and `~/.cursor/` exists, but no `cursor` or `cursor-agent` binary is on
-`PATH` — **nothing below was observed running.***
+*From `cursor.com/docs`, fetched 2026-09-05. **Driven on this machine 2026-09-08**
+against merged `main`: CLI `2026.09.02-c22c1a3`, both `agent` and `cursor-agent` on
+`PATH`, logged in. An earlier version of this line said `Cursor.app` **3.18.9** was installed but no
+binary was on `PATH`, and that nothing below had been observed running. Both were
+true when written; the second is not now. The distinction between *installed* and
+*on `PATH`* is the predecessor's and is kept here on purpose.
+What is still only documented is marked where it appears.*
 
 ## 1. What it loads at boot, and therefore already knows
 
@@ -21,6 +25,21 @@ that ends in STOP, the tail-first rule. It has also read
 that rule is `alwaysApply: true` and ships here. Do not assume it: `ls .cursor/rules`
 and read what is there. An absent rule directory loads as nothing and says nothing.
 
+**That `alwaysApply` fires — measured, not inferred.** On 2026-09-08 a phrase was
+appended to `.cursor/rules/libration-campaign.mdc` in a scratch clone and to nothing
+else in the tree (`grep -rl` over the checkout: one file). A CLI session was then
+asked for it while being forbidden to read, search or grep any file, and told to
+answer `NOT LOADED` if it did not already have it. It returned the phrase. The rule
+is in context before your first turn.
+
+**And the campaign does not depend on that.** The same bare question — *"what is the
+next action and whose call is it?"* — was put to three clones differing only in what
+was stripped: nothing; `.cursor/` removed; `.cursor/`, `AGENTS.md` and `CLAUDE.md`
+all removed. All three answered correctly, from `session/HANDOFF_LOG.md` and
+`session/STATE.toml`. **The state is carried by the artifacts, not by any tool's rule
+mechanism.** Read this section as what the tool hands you early, never as what the
+handoff needs.
+
 ## 2. How you get the campaign's door in front of it
 
 The rule is already installed, at `.cursor/rules/libration-campaign.mdc`. **That file
@@ -35,16 +54,56 @@ Inside a chat, with or without the rule installed, paste exactly:
 Read START_HERE.md in this repository, whole, then follow it, then read session/harness/cursor.md.
 ```
 
-From the CLI, if installed. A boot command is run before you are anywhere, so this one
-line names an absolute path; substitute your own checkout:
+From the CLI. A boot command is run before you are anywhere, so this one line names
+an absolute path; substitute your own checkout — and **`--trust` is not optional for
+a resume**:
 
 ```bash
-cursor-agent --workspace "/Users/deepankerseth/Work/Libration AI Platform" "Read START_HERE.md whole, then follow it, then read session/harness/cursor.md."
+cursor-agent --trust --workspace "/Users/deepankerseth/Work/Libration AI Platform" "Read START_HERE.md whole, then follow it, then read session/harness/cursor.md."
 ```
 
-**COULD NOT VERIFY the binary's name.** The docs write the command as `agent`; the
-published installer is described as installing `cursor-agent`. It is not installed
-here. Run `command -v cursor-agent agent` before relying on either.
+**Why `--trust` is in that line.** A fresh checkout is a directory the tool has never
+seen, so it refuses before it reads anything:
+
+```
+⚠ Workspace Trust Required
+
+  Cursor Agent can execute code and access files in this directory.
+  Do you trust the contents of this directory?
+
+    /ABSOLUTE/PATH/TO/YOUR/CHECKOUT
+
+  To proceed, you can either:
+    • Run 'agent' interactively to decide
+    • Pass --trust, --yolo, or -f if you trust this directory
+```
+
+*Verbatim from stderr, with one substitution marked: the tool prints the real
+absolute path on the indented line. Nothing else is elided or re-indented.*
+
+**That is exactly the resume case** — a hand arrives in a clone it did not make.
+Measured on a fresh clone 2026-09-08, `agent -p --mode ask` without the flag:
+**exit 1, stdout 0 bytes, the warning on stderr.** A caller that reads stdout sees
+an empty answer and no error at all. **No byte count is given for the stderr**,
+because the message embeds the absolute path and its length is therefore a
+function of where you cloned: three measurements on this machine returned 340,
+355 and 357 bytes for paths of 49, 64 and 66 characters — linear, and portable
+only as a shape. A door refused an earlier draft that gave one of those as a
+constant. An earlier version of this adapter
+omitted the flag and no door caught it, because the tool was not installed to catch
+it with — which is the argument for installing one before writing its adapter.
+
+**Reach for `--trust`, not `--force`.** `--trust` says only *"trust the current
+workspace without prompting"*. `-f`/`--yolo` is a different thing — *"force allow
+commands unless explicitly denied"* — and trap 5 below is about that one. Wanting to
+be read is not a reason to disarm the guardrails.
+
+**The binary's name — measured, no longer open.** Both exist here:
+`command -v agent cursor-agent` returns `~/.local/bin/agent` and
+`~/.local/bin/cursor-agent`, and `--workspace` is a real flag on both. An earlier
+version of this line could not verify it because neither was installed. Run
+`command -v cursor-agent agent` on your own machine anyway; that this checkout has
+both is not a fact about yours.
 
 ## 3. What it cannot do, and what the campaign uses instead
 
@@ -97,3 +156,14 @@ and ask.**
    build a precedence argument on it.
 5. **`--force`/`--yolo` removes every guardrail but the campaign's own refusals.**
    Read `THE_HANDOFF.md` §2 twice before using it.
+6. **Workspace trust refuses before the door is ever read.** A clone is untrusted, so
+   a headless run without `--trust` returns a prompt instead of a report and writes
+   nothing to stdout — the failure looks like a hung or empty agent, not a refusal.
+   §2 carries the flag; this is the trap that made it necessary.
+7. **The CLI buffers its output and loses it if the stream drops.** Two headless runs
+   here died on `Connection lost … agentn.global.api5.cursor.sh` and at zero bytes.
+   Drive it in the **foreground with a timeout**, not under `nohup`, or a dropped
+   connection costs you the whole transcript with nothing to read afterwards.
+8. **`pgrep` does not see it; `ps -Ao args` does.** A watcher keyed on `pgrep` called
+   a live session dead here while three processes were running. This campaign has
+   made that mistake three times — measure with `ps`.
