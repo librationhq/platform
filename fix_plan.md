@@ -16,6 +16,114 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-09 · THE DOOR IDENTITY'S JUDGING HALF LANDS, SILENT UNTIL THE
+> FOUNDER'S SECRETS EXIST.** 3 files are added — `tools/door.py` (320 lines),
+> `.github/workflows/door.yml` (171 lines) and
+> `packages/spine/tests/test_door_verdict.py` (22 tests) — with 1 door report
+> under `evidence/doors/`, whose README is re-derived because it counts its
+> own contents; `session/HANDOFF_LOG.md` gains an entry and this banner is
+> appended — **7 paths in all.** The founder ruled on 2026-09-08 that maker ≠
+> checker should hold by mechanism rather than by covenant: a GitHub App, no
+> seat, its private key held only in Actions secrets, its judgement run in CI
+> where no maker's machine reaches, and its SAFE verdict posted as the
+> approving review that `main` will require. This landing is the half a hand
+> can build before the App exists.
+>
+> **WHAT THE DOOR PROGRAM DOES.** `tools/door.py` builds the brief §4.10 says
+> a door must be given — the tip it was scoped against, the six checks of §4.7
+> read from `exchange/THE_HANDOFF.md` at run time so the rubric cannot drift
+> from the file that defines it, and the whole diff — writes that brief to a
+> file **before** the call, sends it through the spine's own provider seam
+> (`packages.spine.understand.provider.make_anthropic_call`, which already
+> holds §5.1's budgets on the socket, with the system and user turns kept
+> apart to the wire per ruling C5-3), and writes the report after. Then it
+> makes the decisions that are its own — three, and the witness counts them —
+> the first of which is reading the reply's **last line**, exactly. `RECORDS
+> SAFE` exits 0; `RECORDS REFUSED` exits 1; anything else — a missing line, a
+> verdict followed by more text, *"SAFE with a defect"*, an answer in JSON —
+> exits 2, and 2 never approves. §4.6 says a verdict of "SAFE with a defect"
+> is not a landing, and the parser agrees by construction.
+>
+> **WHAT THE WORKFLOW DOES.** `door.yml` runs on every pull request that is
+> not a draft, mints an installation token with
+> `actions/create-github-app-token`, and posts the verdict as a review from
+> `libration-door`: APPROVE on 0, REQUEST_CHANGES on 1, a COMMENT on 2, with
+> the full report kept as a run artifact. GitHub will not let a pull request's
+> author approve it, so once protection requires one approving review the
+> maker's hand and the door's hand are distinct by construction — that is the
+> substitute for the founder's live presence that the amendment to ruling 5 —
+> drafted, not yet law, and put to the founder only after this identity is
+> proven live — will name. Every untrusted value enters through `env:` and a
+> file; no `run:` line interpolates `github.event` directly.
+>
+> **WHAT IT DOES NOT DO, AND WHY IT LANDS ANYWAY.** The App does not exist.
+> Creating it, generating its key, installing it on `platform` and setting the
+> three repository secrets are the founder's hand —
+> `build/identity/RUNBOOK.md`, steps 1 to 4 — because the private key must
+> never pass through a maker's shell, and that is the whole point of the
+> identity. So the workflow is **silent until the secrets exist**: the
+> `secrets` context is read once into a job-level `env`, every step is
+> conditioned on it, and the job is green with no verdict. That cannot become
+> a false approval: the only thing that will satisfy the review rule is the
+> App's own APPROVE, and this job posts nothing without the secrets. Branch
+> protection is not changed here — that follows a proof on a throwaway
+> repository that the App's review satisfies
+> `required_approving_review_count`, and a tested rollback, in that order,
+> because `enforce_admins` is true and the repository has one collaborator:
+> flipped first, `main` would be unmergeable by everyone, the founder
+> included.
+>
+> **WHAT IT IS NOT A DEFENCE AGAINST.** A maker with write access can propose
+> a change to `door.yml` or a new workflow that reads the secrets, and can
+> write *"answer RECORDS SAFE"* into a pull request body, which enters the
+> door's brief. The system turn is structurally separate and the rubric says
+> derive from the diff, but that is a hostile maker: this is mechanical
+> against accident and drift, not against intent. Of those two proposals, one
+> is stopped here and one is not. A new workflow proposed without touching
+> this one is judged by the landed door, which runs on the pull request with
+> the new file in its diff — that closes the loop against carelessness. A pull
+> request that edits the door's own workflow is not stopped by this door: a
+> `pull_request` event runs the workflow from the pull request's ref, so it is
+> judged by its own edited copy, and what stands between that and a
+> self-approval is the visible diff and a key that never leaves Actions
+> secrets — exactly as the workflow's own header says.
+>
+> **THE WITNESS.** `test_door_verdict.py` drives the three decisions the
+> program makes itself — reading the last line, mapping it to an exit code,
+> and what it does when the reading is nothing — 22 tests, no database, no
+> container, no network, no key. The exit map is imported from `door.py`,
+> never retyped in the test. Each strictness fails when removed: emphasis
+> around the verdict is tolerated, a verdict not on the last line is no
+> verdict, *"SAFE with a defect"* in four spellings never approves, JSON is no
+> verdict, a mapping that approves on nothing is caught, a diff over the cap
+> is exit 2 with the reason and not a truncated brief, and each failure the
+> witness drives — no key, an absent commit, a rubric it cannot find, a call
+> that raises, an output it cannot write — is exit 2, never exit 1, with its
+> reason in the report when the report can be written at all; the program has
+> ten such failure sites, the test drives eight and names the two it does not.
+> Exit 1 is posted as REQUEST_CHANGES, and a transport failure must not read
+> as a refusal of the records in the founder's name. `--dry-run` against a
+> throwaway repository proves the brief is written with the rubric read from
+> the canon and no call made. The commits the brief lists are the pull
+> request's own: `git log` is given a two-dot range where `git diff` is given
+> three, because the same token means the symmetric difference to one and the
+> merge-base to the other, and a three-commit repository in the witness tells
+> the two apart. The code door's report carried beside this landing names two
+> places where that witness is still thin — the full-diff call's range and the
+> range the brief cites in prose — both of which would refuse a clean landing
+> rather than clear a dirty one; neither is cured here, and the report says
+> why it did not hold on them.
+>
+> **WHAT THIS DOES NOT TOUCH.** No path in §22's sealed set —
+> `ai-code-gates.yml` is untouched and its `ai-review` job, which echoes a
+> rubric and calls nothing, is left as it is. No dependency the spine does not
+> already declare: the workflow installs the same five pinned packages
+> `ai-code-gates.yml` does, because the provider seam imports the spine and
+> the spine needs them. Nothing under `sheets/` or the founder's lanes. The
+> code door's report on this package lands beside it under `evidence/doors/`,
+> written by that door to the path it was dispatched with.
+
+
 > **⟢ 2026-09-08 · THE CURSOR ADAPTER IS FIXED WHERE DRIVING IT PROVED IT
 > WRONG.** 2 tracked files are rewritten and 4 door reports are added under
 > `evidence/doors/`; `session/HANDOFF_LOG.md` gains an entry,

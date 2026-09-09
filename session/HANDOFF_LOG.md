@@ -68,3 +68,31 @@ you are writing a plan, and a plan does not go in this file.
   under `evidence/` was touched; a banner door caught it, and it would have been
   false in a file that cannot be edited.
 - **what is next** Unchanged: docket item 0, THE STAMP, and it is his.
+
+---
+
+## 2026-09-09T14:35:08+0530 · claude-code · landing
+
+- **commit** `00864bf` — `git rev-parse --short HEAD` at the moment this entry
+  was written, on `main`.
+- **tree** `clean at 00864bf when this landing opened`
+- **what was done** The judging half of the door identity landed: `tools/door.py`
+  runs the records door in CI through the spine's own provider seam and maps the
+  reply's last line to an exit code that never approves on anything but
+  `RECORDS SAFE`; `.github/workflows/door.yml` posts that verdict as a review from
+  the GitHub App `libration-door`; `test_door_verdict.py` witnesses the one
+  decision the program makes itself. The workflow is silent — every step
+  skipped, the job green with no verdict — until the founder's three repository
+  secrets exist, and that silence cannot become a false approval, because only
+  the App's own APPROVE will satisfy the review rule once it is required.
+- **what this entry corrects** Nothing in the entries above is falsified by this
+  landing. The door identity's design is recorded in the banner this landing
+  appends to `fix_plan.md`; the code door's report on the package lands beside
+  it under `evidence/doors/`, and that directory's README is re-derived. No landed
+  door report is edited.
+- **what is next** The founder's four steps in `build/identity/RUNBOOK.md`:
+  create the App from its manifest, generate its private key, install it on
+  `platform`, and set the three secrets from his own shell — the key must
+  never pass through a maker's. Then the hand proves on a throwaway repository
+  that the App's review satisfies the rule, tests the rollback there, and only
+  then flips branch protection on `main`.

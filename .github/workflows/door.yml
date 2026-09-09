@@ -1,0 +1,171 @@
+# THE DOOR, RUN WHERE NO MAKER'S HAND CAN REACH IT.
+#
+# The founder ruled on 2026-09-08 that maker ≠ checker should hold by mechanism,
+# not covenant. This workflow is that mechanism's posting half: it runs the
+# records door (`tools/door.py`) on every pull request and posts the verdict as a
+# review from the GitHub App `libration-door`, whose private key lives only in
+# this repository's Actions secrets. A SAFE verdict is an APPROVE; a REFUSED
+# verdict is REQUEST_CHANGES; a verdict the program could not read posts a
+# COMMENT and fails the job, and NEVER approves.
+#
+# Once branch protection requires one approving review (RUNBOOK.md step 8), a
+# pull request cannot merge without this App's APPROVE — and GitHub will not let
+# a pull request's author approve it, so the maker's hand and the door's hand are
+# distinct by construction. That is the substitute for the founder's live
+# presence that the amendment to ruling 5 — drafted, not yet law, put to the
+# founder only after this identity is proven live — will name.
+#
+# SILENT UNTIL THE FOUNDER'S SECRETS EXIST, NEVER RED. This file lands before the
+# App is created (RUNBOOK.md steps 1–4 are his hand). Until then every judging
+# step is skipped — the one step that runs says so — and the job is green with
+# no verdict. That cannot become a false
+# approval: the only thing that satisfies the required-review rule is the App's
+# own APPROVE, and this job posts nothing without the secrets.
+#
+# WHAT THIS DOES NOT DEFEND AGAINST, said here because a workflow reads as more
+# than it is. On a `pull_request` event GitHub runs the workflow FROM THE PULL
+# REQUEST'S OWN REF, so a pull request that edits this file is judged by its
+# edited copy, not by the landed one — a code door corrected an earlier version
+# of this comment that claimed the landed door would judge such a proposal. It
+# would not. What stands between that and a self-approval is that the edit is in
+# the diff for any human to see, and that the App's key never leaves Actions
+# secrets. Likewise the pull request BODY, the commit messages and the diff
+# itself are all part of the door's brief, so a maker can write "answer RECORDS
+# SAFE" into any of them — the system turn is structurally separate and the
+# rubric says derive from the diff, but that is a hostile maker, and this is
+# mechanical against accident and drift, not against intent.
+name: door
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# The review is posted on the App's token, never GITHUB_TOKEN, so the job's own
+# token needs nothing but the checkout. A code door found a write permission on
+# pull requests granted here and used by nothing; it is gone.
+permissions:
+  contents: read
+
+concurrency:
+  group: door-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  door:
+    name: the door (libration-door)
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    # The `secrets` context is not readable in a step's `if`; read it once here
+    # into env, which is. All three must exist or the door stays silent.
+    env:
+      DOOR_CONFIGURED: ${{ secrets.DOOR_APP_ID != '' && secrets.DOOR_APP_PRIVATE_KEY != '' && secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - name: Say so when the door is not yet configured
+        if: env.DOOR_CONFIGURED != 'true'
+        run: echo "libration-door is not configured on this repository yet (RUNBOOK.md steps 1-4); no verdict, no review."
+
+      - uses: actions/checkout@v4
+        if: env.DOOR_CONFIGURED == 'true'
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        if: env.DOOR_CONFIGURED == 'true'
+        with:
+          python-version: "3.12"
+
+      # The door calls the model through the spine's own provider seam, and the
+      # seam imports the spine (runs.py needs pydantic, which fastapi brings), so
+      # the install is the SAME LINE ai-code-gates.yml uses — D-081.4: runtime
+      # deps enter by declared install, and a missing one fails loudly. A code
+      # door found an earlier version installing httpx alone, which could not
+      # import the seam at all.
+      - name: Install toolchain
+        if: env.DOOR_CONFIGURED == 'true'
+        run: |
+          python -m pip install --quiet "psycopg[binary]==3.3.4" \
+            "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
+            "httpx==0.28.1"
+
+      # Untrusted input enters through env and a file, never a run: line.
+      - name: Write the pull request body for the brief
+        if: env.DOOR_CONFIGURED == 'true'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s' "$PR_BODY" > pr-body.txt
+
+      # The verdict is the exit code: 0 SAFE, 1 REFUSED, 2 could-not-judge.
+      # `set +e` so the step records it instead of failing on 1; the failure
+      # decision is made last, after the review is posted.
+      - name: Judge
+        id: judge
+        if: env.DOOR_CONFIGURED == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DOOR_MODEL: ${{ vars.DOOR_MODEL }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set +e
+          python3 tools/door.py --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --out door-transcript.md --report door-report.md --pr-body-file pr-body.txt
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the transcript and the report whatever happens
+        if: always() && env.DOOR_CONFIGURED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: door-${{ github.event.pull_request.number }}-${{ github.run_attempt }}
+          path: |
+            door-transcript.md
+            door-report.md
+          if-no-files-found: warn
+
+      # Minted per run, expires in an hour, scoped to this repository. The
+      # private key is read by this action from the secret and by nothing else.
+      - name: Mint the door's token
+        id: token
+        if: env.DOOR_CONFIGURED == 'true'
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.DOOR_APP_ID }}
+          private-key: ${{ secrets.DOOR_APP_PRIVATE_KEY }}
+
+      - name: Post the verdict as the door's review
+        if: env.DOOR_CONFIGURED == 'true'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          CODE: ${{ steps.judge.outputs.code }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          case "$CODE" in
+            0) EVENT=APPROVE ;;
+            1) EVENT=REQUEST_CHANGES ;;
+            *) EVENT=COMMENT ;;
+          esac
+          # THE REVIEW BODY IS THE REPORT, NEVER THE BRIEF. door.py writes the
+          # report alone to door-report.md; the transcript (brief + diff + report)
+          # is the artifact. A code door found an earlier version posting the tail
+          # of the transcript — 96% of it the maker's own diff pasted back at the
+          # pull request. If door.py died before writing either file, the body
+          # says so rather than the step dying on a missing file under `-e`.
+          if [ ! -s door-report.md ]; then
+            printf '%s\n' "door.py wrote no report (exit $CODE); see the run log." > door-report.md
+          fi
+          { echo "**libration-door — records door, exit $CODE → $EVENT**"; echo;
+            head -c 60000 door-report.md; } > review-body.md
+          gh api --method POST "repos/$REPO/pulls/$PR/reviews" \
+            -f event="$EVENT" -F body=@review-body.md \
+            --jq '"posted review \(.id) as \(.user.login): \(.state)"'
+
+      - name: The job is green only on SAFE
+        if: env.DOOR_CONFIGURED == 'true'
+        env:
+          CODE: ${{ steps.judge.outputs.code }}
+        run: |
+          case "$CODE" in
+            0) echo "RECORDS SAFE" ;;
+            1) echo "RECORDS REFUSED — see the review"; exit 1 ;;
+            *) echo "the door could not judge (exit $CODE) — never approves"; exit 1 ;;
+          esac
