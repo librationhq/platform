@@ -37,15 +37,25 @@ pin itself. Every one of the 156 is listed with its size and sha256 in
 `MANIFEST.md`, and machine-readably in `manifest.tsv`
 (`sha256<TAB>bytes<TAB>path`) so a verifier can assert the moved set has not
 drifted. **It cannot see a file added to `evidence/`, nor any edit to the seven
-authored files**, so pair it with a count — `find evidence -type f | wc -l` must
-return **163**:
+authored files**, so pair it with a count of the moved set — `wc -l <
+manifest.tsv` returns **156** — and never with a count of the whole directory:
+that was 163 when this migration landed and has grown with every landing since,
+because later landings add files here that no manifest row covers. An earlier
+version of this sentence said `find evidence -type f | wc -l` *must return 163*;
+it returned 227 at `00864bf` on 2026-09-09, and no number for the live tree is
+offered here. To know what is in
+`evidence/` today, count it:
 
 ```sh
 cd evidence && awk -F'\t' '{print $1 "  " $3}' manifest.tsv | shasum -a 256 -c -
 ```
 
 Each directory carries its own `README.md` saying what its files are, how to read
-one, and what a reader may and may not conclude from them.
+one, and what a reader may and may not conclude from them. Two directories are
+not in the table above because they were added by later landings, not moved by
+this migration: `makers/` (the makers' own reports, landed with the architecture)
+and `cloud/` (the four inventories behind `exchange/VAULT_TIERS_2026-09-09.md`,
+landed with phase 3 of the founder's 2026-09-08 order). Each has its README.
 
 ## What this set is, and is not
 

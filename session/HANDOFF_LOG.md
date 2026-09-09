@@ -98,3 +98,31 @@ you are writing a plan, and a plan does not go in this file.
   never pass through a maker's. Then the hand proves on a throwaway repository
   that the App's review satisfies the rule, tests the rollback there, and only
   then flips branch protection on `main`.
+
+---
+
+## 2026-09-09T17:55:55+0530 · claude-code · landing
+
+- **commit** `dac8ebf` — `git rev-parse --short HEAD` at the moment this entry
+  was written, on `main`.
+- **tree** `clean at dac8ebf when this landing opened`
+- **what was done** Phase 3 of the founder's 2026-09-08 order landed: the vault
+  tiered as measured, in `exchange/VAULT_TIERS_2026-09-09.md`, on the four
+  cloud inventories that land beside it under `evidence/cloud/`. Tier 0 —
+  the never-open material already tracked in plaintext — is accepted as-is by the
+  founder's word, with the risk and what reopens it written down. An agent
+  may hold exactly three secrets, all GitHub Actions secrets set by his shell
+  and none existing yet: the App's identifier, the door identity's key and a
+  model key. No agent is granted any read of the
+  runtime vault; the product's secrets stay behind Gate A, which this landing
+  does not touch. `evidence/README.md`'s typed live-tree count is replaced by
+  the derivation its own preamble preaches.
+- **what this entry corrects** Nothing in the entries above is falsified by this
+  landing. The door landing's banner-door report, the records door that
+  refused its first pull request, and the records door that cleared its
+  re-land (#140) land here, because a landing cannot carry the report of the
+  door that clears it. No landed door report is edited.
+- **what is next** Phase 4: the amendment to ruling 5 (drafted, not law) and
+  `session/harness/copilot.md`'s two-clause cure — landing only once the door
+  identity is proven live by the founder's four steps, the throwaway proof,
+  and the flip of branch protection on `main`.

@@ -16,6 +16,97 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-09 · THE VAULT, TIERED AS MEASURED — TIER 0 ACCEPTED BY THE
+> FOUNDER'S WORD, AGENTS MAY HOLD THREE ACTIONS SECRETS AND NO KEY TO THE
+> RUNTIME VAULT, GATE A UNTOUCHED.** 9 files are added —
+> `exchange/VAULT_TIERS_2026-09-09.md`, 4 inventories and their README under
+> `evidence/cloud/`, and 3 door reports under `evidence/doors/`
+> (`banner-door-door-identity.md`, `records-door-139.md`,
+> `records-door-140.md`) — and 1 tracked file is rewritten
+> (`evidence/README.md`); `session/HANDOFF_LOG.md` gains an entry,
+> `evidence/doors/README.md` is re-derived because it counts its own contents,
+> and this banner is appended — **13 paths in all.** This is phase 3 of the
+> founder's four-phase order of 2026-09-08.
+>
+> **THE MEASUREMENT.** On 2026-09-08 every executable path in the repository
+> was swept for reads of `~/Work/Libration Docs` and found none; the one
+> instrument that could reach the vault, `evals/check_record.py`, deliberately
+> never walks it and says so in its own comment; the §22 seal travels inside
+> the enforcement root *because CI has no vault*. Counted, an agent needs to
+> **run** the gate: the clone, a Docker daemon, its own `SPINE_TEST_WORKER`
+> id, Python 3.12 and Node 22 — **zero secrets**. To **land**: GitHub write
+> auth. To make a **paid model call**: one provider key. The four inventories
+> that carry this, with every command that produced each figure, land under
+> `evidence/cloud/` under ruling 3.
+>
+> **TIER 0 — TRACKED IN PLAINTEXT, PROTECTED BY COVENANT.** `sheets/` (33
+> files), `exchange/founder-lane/` (4 files), one letter-answers file, and
+> `exchange/sealed-lane/` (6 files, the same four names as the founder's lane
+> plus a manifest and an orientation, flagged by the vault inventory and ruled
+> his in the §2.2 sense by his word of 2026-09-09) ship with every clone,
+> including every throwaway clone a door makes. All are read in CI by the two
+> whole-tree scans, `packages/spine/tests/test_fictional_register.py` and
+> `test_corpus.py`, which read every tracked text file. The rule that no hand
+> opens them is a covenant on the hand, not a property of the bytes: `sheets/`
+> and the founder's lane are in `tools/session.py`'s never-open set under
+> `THE_HANDOFF.md` §2.2 — not in the §22 sealed set, which is twelve other
+> paths — and the letter-answers file and the sealed lane are covered by the
+> canon's word alone, the sealed lane until the never-open set carries it in
+> phase 4. **The founder accepted this as-is on 2026-09-08**, on three grounds
+> the hand put to him: encrypting `sheets/` would put the key in the CI runner
+> that scans it; the hand may never open his sheets, so converting them to
+> ciphertext is an act only his hand can perform; and an `age` key has no
+> recovery. The risk and what reopens it are written in the canon file.
+> `infra/secrets.tf` is not Tier 0: it declares 5 containers and no value —
+> its 5 strings of 32 characters or more are all `description` fields, counted
+> and not printed, and none is credential-shaped (`grep -cE '"[^" /]{32,}"'` →
+> 0).
+>
+> **TIER B — THE SECRETS AN AGENT MAY HOLD, AND THE ONES IT NEVER MAY.**
+> Exactly three, all GitHub Actions repository secrets to be set by the
+> founder's own shell, of which 0 exist today: the App's identifier
+> (`DOOR_APP_ID`), the door identity's private key, and a model key — the 3
+> distinct names `.github/workflows/door.yml` reads, each at its
+> configured-check and at the one step that uses it, the workflow staying
+> silent until all three exist. There is no fourth. **No OIDC role, no cloud
+> credential and no Secrets Manager read is granted to any agent.** The
+> product runtime's 5 secret containers in `infra/secrets.tf` are read by App
+> Runner's and Fargate's roles and, for the DSN alone, by the deploy role — a
+> path already designed as GitHub OIDC → `aws_iam_role.deploy` → Secrets
+> Manager, trusting only this repository's `main`, and **applied by nothing**:
+> `infra/gate.tf` fails every `apply` on every machine until the founder
+> deletes its validation block in the §IV-A act itself. That is Gate A, it is
+> his go word, and this landing does not touch it. An earlier plan for this
+> phase was a federated role letting cloud agents read that vault; the
+> measurement is why the plan was wrong — it would have handed agents the one
+> class of thing the vault inventory lists as *must never receive*.
+>
+> **WHAT IS CARRIED, AND WHY.** The door landing that preceded this one could
+> not carry the report of the banner door that cleared it — a landing cannot
+> carry the report of the door that clears it — so
+> `banner-door-door-identity.md` lands here, three rounds ending SAFE.
+> `records-door-139.md` lands too: it refused the door landing's first pull
+> request, which closed unmerged; ruling 3 says all of it lands. So does
+> `records-door-140.md`, the report that cleared the re-land, #140: six checks
+> passed, seven advisories, none blocking, RECORDS SAFE. All three were
+> written by their doors to the paths they were dispatched with.
+>
+> **ONE TYPED NUMBER CURED IN `evidence/README.md`.** It said `find evidence
+> -type f | wc -l` *must return 163*; the tree holds 228 today, and the
+> README's own preamble already says later landings add files no manifest row
+> covers. The sentence now pairs the manifest with a count of the moved set
+> (`wc -l < manifest.tsv` → 156) and offers no number for the live tree. The
+> same file now names the two directories later landings added, since it says
+> each directory carries its own README and `cloud/` now does.
+>
+> **WHAT THIS DOES NOT TOUCH.** No §22-sealed path. No `infra/` file. No
+> `aws_secretsmanager_secret_version` — the README's own rule that none may
+> ever be added stands. No manifest row: `manifest.tsv` pins the moved set and
+> is enforced by nothing, exactly as the README says. Nothing under `sheets/`
+> or the founder's lanes is opened, quoted, or reproduced; the vault is cited
+> by path only.
+
+
 > **⟢ 2026-09-09 · THE DOOR IDENTITY'S JUDGING HALF LANDS, SILENT UNTIL THE
 > FOUNDER'S SECRETS EXIST.** 3 files are added — `tools/door.py` (320 lines),
 > `.github/workflows/door.yml` (171 lines) and
