@@ -61,8 +61,8 @@ copilot -p "Read START_HERE.md in this repository, whole, and follow it. You are
 - **Background jobs with completion notification: COULD NOT VERIFY.** There is a cloud
   mode (`copilot --cloud`) and a `/delegate` to the cloud coding agent — a different
   thing: work leaves this machine. → Run long work yourself with `nohup … > file 2>&1`
-  and poll. **Do not delegate campaign work to a cloud agent**: it cannot see
-  `evidence/` on this machine and cannot hold the ceremony.
+  and poll. **Do not delegate campaign work to a cloud agent**: it cannot hold
+  the ceremony.
 - **A scheduler: COULD NOT VERIFY.** → No turn ends without the next action written
   into the ledger, or an explicit recorded stop.
 

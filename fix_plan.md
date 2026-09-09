@@ -16,6 +16,77 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-10 · THE CEREMONY UNDER THE DOOR — §4.6 READS THE REVIEWS RULE
+> FROM THE PROTECTION, AND THE TENTH CHECK RUN IS NAMED.** 2 tracked files are
+> rewritten (`exchange/THE_HANDOFF.md`, `session/harness/copilot.md`), 2 door
+> reports land under `evidence/doors/` (`banner-door-vault.md`,
+> `records-door-141.md`), `session/HANDOFF_LOG.md` gains an entry,
+> `evidence/doors/README.md` is re-derived because it counts its own contents,
+> and this banner is appended — **7 paths in all.** In the two rewritten
+> files: 3 hunks, 16 lines added, 5 removed.
+>
+> **WHY THIS LANDS BEFORE THE FLIP.** Since `dac8ebf` the door workflow adds a
+> tenth check run to every non-draft pull request. The day branch protection
+> on `main` requires one approving review — the founder's flip, which follows
+> this landing — every lawful landing will carry the GitHub App
+> `libration-door`'s APPROVE as its latest review. §4.6 as written demanded
+> *nine check runs* and `reviews=0`, so it would have refused every landing
+> after the flip on its own terms. The cure lands while the old facts are
+> still measurable, and they were, at this landing's opening: `main`'s
+> protection carries no `required_pull_request_reviews`, and 2 Actions secrets
+> exist on the repository, so the door is partly configured (2 of 3 secrets),
+> which door.yml treats as unconfigured.
+>
+> **THE FOUR CURED STATEMENTS.** §4.5 said *"All nine runs must read
+> `completed|success`"* and named nine; it now says ten and names `the door
+> (libration-door)` with them — the raw API on PR #140's head `aba2dc7`, the
+> sha §4.5's own command reads, returns 10 check runs, every one
+> `completed|success`: `AI code review (advisory)`, `console witnesses
+> (vitest)`, `shard 1 of 6`, `shard 2 of 6`, `shard 3 of 6`, `shard 4 of 6`,
+> `shard 5 of 6`, `shard 6 of 6`, `success-condition (the oracle)`, `the door
+> (libration-door)`. §4.6 condition 2 said *nine* and now says ten, pointed at
+> §4.5 so the count and its enumeration cannot drift apart again. §4.6
+> condition 3 said `reviews=0` and now keys on the review's author and the
+> door's latest verdict, never a count: every review present is by
+> `libration-door` — `.github/workflows/door.yml` posts one per run, so a
+> re-run leaves an older one behind — and the door's most recent review is an
+> `APPROVE`, posted on a SAFE verdict; whether that approval is also required
+> is read from `gh api repos/librationhq/platform/branches/main/protection` —
+> while it carries no `required_pull_request_reviews`, no review and the
+> door's `APPROVE` both pass, because the door posts whenever its secrets
+> exist, rule or no rule; once it does, the door's `APPROVE` is required. A
+> review by a human account is a refusal in every state; a `REQUEST_CHANGES`
+> or `COMMENT` as the door's most recent review is a refusal until a later run
+> approves. Three conditions still, and *"All three"* still.
+> `session/harness/copilot.md` said a cloud agent *"cannot see `evidence/` on
+> this machine and cannot hold the ceremony"*; the first clause is struck —
+> `evidence/` holds 236 tracked files on `main` under ruling 3 of 2026-09-05,
+> so a cloud clone sees all of it — and the second stands, true until ruling 5
+> is amended; that file's restatement of ruling 5 is untouched.
+>
+> **WHAT IS CARRIED.** The vault landing's door reports
+> (`banner-door-vault.md`, `records-door-141.md`), which that landing could
+> not carry itself — a landing cannot carry the report of the door that clears
+> it. Each was written by its door to the path it was dispatched with. One
+> lands with a marked redaction: `banner-door-vault.md` quoted, while
+> describing `test_corpus.py`'s whole-tree guard, the two retired claim
+> strings that guard forbids in every file but `fix_plan.md` and its own
+> declaring test — the gate refused the first run of this landing on exactly
+> that — so the landed copy replaces the two quoted strings with bracketed
+> notes saying what was removed and why, and the door's original is unchanged
+> in the campaign directory; the copy differs from it by those two spans and
+> nothing else.
+>
+> **WHAT THIS DOES NOT TOUCH.** No code: `tools/session.py` and the test suite
+> assert neither a review count nor a check-run count, so nothing in the
+> codebase changes at the flip. One dated comment in `scripts/land.sh`
+> describes the protection as it was on 2026-08-19 and stays as the record it
+> is. No sealed path, no `infra/`, no `sheets/`, no restatement of ruling 5.
+> No `evidence/captures/`: 31 gate captures — of the evidence migration's own
+> runs and of every landing since — are not yet in the repository, and land
+> with the door identity's proof evidence.
+
+
 > **⟢ 2026-09-09 · THE VAULT, TIERED AS MEASURED — TIER 0 ACCEPTED BY THE
 > FOUNDER'S WORD, AGENTS MAY HOLD THREE ACTIONS SECRETS AND NO KEY TO THE
 > RUNTIME VAULT, GATE A UNTOUCHED.** 9 files are added —
