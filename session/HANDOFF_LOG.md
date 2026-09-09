@@ -126,3 +126,39 @@ you are writing a plan, and a plan does not go in this file.
   `session/harness/copilot.md`'s two-clause cure — landing only once the door
   identity is proven live by the founder's four steps, the throwaway proof,
   and the flip of branch protection on `main`.
+
+---
+
+## 2026-09-10T04:07:13+0530 · claude-code · landing
+
+- **commit** `2ab12f4` — `git rev-parse --short HEAD` at the moment this entry
+  was written, on `main`.
+- **tree** `clean at 2ab12f4 when this landing opened`
+- **what was done** The ceremony's own merge conditions were made true across
+  the founder's coming flip of branch protection. `exchange/THE_HANDOFF.md`
+  §4.5 and §4.6 said nine check runs; since the door landing there are ten, and
+  the tenth, `the door (libration-door)`, is now named with the others. §4.6
+  condition 3 said `reviews=0`; it now keys on the review's author and the
+  door's latest verdict, never a count — every review present is by the App
+  `libration-door`, and its most recent review is an `APPROVE` — and reads
+  from `main`'s protection whether that approval is also required: while it
+  carries no `required_pull_request_reviews`, no review and the door's
+  `APPROVE` both pass; once it does, the door's `APPROVE` is required. In
+  `session/harness/copilot.md` the clause that a cloud agent cannot see
+  `evidence/` is struck, because ruling 3 put `evidence/` in the repository;
+  the clause that it cannot hold the ceremony stands until ruling 5 is
+  amended. No code changed: nothing in `tools/session.py` or the tests asserts
+  a review count or a check-run count.
+- **what this entry corrects** The two counts and the reviews condition above
+  were stale or about to be; nothing else in the entries above is falsified.
+  The vault landing's door reports land here, because a landing cannot carry
+  the report of the door that clears it; the banner door's report lands with
+  a marked redaction of two retired claim strings it had quoted, which the
+  repository's whole-tree guard forbids outside `fix_plan.md` and its own
+  declaring test. No landed door report is edited.
+- **what is next** The founder's hand: the App, its key, the installation, the
+  throwaway proof run from his shell, the three secrets on `platform`; then one
+  pull request judged by the door here; then the flip, which this landing makes
+  survivable; then one landing merged on the App's review, carrying the proof's
+  evidence and the gate captures not yet in the repository; then ruling 5
+  amended.

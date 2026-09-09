@@ -1080,11 +1080,12 @@ gh api "repos/librationhq/platform/commits/$sha/check-runs" --paginate \
   -q '.check_runs[] | "\(.name)|\(.status)|\(.conclusion)"' | sort
 ```
 
-**All nine runs must read `completed|success`.** The nine, by name:
+**All ten runs must read `completed|success`.** The ten, by name:
 
 ```
 AI code review (advisory)      console witnesses (vitest)     success-condition (the oracle)
 shard 1 of 6   shard 2 of 6   shard 3 of 6   shard 4 of 6   shard 5 of 6   shard 6 of 6
+the door (libration-door)
 ```
 
 If `success-condition (the oracle)` is not among them and green, nothing else
@@ -1095,9 +1096,19 @@ matters.
 All three, re-read at merge time, never from memory:
 
 1. The **records door** has returned `SAFE` (§4.7).
-2. The raw API shows **nine check runs, every one `completed|success`**.
+2. The raw API shows **ten check runs, every one `completed|success`** (§4.5).
 3. `gh pr view <n> --json state,mergeStateStatus,reviews` reads exactly
-   `OPEN` · `CLEAN` · `reviews=0`.
+   `OPEN` · `CLEAN`, **every review present is by the GitHub App
+   `libration-door`** — `.github/workflows/door.yml` posts one review per run,
+   so a re-run leaves an older one behind — **and the door's most recent
+   review is an `APPROVE`**, which it posts on a SAFE verdict. Whether that
+   approval is also *required* is read from
+   `gh api repos/librationhq/platform/branches/main/protection`: while it
+   carries no `required_pull_request_reviews`, no review and the door's
+   `APPROVE` both pass (the door posts whenever its secrets exist, rule or no
+   rule); once it does, the door's `APPROVE` is required. A review by a human
+   account is a refusal in every state; a `REQUEST_CHANGES` or `COMMENT` as the
+   door's most recent review is a refusal until a later run approves.
 
 Then, and only then:
 
