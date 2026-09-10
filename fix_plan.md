@@ -16,6 +16,122 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-10 · THE PROOF'S EVIDENCE LANDS, AND THE GATE CAPTURES RULING 3
+> OWED LAND — LISTED BY THE DOOR, NOT READ.** 37 files are added under
+> `evidence/captures/` (34 gate captures and 3 replay records), 19 under a new
+> `evidence/identity/` (9 proof records, 9 harness records under `harness/`,
+> and a README), 3 door reports under `evidence/doors/`
+> (`banner-door-manifest.md`, `code-door-manifest.md`, `records-door-144.md`);
+> `session/HANDOFF_LOG.md` gains an entry, `evidence/doors/README.md` and
+> `evidence/captures/README.md` are re-derived because they count their own
+> directories, and this banner is appended — **63 paths in all, 2,310,273
+> bytes staged.** Nothing tracked is overwritten.
+>
+> **HOW THIS PULL REQUEST WAS JUDGED.** `tools/door.py` refuses a diff over
+> 800,000 bytes, and its job is one of the ten check runs §4.6 requires, so a
+> landing over the cap cannot merge. The landing before this one taught the
+> door to MANIFEST every changed path under `("evidence/captures/",)`: such a
+> path is never inlined, and the brief carries one line for it — status, path,
+> the bytes of the blob at head, and the sha256 of those bytes. So this pull
+> request's 37 captures, 1,993,882 bytes of test-runner output, reached the
+> judge as names, a count and digests to check against this banner, the README
+> and the commit message, and never as bytes. Without that change this
+> landing's diff could not have been judged, and what cannot be judged cannot
+> merge.
+>
+> **WHAT THIS LANDING IS.** `main`'s protection has required 1 approving
+> review since 2026-09-10T07:30:08Z, with `dismiss_stale_reviews` true and the
+> status check `success-condition (the oracle)` kept from the object saved
+> before the flip. It took two attempts. The first, at 2026-09-10T07:14:38Z,
+> was refused by GitHub with HTTP 422: its body restated the required status
+> checks in 2 forms, the deprecated `contexts` list beside the `checks` list
+> that carries the `app_id` pin, and the schema takes one or the other. That
+> refused body lands here as `protection-put-refused-20260910T071438Z.json`,
+> and so do all 2 saved before-objects — byte-identical, sha256
+> 7fb0a2e1919aedcc8c487b100d7b3f80292f59c92aa158f25c6da35c685a26ca,
+> `required_pull_request_reviews` none in each, which is the evidence that the
+> refused attempt changed nothing on `main` between the two. This pull request
+> could merge only on the review of the GitHub App `libration-door`,
+> configured with 3 Actions secrets, and no other — GitHub's rule, not the
+> hand's convention. RUNBOOK step 10, the end-to-end exercise required before
+> ruling 5 may be amended, was first met by the landing before this one; this
+> is the second.
+>
+> **NO API KEY, EVER — AND WHAT THAT COST THE PROOF.** Asked on 2026-09-10 to
+> set a model key so the door could judge in CI, the founder refused, and the
+> refusal is itself a ruling (item 10): the door judges through Claude Code on
+> the subscription he already pays for, with no per-token billing. The proof
+> on the throwaway asks two questions, and only one of them could be answered
+> there. **Q1** — does an APPROVE posted with the App's own token and no
+> judgement satisfy `required_approving_review_count: 1` and let the pull
+> request merge — was answered on the throwaway. **Q2** — does the landed door
+> workflow run and post a review under the App's identity — is deferred in
+> every record staged here, because the proving shell held no harness
+> credential and must not take one. It was answered on `platform` instead: the
+> App has posted 3 review(s) across this repository's last thirty pull
+> requests, 2 of them a verdict rather than a COMMENT, the earliest on #143 —
+> the live fact the flip's pre-flight demanded before it would run.
+>
+> **THE PROOF, AS IT RAN.** `prove-on-throwaway.sh` was the founder's own
+> step, because it needs the App's private key on disk. On 2026-09-10, after
+> his three attempts stopped at its pre-flight, he directed the hand to run it
+> (item 8), and the key passed through the maker's shell once; the three
+> refusals are the three short records here. The marker records the run as
+> proved 2026-09-09T22:55:27Z — 2026-09-09 by UTC, 2026-09-10 by the clock the
+> campaign's records keep. On a private throwaway carrying the door exactly as
+> on `main`, an APPROVE posted with the App's own token and no judgement read
+> back `APPROVED`, the pull request merged on that review alone, the rollback
+> was exercised there before it was trusted here, and the throwaway was
+> deleted. An earlier run had answered Q1 **no** while the App held `contents:
+> read`; the founder granted `contents: write` and had it re-proven (item 9).
+> He rotated the App's key the same day and gave the hand his permission to
+> re-set the secret from the new file (item 11); that the App has posted here
+> since is evidence the secret in force works, not evidence of which key it
+> holds. The records — `proof-run-<utc>.txt`, the marker, the saved protection
+> objects, names, states and numbers only — land under `evidence/identity/`
+> with a README that says what each is and what a reader may not conclude from
+> it.
+>
+> **WHAT THE HARNESS RECORDS SAY, INCLUDING WHERE THEY HEDGE.** 9 files land
+> under `evidence/identity/harness/`: the design the ruling produced, the
+> design note of the landing before this one, two research reports whose
+> quotes each carry their URL, the cost measurement, the live judgement of a
+> real brief on the founder's own machine, and two probes. They carry what
+> they could not verify, and this banner does not resolve it for them: no
+> fetched page documents revoking a `setup-token` token, so rotation is "mint
+> again and let the old one expire"; a judge without tools cannot establish
+> two of §4.7's six checks, which is recorded as an open item and not as a
+> passing check. One fact is worth naming here. When the door first judged on
+> the runner, its model alias `best` served **Opus 5, not Fable**, while the
+> same alias on the founder's own login served Fable 5.1 two minutes later.
+> The staged record reads the entitlement explanation as the more likely one
+> and says in its own words that whether a setup token can reach Fable at all
+> is NOT VERIFIED; the experiment that settles it is one door run with
+> `DOOR_MODEL` set to `fable`, and for this pull request that variable reads
+> fable. Under ruling 7 the alias stayed inside the rule either way — the most
+> capable model that path could reach — and the harness's own meta line in the
+> review made the substitution visible.
+>
+> **RULING 3'S DEBT.** 34 gate captures that lived only in the campaign
+> directory — of the evidence migration's own runs and of every landing since,
+> the vault landing's three among them — land here: 23 GREEN, 7 RED, 4 with no
+> `RESULT:` line, naming 23 distinct pull requests; `evidence/captures/` holds
+> 79 `land-capture-*` files after this landing, 45 before it. The captures
+> README keeps its counts over the 43 files the migration moved as the record
+> they are; its one whole-directory sentence is re-derived, and a section over
+> everything added since is generated by the window, never typed. `evidence/`
+> holds 243 files on `main` before this landing.
+>
+> **WHAT IS CARRIED.** The previous landing's door reports
+> (`banner-door-manifest.md`, `code-door-manifest.md`, `records-door-144.md`),
+> which that landing could not carry itself; each written by its door to the
+> path it was dispatched with.
+>
+> **WHAT THIS DOES NOT TOUCH.** No tracked file is edited except the four the
+> window writes. No sealed path, no `infra/`, no `sheets/`, no ruling. The
+> amendment to ruling 5 is the next landing, not this one.
+
+
 > **⟢ 2026-09-10 · THE DOOR LISTS GATE CAPTURES INSTEAD OF READING THEM — A
 > JUDGE WITHOUT TOOLS JUDGES THEIR NAMES, COUNT AND DIGESTS.** 2 tracked files
 > are rewritten (`packages/spine/tests/test_door_verdict.py`,

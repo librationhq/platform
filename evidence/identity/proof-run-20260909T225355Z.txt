@@ -1,0 +1,33 @@
+== 0 · pre-flight, before anything is created ==
+   installation: all · contents: write · delete_repo: present · door files on platform main 2ab12f4 (== origin): present
+== 1 · a private throwaway in librationhq, carrying the door exactly as on platform main 2ab12f4 ==
+warning: You appear to have cloned an empty repository.
+   https://github.com/librationhq/door-identity-proof
+== 2 · the secrets on the throwaway, piped from this shell, never on a command line, never echoed (Q2 mode: deferred) ==
+   set: DOOR_APP_ID DOOR_APP_PRIVATE_KEY 
+== 3 · the rule platform will get: one approving review, admins bound ==
+   reviews rule: count=1 admins=true
+== 4 · Q2 DEFERRED — no model key in this shell; the landed door's judging is proven on platform by flip-protection.sh's pre-flight #4 (a verdict by the App on a platform pull request), not here ==
+== 5 · Q1 — PR B: its branch carries no door workflow, so the only review it can receive is proof.yml's APPROVE ==
+remote: 
+remote: Create a pull request for 'proof-mechanics' on GitHub by visiting:        
+remote:      https://github.com/librationhq/door-identity-proof/pull/new/proof-mechanics        
+remote: 
+   pull request B #1
+   door runs on B's branch: 0 (informational: a door.yml that runs from main under pull_request_target may run here and, unconfigured, posts nothing)
+   reviews on B before proof.yml (must be 0): 0
+https://github.com/librationhq/door-identity-proof/actions/runs/34414504491
+   proof run: completed/success
+   review by libration-door[bot] (Bot): APPROVED at 2026-09-09T22:55:03Z
+   B: reviewDecision=APPROVED mergeStateStatus=CLEAN
+== 6 · does B merge on that review alone ==
+   merge of B: MERGED
+== 7 · the rollback, tested here before it is trusted on platform ==
+-- reviews rule on librationhq/door-identity-proof before: count=1 dismiss_stale=true
+-- reviews rule on librationhq/door-identity-proof after: none
+   removed; status checks, enforce_admins and linear history untouched:
+{"admins":true,"checks":null,"linear":true,"strict":null}
+== 8 · the measurement ==
+PROOF: the App's approving review satisfies required_approving_review_count=1 and the landed door posts as the App. Marker written: /Users/deepankerseth/Work/libration-campaign/build/identity/proof-passed.marker
+   throwaway librationhq/door-identity-proof deleted
+   record: /Users/deepankerseth/Work/libration-campaign/build/identity/proof-run-20260909T225355Z.txt

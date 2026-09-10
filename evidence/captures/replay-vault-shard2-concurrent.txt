@@ -1,0 +1,211 @@
+[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0mspawned
+[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0memail webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0memail webhook: delivered event refused — no delivery carries ref 'SES-nothing-here' — a DLR for a send this record does not know is refused, never absorbed
+[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m/Users/deepankerseth/Work/Libration AI Platform/packages/spine/tests/test_door_verdict.py:132: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/tmpl__4rcpw/t.report.md' mode='r' encoding='utf-8'>
+  report = open(rep, encoding="utf-8").read() if os.path.exists(rep) else ""
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[32m.[0m/Users/deepankerseth/Work/Libration AI Platform/packages/spine/tests/test_door_verdict.py:132: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/tmpsaslwjug/t.report.md' mode='r' encoding='utf-8'>
+  report = open(rep, encoding="utf-8").read() if os.path.exists(rep) else ""
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[32m.[0m/Users/deepankerseth/Work/Libration AI Platform/packages/spine/tests/test_door_verdict.py:132: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/tmpp40fvhu0/t.report.md' mode='r' encoding='utf-8'>
+  report = open(rep, encoding="utf-8").read() if os.path.exists(rep) else ""
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/deepankerseth/Work/Libration AI Platform/packages/spine/tests/test_door_verdict.py:132: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/tmpxanit414/t.report.md' mode='r' encoding='utf-8'>
+  report = open(rep, encoding="utf-8").read() if os.path.exists(rep) else ""
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/deepankerseth/Work/Libration AI Platform/packages/spine/tests/test_door_verdict.py:132: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/tmp8p70oycy/t.report.md' mode='r' encoding='utf-8'>
+  report = open(rep, encoding="utf-8").read() if os.path.exists(rep) else ""
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[32m.[0m/Users/deepankerseth/Work/Libration AI Platform/packages/spine/tests/test_door_verdict.py:132: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/tmpxxrs7va9/t.report.md' mode='r' encoding='utf-8'>
+  report = open(rep, encoding="utf-8").read() if os.path.exists(rep) else ""
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[32m.[0m/Users/deepankerseth/Work/Libration AI Platform/packages/spine/tests/test_door_verdict.py:132: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/tmpdm01knm6/t.report.md' mode='r' encoding='utf-8'>
+  report = open(rep, encoding="utf-8").read() if os.path.exists(rep) else ""
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/traceback.py:271: ResourceWarning: unclosed <socket.socket fd=8, family=30, type=1, proto=6, laddr=('::', 0, 0, 0)>
+  tb.tb_frame.clear()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0munderstanding: unconfigured — missing FIREWORKS_API_KEY
+beat: {"lifecycle": {"expired": 0}, "last_inch": {"opened": 0, "standing": 6, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "ratified": {"routed": 0, "drafted": 0, "unclaimed": 0, "failures": []}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0}, "page": {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0, "high_need_pages": 0, "unconfigured": "oncall_contact"}}
+beat: {"lifecycle": {"expired": 0}, "last_inch": {"opened": 0, "standing": 6, "refused": 0}, "chain": {"sealed": 0, "quarantined": 0, "anchored": 0, "anchoring": "unconfigured"}, "stale": {"notice_tasks": 0, "card_tasks": 0, "ack_tasks": 0}}
+[32m.[0mHTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/notices/42bf08af-c639-46d6-869a-fc99462ed708/approve "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/32b66761-1c05-4bb9-ac7c-3ad2de71c888/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/32b66761-1c05-4bb9-ac7c-3ad2de71c888/corrections "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/cards/32b66761-1c05-4bb9-ac7c-3ad2de71c888/ledger "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/32b66761-1c05-4bb9-ac7c-3ad2de71c888/confessions "HTTP/1.1 200 OK"
+[32m.[0mHTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+[32m.[0mHTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+[32m.[0mHTTP Request: POST http://testserver/api/reports "HTTP/1.1 200 OK"
+understanding: unconfigured — missing ANTHROPIC_API_KEY
+/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/traceback.py:271: ResourceWarning: unclosed <socket.socket fd=8, family=30, type=1, proto=6, laddr=('::', 0, 0, 0)>
+  tb.tb_frame.clear()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0mHTTP Request: GET http://testserver/api/intake/safety-posture "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/intake/safety-posture "HTTP/1.1 200 OK"
+[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0munderstanding: unconfigured — missing ANTHROPIC_API_KEY, model route (awaiting ratification)
+understanding: unconfigured — missing FIREWORKS_API_KEY, model price (awaiting his number)
+[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/05f77962-c513-4fbf-9ef9-04c44ca19674/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/05f77962-c513-4fbf-9ef9-04c44ca19674/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/05f77962-c513-4fbf-9ef9-04c44ca19674/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/05f77962-c513-4fbf-9ef9-04c44ca19674/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/05f77962-c513-4fbf-9ef9-04c44ca19674/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/05f77962-c513-4fbf-9ef9-04c44ca19674/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/05f77962-c513-4fbf-9ef9-04c44ca19674/corrections "HTTP/1.1 422 Unprocessable Entity"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/quarantine/1f7ee3f5-a39c-4922-9e87-d897f868ca84/readmit "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/notices/1f7ee3f5-a39c-4922-9e87-d897f868ca84/withdraw "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/notices/1f7ee3f5-a39c-4922-9e87-d897f868ca84/approve "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/notices/1f7ee3f5-a39c-4922-9e87-d897f868ca84/reject "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/escalations/1f7ee3f5-a39c-4922-9e87-d897f868ca84/resolve "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/1f7ee3f5-a39c-4922-9e87-d897f868ca84/corrections "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/notices/1f7ee3f5-a39c-4922-9e87-d897f868ca84/resolve "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/cards/1f7ee3f5-a39c-4922-9e87-d897f868ca84/audiences/0/discharge "HTTP/1.1 404 Not Found"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/quarantine/1c112c0c-5b87-40cf-88d1-9bac612b7c99/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/1c112c0c-5b87-40cf-88d1-9bac612b7c99/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/1c112c0c-5b87-40cf-88d1-9bac612b7c99/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/1c112c0c-5b87-40cf-88d1-9bac612b7c99/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/1c112c0c-5b87-40cf-88d1-9bac612b7c99/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/1c112c0c-5b87-40cf-88d1-9bac612b7c99/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/1c112c0c-5b87-40cf-88d1-9bac612b7c99/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/1c112c0c-5b87-40cf-88d1-9bac612b7c99/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/quarantine/7717fd87-01b5-4399-85a2-d41d4bfb7f08/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/7717fd87-01b5-4399-85a2-d41d4bfb7f08/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/7717fd87-01b5-4399-85a2-d41d4bfb7f08/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/7717fd87-01b5-4399-85a2-d41d4bfb7f08/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/7717fd87-01b5-4399-85a2-d41d4bfb7f08/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/7717fd87-01b5-4399-85a2-d41d4bfb7f08/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/7717fd87-01b5-4399-85a2-d41d4bfb7f08/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/7717fd87-01b5-4399-85a2-d41d4bfb7f08/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/quarantine/37f92587-b933-4f29-aec1-593fc6c7eb81/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/37f92587-b933-4f29-aec1-593fc6c7eb81/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/37f92587-b933-4f29-aec1-593fc6c7eb81/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/37f92587-b933-4f29-aec1-593fc6c7eb81/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/37f92587-b933-4f29-aec1-593fc6c7eb81/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/37f92587-b933-4f29-aec1-593fc6c7eb81/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/37f92587-b933-4f29-aec1-593fc6c7eb81/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/37f92587-b933-4f29-aec1-593fc6c7eb81/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/quarantine/8379a933-35a1-4811-aabf-dc98a3fe3b6f/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/8379a933-35a1-4811-aabf-dc98a3fe3b6f/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/8379a933-35a1-4811-aabf-dc98a3fe3b6f/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/8379a933-35a1-4811-aabf-dc98a3fe3b6f/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/8379a933-35a1-4811-aabf-dc98a3fe3b6f/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/8379a933-35a1-4811-aabf-dc98a3fe3b6f/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/8379a933-35a1-4811-aabf-dc98a3fe3b6f/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/8379a933-35a1-4811-aabf-dc98a3fe3b6f/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/quarantine/074ee9a3-8f13-45b3-9d36-a20f94080feb/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/074ee9a3-8f13-45b3-9d36-a20f94080feb/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/074ee9a3-8f13-45b3-9d36-a20f94080feb/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/074ee9a3-8f13-45b3-9d36-a20f94080feb/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/074ee9a3-8f13-45b3-9d36-a20f94080feb/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/074ee9a3-8f13-45b3-9d36-a20f94080feb/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/074ee9a3-8f13-45b3-9d36-a20f94080feb/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/074ee9a3-8f13-45b3-9d36-a20f94080feb/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/quarantine/c9ab7ab4-663c-43e4-8b83-ad2a2dd01b0b/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/c9ab7ab4-663c-43e4-8b83-ad2a2dd01b0b/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/c9ab7ab4-663c-43e4-8b83-ad2a2dd01b0b/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/c9ab7ab4-663c-43e4-8b83-ad2a2dd01b0b/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/c9ab7ab4-663c-43e4-8b83-ad2a2dd01b0b/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/c9ab7ab4-663c-43e4-8b83-ad2a2dd01b0b/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/c9ab7ab4-663c-43e4-8b83-ad2a2dd01b0b/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/c9ab7ab4-663c-43e4-8b83-ad2a2dd01b0b/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/quarantine/adbe5cc0-e7d1-4582-8618-921ace7d3417/readmit "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/adbe5cc0-e7d1-4582-8618-921ace7d3417/withdraw "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/adbe5cc0-e7d1-4582-8618-921ace7d3417/approve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/adbe5cc0-e7d1-4582-8618-921ace7d3417/reject "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/escalations/adbe5cc0-e7d1-4582-8618-921ace7d3417/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/adbe5cc0-e7d1-4582-8618-921ace7d3417/corrections "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/notices/adbe5cc0-e7d1-4582-8618-921ace7d3417/resolve "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/adbe5cc0-e7d1-4582-8618-921ace7d3417/audiences/0/discharge "HTTP/1.1 422 Unprocessable Entity"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/health "HTTP/1.1 200 OK"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 409 Conflict"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/send-posture/freeze/lift "HTTP/1.1 200 OK"
+[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0mHTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 401 Unauthorized"
+HTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 401 Unauthorized"
+[32m.[0mHTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 401 Unauthorized"
+[32m.[0mHTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 401 Unauthorized"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 401 Unauthorized"
+HTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 401 Unauthorized"
+[32m.[0mHTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 401 Unauthorized"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 401 Unauthorized"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 422 Unprocessable Entity"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 401 Unauthorized"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 401 Unauthorized"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 200 OK"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/logout "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 401 Unauthorized"
+[32m.[0mHTTP Request: GET http://testserver/api/console/send-posture "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/queue "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/escalations "HTTP/1.1 401 Unauthorized"
+HTTP Request: GET http://testserver/api/console/cards/3b86a3da-0759-43be-b376-100f6c731c98/ledger "HTTP/1.1 401 Unauthorized"
+[32m.[0m[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/session/whoami?handle=ops-lead&operator_id=x "HTTP/1.1 200 OK"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 401 Unauthorized"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+[32m.[0mHTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 401 Unauthorized"
+[32m.[0mHTTP Request: GET http://testserver/api/console/session/whoami "HTTP/1.1 401 Unauthorized"
+[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0mHTTP Request: POST http://testserver/api/console/cards/694e7ce2-4530-4b8b-83bd-9201e3942e3b/attest-verification "HTTP/1.1 401 Unauthorized"
+HTTP Request: POST http://testserver/api/console/session/login "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/694e7ce2-4530-4b8b-83bd-9201e3942e3b/attest-verification "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/694e7ce2-4530-4b8b-83bd-9201e3942e3b/attest-verification "HTTP/1.1 422 Unprocessable Entity"
+HTTP Request: POST http://testserver/api/console/cards/210c3a57-380f-4d0b-a679-c126327bf316/attest-verification "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/console/cards/694e7ce2-4530-4b8b-83bd-9201e3942e3b/attest-verification "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/console/cards/694e7ce2-4530-4b8b-83bd-9201e3942e3b/attest-verification "HTTP/1.1 409 Conflict"
+[32m.[0m[32m.[0m
+----------------------------------------------------------------------
+Ran 1098 tests in 1076.184s
+
+[32mOK[0m
+exit=0

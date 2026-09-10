@@ -1,0 +1,32 @@
+== 0 · pre-flight, before anything is created ==
+   installation: all · delete_repo: present · door files on platform main 2ab12f4 (== origin): present
+== 1 · a private throwaway in librationhq, carrying the door exactly as on platform main 2ab12f4 ==
+warning: You appear to have cloned an empty repository.
+   https://github.com/librationhq/door-identity-proof
+== 2 · the secrets on the throwaway, piped from this shell, never on a command line, never echoed (Q2 mode: deferred) ==
+   set: DOOR_APP_ID DOOR_APP_PRIVATE_KEY 
+== 3 · the rule platform will get: one approving review, admins bound ==
+   reviews rule: count=1 admins=true
+== 4 · Q2 DEFERRED — no model key in this shell; the landed door's judging is proven on platform by flip-protection.sh's pre-flight #4 (a verdict by the App on a platform pull request), not here ==
+== 5 · Q1 — PR B: its branch carries no door workflow, so the only review it can receive is proof.yml's APPROVE ==
+remote: 
+remote: Create a pull request for 'proof-mechanics' on GitHub by visiting:        
+remote:      https://github.com/librationhq/door-identity-proof/pull/new/proof-mechanics        
+remote: 
+   pull request B #1
+   door runs on B's branch (must be 0): 0
+https://github.com/librationhq/door-identity-proof/actions/runs/34407469503
+   proof run: completed/success
+   review by libration-door[bot] (Bot): APPROVED at 2026-09-09T21:32:24Z
+   B: reviewDecision=REVIEW_REQUIRED mergeStateStatus=BLOCKED
+== 6 · does B merge on that review alone ==
+   merge of B: no
+== 7 · the rollback, tested here before it is trusted on platform ==
+-- reviews rule on librationhq/door-identity-proof before: count=1 dismiss_stale=true
+-- reviews rule on librationhq/door-identity-proof after: none
+   removed; status checks, enforce_admins and linear history untouched:
+{"admins":true,"checks":null,"linear":true,"strict":null}
+== 8 · the measurement ==
+NOT PROVED: B reviewDecision='REVIEW_REQUIRED' merged='no'; reviews by the App on A=deferred (door run on A: not run (deferred)). No marker; flip-protection.sh will refuse. Re-run with --keep to inspect the throwaway.
+   throwaway librationhq/door-identity-proof deleted
+   record: /Users/deepankerseth/Work/libration-campaign/build/identity/proof-run-20260909T213121Z.txt
