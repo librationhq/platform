@@ -28,14 +28,20 @@ Quote those, not us.
 
    ```bash
    python3 tools/session.py status
-   tail -40 session/HANDOFF_LOG.md
+   awk '/^## /{e=""} {e = e $0 ORS} END{printf "%s", e}' session/HANDOFF_LOG.md
    ```
 
+   That `awk` prints the newest entry **whole, with its header**: it starts a fresh
+   buffer at each `## ` line and prints the last one at end of file, so it cannot rot as
+   entries grow. A fixed `tail -N` does rot, and did — it stood here until the log
+   outgrew it and began landing *inside* the newest entry, showing a fragment with no
+   timestamp and no commit.
+
    `session/HANDOFF_LOG.md` is append-only and **newest at the bottom** — one entry per
-   pause or resume, carrying the commit, the tree, what was done, what is next and what
-   is unfinished. It is the one artefact that survives a change of harness, and reading
-   it is the whole of resuming. Append to it before you stop; `python3 tools/session.py
-   pause` writes the entry for you.
+   pause, landing or resume, carrying the commit, the tree, what was done, what is next
+   and what is unfinished. It is the one artefact that survives a change of harness, and
+   reading it is the whole of resuming. Append to it before you stop; `python3
+   tools/session.py pause` writes the entry for you.
 
 2. **Read `exchange/THE_HANDOFF.md`, whole.** It is this campaign's doctrine,
    ceremony and judgment: the walls you may never touch (§2), the laws with the

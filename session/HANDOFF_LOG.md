@@ -310,3 +310,40 @@ you are writing a plan, and a plan does not go in this file.
   not authorise: it ends the four-phase order and parks the campaign at the
   buildout's door, with the open items the record's closing item gathers. Its
   first landing carries this landing's own door reports.
+
+---
+
+## 2026-09-11T01:57:49+0530 · claude-code · landing
+
+- **commit** `2961a1f` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at 2961a1f when this landing opened`
+- **what was done** The five defects of the verification campaign that touch no
+  sealed path and collide with no ruling. `tools/session.py`'s `LOG_TYPES` gains
+  the `landing` type, which it had never named though the log is mostly landings,
+  and `resume` now states above the entry it shows how many entries followed it,
+  of what type, and how long ago it was written — it refused loudly on an absent
+  checkpoint and said nothing on a stale one. `--state`, the state file at its
+  default path, the log that `pause` and `resume` append to, and `status` now all
+  pass the never-open guard before anything is read or written, and the wall is
+  tested on the case-folded whole path; `--state` had read a walled path, echoed
+  bytes of it in a parse error, and would have written to it on `pause`.
+  `verify --selftest` now carries the real tree's
+  verdict as well as its own; it had exited 0 and printed its own success over a
+  tree whose rows were red, which is the one mode whose purpose is to prove the
+  checker can fail. `START_HERE.md` step 1 no longer prescribes `tail -40`, which
+  had begun inside the newest entry and showed no header, timestamp or commit.
+  `exchange/THE_HANDOFF.md` §2.2 now names `exchange/sealed-lane/`, which the
+  founder's ruling 6 of 2026-09-08 and `tools/session.py` both carried and the
+  wall list did not. `packages/spine/tests/test_session_tool.py` carries the
+  witnesses for the three code cures, each red against the previous bytes.
+- **what this entry corrects** Nothing landed before this is reverted; every
+  rewritten file is `main`'s own copy with these hunks applied. The cross-machine
+  gap is NOT closed here: a pause still commits nothing, and a resume elsewhere is
+  exact only as of the last landing.
+- **what is next** The founder's word on the stamp, docket item 0, which is the
+  next act and is his. Three defects are his forks and are not fixed here: the boot
+  ritual that routes a cold hand out of the repository, the gstack preflight that
+  depends on a harness's own directory, and the report-only role that no code
+  enforces. The campaign's own reports and the record of which
+  harnesses were and were not driven ride a later landing.

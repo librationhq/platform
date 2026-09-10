@@ -1710,6 +1710,814 @@ class TestNothingDependsOnThisMachine(unittest.TestCase):
                          + "\n  ".join(offenders))
 
 
+# ── 13, 14 and 15. The three CODE defects the verification campaign of
+#       2026-09-10 measured against `main` at 2961a1f — the stale checkpoint the
+#       instrument could not see, the wall its own `--state` flag walked through,
+#       and the self-test that reported OK over a red tree. Each case marked
+#       WITNESS below fails against that commit's `tools/session.py` and passes
+#       against the cure; the cases marked GUARD pass both ways on purpose, and
+#       are here because a cure that breaks the behaviour beside it is not a cure.
+
+class TestResumeDisclosesStaleness(RepoCase):
+    """DEFECT 13, and the gravest of the three. `resume` refuses LOUDLY when a
+    checkpoint is ABSENT and said nothing whatever when it was STALE.
+
+    On `main` the newest `pause` was dated 2026-09-07 — eight landings and about
+    ninety hours behind the newest entry — and its own prose read "Nothing is
+    half-made." `resume` printed it under a heading calling it "the one thing in
+    this program nobody can re-derive from the tree", and the only hint that
+    anything had happened since was a list of headers TWENTY-FOUR LINES FURTHER
+    DOWN, with no elapsed time anywhere. Absence sends a hand looking; staleness
+    sends it acting.
+
+    The root of it: `LOG_TYPES` named `pause` and `resume` only, so the eight
+    `· landing` entries fell into an unnamed remainder this reader never
+    mentioned. The fixture below is the real log's shape in miniature — one
+    pause, then landings written by a hand outside this program."""
+
+    LOG = ("# HANDOFF LOG\n\n"
+           "## 2026-09-07T01:54:44+0530 · claude-code · pause\n\n"
+           "- **what is unfinished** Nothing is half-made.\n\n"
+           "## 2026-09-08T22:38:09+0530 · claude-code · landing\n\n"
+           "- **commit** `3bf4f8a`\n\n"
+           "## 2026-09-09T15:34:22+0530 · claude-code · landing\n\n"
+           "- **commit** `1111111`\n")
+
+    def setUp(self):
+        RepoCase.setUp(self)
+        write(os.path.join(self.repo, session.HANDOFF_LOG), self.LOG)
+
+    def view(self):
+        return session.resume_log_view(self.world())
+
+    # WITNESS
+    def test_the_landing_type_is_one_the_instrument_can_name(self):
+        """A type the instrument cannot name is a type it cannot count, and a
+        staleness it cannot count is a staleness it cannot disclose."""
+        self.assertIn("landing", session.LOG_TYPES)
+
+    # WITNESS
+    def test_what_came_after_is_counted_by_type_not_only_by_number(self):
+        """"8 entries" is not the sentence that stops a resuming hand. "8
+        landings" is."""
+        self.assertIn("2 landing", unwrap("\n".join(self.view()[0])))
+
+    # WITNESS
+    def test_the_staleness_is_disclosed_ABOVE_the_entry_it_is_about(self):
+        """`main` printed the count of entries since at the BOTTOM, under the
+        whole stale note. A reader who acts on the note never reaches it."""
+        joined = "\n".join(self.view()[0])
+        self.assertIn("STALE", joined)
+        self.assertLess(joined.index("STALE"), joined.index("## 2026-09-07"),
+                        "the disclosure must precede the entry it qualifies")
+
+    # WITNESS
+    def test_the_elapsed_time_is_named_and_the_newest_entry_with_it(self):
+        joined = unwrap("\n".join(self.view()[0]))
+        self.assertIn("hours have passed since its own timestamp", joined)
+        self.assertIn("2026-09-09T15:34:22+0530 · claude-code · landing", joined)
+
+    # WITNESS
+    def test_the_payload_carries_the_staleness_for_a_caller_that_wraps_this(self):
+        """Every harness that WRAPS this tool reads the payload and never the
+        prose. Finding 11 was exactly that, in the write direction."""
+        stale = self.view()[1]["stale"]
+        self.assertIs(stale["is_newest"], False)
+        self.assertEqual(stale["entries_since"], 2)
+        self.assertIn("2 landing", stale["kinds_since"])
+        self.assertIn("· landing", stale["newest_entry"])
+        self.assertGreater(stale["hours_since"], 0)
+
+    # WITNESS
+    def test_a_duration_is_computed_from_the_offset_never_read_off_the_string(self):
+        """Two stamps naming the SAME INSTANT in different UTC offsets must give
+        the same age. This is the clock law made mechanical: a duration is
+        computed, never read off."""
+        a = session.hours_since("2026-09-07T01:54:44+0530")
+        b = session.hours_since("2026-09-06T20:24:44+0000")
+        self.assertIsNotNone(a)
+        self.assertAlmostEqual(a, b, places=3)
+
+    # WITNESS
+    def test_a_stamp_that_will_not_parse_is_unknown_and_never_guessed_recent(self):
+        for bad in ("some time last week", "", None, "2026-09-07"):
+            self.assertIsNone(session.hours_since(bad), bad)
+
+    # WITNESS
+    def test_a_type_this_program_does_not_recognise_is_named_not_swallowed(self):
+        entries = session.parse_log(
+            "## 2026-09-07T01:00:00+0000 · claude-code · pause\n\n- x\n\n"
+            "## 2026-09-08T01:00:00+0000 · claude-code · seance\n\n- y\n\n"
+            "## 2026-09-09T01:00:00+0000 · claude-code\n\n- z\n")
+        got = session.entry_kinds(entries)
+        self.assertIn("1 pause", got)
+        self.assertIn("does not recognise (`seance`)", got)
+        self.assertIn("1 carrying no type field", got)
+
+    # WITNESS
+    def test_a_checkpoint_that_IS_the_newest_entry_is_not_called_stale(self):
+        """A guard that fires on everything is not a guard."""
+        write(os.path.join(self.repo, session.HANDOFF_LOG),
+              "# HANDOFF LOG\n\n## 2026-09-07T01:54:44+0530 · claude-code · pause\n\n- x\n")
+        lines, payload = self.view()
+        self.assertNotIn("STALE", "\n".join(lines))
+        self.assertIs(payload["stale"]["is_newest"], True)
+        self.assertEqual(payload["stale"]["entries_since"], 0)
+
+    # GUARD — passes against `main` too. The brief for this cure required the
+    # 60-line cap to survive it, and the cap counts the ENTRY's lines: the
+    # disclosure is not part of the entry and must not eat into it.
+    def test_the_sixty_line_cap_is_untouched_by_the_disclosure(self):
+        body = ["## 2026-09-07T01:54:44+0530 · claude-code · pause", ""]
+        body += ["- line %d" % i for i in range(200)]
+        body += ["", "## 2026-09-08T22:38:09+0530 · claude-code · landing", "", "- x"]
+        write(os.path.join(self.repo, session.HANDOFF_LOG), "\n".join(body) + "\n")
+        lines, _ = self.view()
+        printed = [l for l in lines if l.startswith("- line ")]
+        # the header and the blank after it take two of the sixty
+        self.assertEqual(len(printed), session.LOG_ENTRY_MAX_LINES - 2)
+        self.assertIn("MORE LINES OF THIS ENTRY WERE NOT PRINTED", "\n".join(lines))
+
+    # GUARD on its first assertion, WITNESS on its second: the loud refusal over
+    # an ABSENT checkpoint is what this cure may not soften, and `stale` must be
+    # a key that always exists — a caller that has to ask whether the field is
+    # there is a caller that will forget to.
+    def test_the_refusal_over_an_absent_checkpoint_still_shouts(self):
+        os.remove(os.path.join(self.repo, session.HANDOFF_LOG))
+        lines, payload = self.view()
+        self.assertIn("NO PAUSE HAS EVER BEEN RECORDED", unwrap("\n".join(lines)))
+        self.assertIsNone(payload["stale"])
+
+
+class TestTheStateOverrideIsBehindTheSameWall(RepoCase):
+    """DEFECT 14. `--state` was the one path into this program that no guard saw.
+
+    `guard_path`'s own docstring says "Refuse to open anything behind a §2.2
+    wall. Called by every reader." `main()` did not call it on the `--state`
+    override, so `--state sheets/<file>` OPENED a file behind the wall, echoed
+    its contents back to stdout inside a parse error, and on `pause` wrote its
+    in_flight declaration into it. Driven here with a DECOY, exactly as the
+    campaign drove it: nothing real is read, and the canary is a literal that
+    exists nowhere behind any wall."""
+
+    CANARY = "DECOY-CANARY-NOT-REAL-CONTENT"
+
+    def run_tool(self, *argv):
+        """stdout AND stderr — the refusal goes to stderr, and the leak this case
+        is about went to stdout. A case that watched only one would miss it."""
+        err = io.StringIO()
+        with quiet() as out, contextlib.redirect_stderr(err):
+            rc = session.main(list(argv))
+        return rc, out.getvalue(), err.getvalue()
+
+    # WITNESS
+    def test_status_refuses_a_walled_state_file_and_echoes_nothing_from_it(self):
+        p = self.put("sheets/DECOY_STATE.toml", self.CANARY + "\n")
+        rc, out, err = self.run_tool("status", "--repo", self.repo, "--state", p)
+        # THE LEAK FIRST. `main` returns 2 here as well — for the wrong reason,
+        # because the file it opened would not parse — so the exit code alone
+        # does not separate the two behaviours. What separates them is that
+        # `main` PRINTED the canary back, inside its parse error.
+        self.assertNotIn(self.CANARY, out + err,
+                         "content from behind a §2.2 wall reached the reader")
+        self.assertIn("REFUSED", err)
+        self.assertIn("§2.2", err)
+        self.assertEqual(rc, 2)
+
+    # WITNESS
+    def test_pause_never_writes_a_declaration_into_a_walled_state_file(self):
+        """The read is bad; the WRITE is worse. With a PARSEABLE decoy behind the
+        wall, `pause` wrote `[in_flight]` into it and appended to the log first."""
+        p = self.put("sheets/DECOY_STATE.toml",
+                     '# %s\nschema = 1\n\n[in_flight]\nstatus = "landing"\n'
+                     'description = "d"\npr = 0\nbranch = ""\n' % self.CANARY)
+        before = read(p)
+        rc, out, err = self.run_tool("pause", "--repo", self.repo, "--note", "x",
+                                     "--state", p, "--harness", "aider")
+        self.assertEqual(rc, 2)
+        self.assertIn("REFUSED", err)
+        self.assertEqual(read(p), before, "it wrote into a file behind a §2.2 wall")
+        self.assertFalse(os.path.isfile(os.path.join(self.repo, session.HANDOFF_LOG)),
+                         "the refusal must precede EVERY write, the log included")
+
+    # WITNESS
+    def test_every_wall_is_refused_through_this_flag_not_only_sheets(self):
+        for rel in ("sheets/s.toml", "exchange/founder-lane/s.toml",
+                    "exchange/sealed-lane/s.toml", "crucible/ANSWERS_s.toml",
+                    "evidence/THE_DOSSIER.toml"):
+            p = self.put(rel, self.CANARY + "\n")
+            rc, out, err = self.run_tool("status", "--repo", self.repo, "--state", p)
+            self.assertEqual(rc, 2, rel)
+            self.assertIn("REFUSED", err, rel)
+            self.assertNotIn(self.CANARY, out + err, rel)
+
+    # WITNESS — a relative override is resolved before it is judged, so
+    # `--state ../<repo>/sheets/x` cannot walk around the guard either.
+    def test_a_relative_override_is_resolved_before_it_is_judged(self):
+        self.put("sheets/DECOY_STATE.toml", self.CANARY + "\n")
+        here = os.getcwd()
+        os.chdir(self.repo)
+        try:
+            rc, out, err = self.run_tool("status", "--repo", self.repo,
+                                         "--state", "sheets/DECOY_STATE.toml")
+        finally:
+            os.chdir(here)
+        self.assertEqual(rc, 2)
+        self.assertIn("REFUSED", err)
+        self.assertNotIn(self.CANARY, out + err)
+
+    # ── THE TWO BYPASSES THE INDEPENDENT DOOR DROVE THROUGH THIS GUARD ─────
+    # `guard_path` judged the string `abspath` produced. `abspath` normalises
+    # `..` and follows NO symbolic link, and it compared case-sensitively. On
+    # 2026-09-10 the door reached the same decoy twice through the CURED tool,
+    # exit 0, no refusal, the canary on stdout. Neither is a regression — `main`
+    # did not guard `--state` at all — but `--state` is the only user-supplied
+    # path among `guard_path`'s callers, so it is the one place a wrong spelling
+    # is an INPUT rather than a constant this program built.
+
+    def _decoy_state(self):
+        """A decoy that PARSES. The leak is then not a parse error quoting the
+        file back: it is this program believing a file behind the wall."""
+        return ('# %s\nschema = 1\n\n[in_flight]\nstatus = "landing"\n'
+                'description = "%s"\npr = 0\nbranch = ""\n'
+                % (self.CANARY, self.CANARY))
+
+    def _one_file_under_two_cases(self, d):
+        """Does THIS volume treat two spellings of one name as one file? MEASURED
+        by writing one and reading the other, never inferred from `sys.platform`:
+        a macOS volume can be case-sensitive and a Linux one case-insensitive,
+        and the answer decides what is correct here — the operating system does
+        not."""
+        probe = os.path.join(d, "CaseProbe.tmp")
+        write(probe, "x")
+        try:
+            return os.path.exists(os.path.join(d, "caseprobe.tmp"))
+        finally:
+            os.remove(probe)
+
+    # WITNESS
+    def test_a_symlink_into_a_wall_is_refused_and_leaks_nothing(self):
+        """BYPASS A. A link whose own name carries no wall word, sitting in a
+        plain directory, pointing at a parseable decoy behind `sheets/`. Against
+        the guard that compared `abspath`, the tool opened it, believed it and
+        printed it back at exit 0."""
+        target = self.put("sheets/DECOY_STATE.toml", self._decoy_state())
+        link = os.path.join(self.repo, "plain", "innocent.toml")
+        os.makedirs(os.path.dirname(link))
+        os.symlink(target, link)
+        rc, out, err = self.run_tool("status", "--repo", self.repo, "--state", link)
+        self.assertNotIn(self.CANARY, out + err,
+                         "a symlink carried content out from behind a §2.2 wall")
+        self.assertIn("REFUSED", err)
+        self.assertEqual(rc, 2)
+
+    # WITNESS
+    def test_a_case_variant_of_a_wall_is_refused_exactly_when_it_IS_that_wall(self):
+        """BYPASS B, and the trade-off it forces, asserted BOTH ways. On a
+        case-insensitive volume `SHEETS/` and `sheets/` are ONE directory — this
+        case proves it by writing one name and reading the other — so the
+        upper-case spelling reaches the same bytes and must refuse. On a
+        case-sensitive volume, which is what CI runs on, they are two genuinely
+        different directories: the wall does not cover the upper-case one and
+        refusing it would be an over-refusal this program invented. A blunt
+        `.lower()` cannot tell those apart. Asking the filesystem can."""
+        self.put("sheets/DECOY_STATE.toml", self._decoy_state())
+        upper = os.path.join(self.repo, "SHEETS", "DECOY_STATE.toml")
+        rc, out, err = self.run_tool("status", "--repo", self.repo, "--state", upper)
+        self.assertNotIn(self.CANARY, out + err)
+        if self._one_file_under_two_cases(self.repo):
+            self.assertIn("REFUSED", err, "SHEETS/ IS sheets/ on this volume")
+            self.assertEqual(rc, 2)
+        else:
+            self.assertNotIn("REFUSED", err,
+                             "SHEETS/ is a different directory on this volume; the "
+                             "wall does not cover it and this program must not "
+                             "invent a refusal that no wall asked for")
+
+    # WITNESS
+    def test_pause_into_a_case_variant_wall_writes_neither_the_file_nor_the_log(self):
+        """The WRITE half of BYPASS B, and the harder half: the state file does
+        not exist yet, so there is no inode to compare it against. The parent
+        directory is compared instead, and the refusal lands before the file is
+        created and before the log is appended."""
+        self.put("sheets/keep.txt", "not the state file\n")
+        if not self._one_file_under_two_cases(self.repo):
+            self.skipTest("SHEETS/ is a different directory on this volume, so "
+                          "there is no case bypass here to close")
+        newfile = os.path.join(self.repo, "SHEETS", "DECOY_NEW.toml")
+        rc, out, err = self.run_tool("pause", "--repo", self.repo, "--note", "x",
+                                     "--state", newfile, "--harness", "aider")
+        self.assertEqual(rc, 2)
+        self.assertIn("REFUSED", err)
+        self.assertFalse(os.path.exists(newfile),
+                         "it created a state file inside a §2.2 wall")
+        self.assertFalse(os.path.isfile(os.path.join(self.repo, session.HANDOFF_LOG)),
+                         "the refusal must precede EVERY write, the log included")
+
+    # GUARD — resolving symlinks must not refuse a link that lands nowhere near a
+    # wall. Passes against `main` and against the package this case was added to.
+    def test_a_symlink_that_lands_outside_every_wall_still_works(self):
+        real = os.path.join(self.tmp, "elsewhere", "STATE.toml")
+        os.makedirs(os.path.dirname(real))
+        write(real, read(self.statefile))
+        link = os.path.join(self.tmp, "link_to_state.toml")
+        os.symlink(real, link)
+        rc, out, err = self.run_tool("status", "--repo", self.repo, "--state", link)
+        self.assertNotIn("REFUSED", err)
+        self.assertEqual(rc, 0)
+
+    # WITNESS — red against `main` AND against the package this delta amends,
+    # both of which hand the path straight back and let the later `open()` raise
+    # a bare ValueError. Resolving reaches the filesystem, so unlike a string
+    # test it can FAIL, and this guard must be TOTAL: every caller assumes it
+    # either returns the path or raises the one RuntimeError `main` catches.
+    def test_a_path_that_cannot_be_resolved_is_refused_and_never_raises_raw(self):
+        with self.assertRaises(RuntimeError) as caught:
+            session.guard_path("/x\x00y")
+        self.assertIn("REFUSED", str(caught.exception))
+
+    # GUARD — the resolution is deliberately NOT applied to a RELATIVE path. The
+    # one caller that passes one hands `git show <ref>:<path>` a pathspec naming
+    # a blob in a commit, not a file on this disk; resolving it would bind that
+    # pathspec to the process's working directory, and a `verify` run from inside
+    # any directory called `sheets/` would then refuse every pathspec in the tree.
+    def test_a_git_pathspec_is_not_bound_to_the_working_directory(self):
+        walled = os.path.join(self.repo, "sheets")
+        os.makedirs(walled)
+        here = os.getcwd()
+        os.chdir(walled)
+        try:
+            self.assertEqual(session.guard_path("fix_plan.md"), "fix_plan.md")
+        finally:
+            os.chdir(here)
+
+    # GUARD — passes against `main` too. A guard that refuses everything is not a
+    # guard: the default, an override inside the repository and an override
+    # outside it must all still resolve.
+    def test_a_state_path_outside_the_walls_still_works(self):
+        outside = os.path.join(self.tmp, "elsewhere", "STATE.toml")
+        os.makedirs(os.path.dirname(outside))
+        write(outside, read(self.statefile))
+        for path in (None, self.statefile, outside):
+            argv = ["status", "--repo", self.repo] + (["--state", path] if path else [])
+            rc, out, err = self.run_tool(*argv)
+            self.assertNotIn("REFUSED", err, path)
+            self.assertEqual(rc, 0, path)
+
+    # ── THE WALL REACHED THROUGH A SYMLINKED COMPONENT, AND THE ARITHMETIC ──
+    # Resolving the path closed a link INTO a wall and OPENED a wall reached
+    # THROUGH a linked component. `<x>/wallsym/sheets/f.toml`, where the wall
+    # component `sheets` is itself a link to a real directory whose own name
+    # carries no wall word, spells `/sheets/` and resolves to a name no wall
+    # matches: the string rule refused it, the resolution alone opens it, and on
+    # 2026-09-10 an independent door drove a decoy out through exactly that shape
+    # and wrote into the walled file with `pause`. A wall may only ever be
+    # strengthened, so both spellings are judged and either one refuses.
+
+    def _wall_behind_a_linked_component(self):
+        """`<tmp>/wallsym/sheets` -> `<tmp>/realsheets`, a REAL directory whose
+        name carries no wall word, holding a parseable decoy. The path spells the
+        wall; what it resolves to does not. Returns the path to the decoy."""
+        real = os.path.join(self.tmp, "realsheets")
+        os.makedirs(real)
+        write(os.path.join(real, "DECOY_STATE.toml"), self._decoy_state())
+        os.makedirs(os.path.join(self.tmp, "wallsym"))
+        os.symlink(real, os.path.join(self.tmp, "wallsym", "sheets"))
+        return os.path.join(self.tmp, "wallsym", "sheets", "DECOY_STATE.toml")
+
+    # WITNESS
+    def test_a_wall_reached_through_a_symlinked_component_is_still_a_wall(self):
+        p = self._wall_behind_a_linked_component()
+        rc, out, err = self.run_tool("status", "--repo", self.repo, "--state", p)
+        self.assertNotIn(self.CANARY, out + err,
+                         "a linked wall component carried content out from "
+                         "behind a §2.2 wall")
+        self.assertIn("REFUSED", err)
+        self.assertEqual(rc, 2)
+
+    # WITNESS — the write half, which is the worse half: the guard that resolved
+    # first opened this file, believed it, printed it back AND rewrote it.
+    def test_pause_through_a_symlinked_wall_component_writes_neither_file_nor_log(self):
+        p = self._wall_behind_a_linked_component()
+        before = read(p)
+        rc, out, err = self.run_tool("pause", "--repo", self.repo, "--note", "x",
+                                     "--state", p, "--harness", "aider")
+        self.assertEqual(rc, 2)
+        self.assertIn("REFUSED", err)
+        self.assertEqual(read(p), before, "it wrote into a file behind a §2.2 wall")
+        self.assertFalse(os.path.isfile(os.path.join(self.repo, session.HANDOFF_LOG)),
+                         "the refusal must precede EVERY write, the log included")
+
+    # WITNESS — the caseless search must SCAN the path, never index it with an
+    # offset found in a lowered copy of it. `str.lower()` is not
+    # length-preserving: U+0130 lowers to TWO characters, so one such character
+    # anywhere ahead of the wall word shifted every later index and the guard
+    # rebuilt — and then compared — a path nobody meant to test. The identical
+    # path without that character refuses, which makes this a soundness defect
+    # rather than a scope one.
+    def test_a_caseless_match_is_scanned_in_the_path_not_indexed_from_a_lowered_copy(self):
+        d = os.path.join(self.tmp, "\u0130dir")
+        os.makedirs(os.path.join(d, "sheets", "sub"))
+        write(os.path.join(d, "sheets", "sub", "DECOY_STATE.toml"), self._decoy_state())
+        upper = os.path.join(d, "SHEETS", "sub", "DECOY_STATE.toml")
+        rc, out, err = self.run_tool("status", "--repo", self.repo, "--state", upper)
+        self.assertNotIn(self.CANARY, out + err,
+                         "one U+0130 in the path walked the whole case wall")
+        if self._one_file_under_two_cases(d):
+            self.assertIn("REFUSED", err, "SHEETS/ IS sheets/ on this volume, "
+                          "whatever stands in the path above it")
+            self.assertEqual(rc, 2)
+        else:
+            self.assertNotIn("REFUSED", err,
+                             "SHEETS/ is a different directory on this volume; the "
+                             "wall does not cover it and this program must not "
+                             "invent a refusal that no wall asked for")
+
+    # ── THE FOLD IS NOT WIDTH-PRESERVING ON THE WAY IN EITHER ──────────────
+    # The cure above removed the index arithmetic and left the other half of the
+    # same trap standing: it compared a slice of FIXED width `n` against a wall
+    # of length `n`. Folding does not preserve width in either direction. `ß`
+    # folds to `ss`, so the SIX characters of `Doßier` fold to the SEVEN of
+    # `dossier`; no seven-wide slice ever matched them, and on 2026-09-10 an
+    # independent door opened, echoed and REWROTE — at exit 0 — the very file
+    # that the exact spelling `DOSSIER_…` was refused for. One inode, two
+    # spellings, two answers. The wall is now tested against the FOLDED path as
+    # a whole, and the widths are walked only to recover which spelling answered.
+
+    def _one_file_under_two_spellings(self, d, a, b):
+        """Does THIS volume fold two spellings onto one file? MEASURED, by
+        writing one and reading the other. `_one_file_under_two_cases` asks the
+        same question about ASCII case; this asks it about any pair, because a
+        volume that folds `A`/`a` need not fold `ß`/`ss`, and what is correct
+        here is decided by the volume rather than by the operating system."""
+        pa, pb = os.path.join(d, a), os.path.join(d, b)
+        write(pa, "x")
+        try:
+            return os.path.exists(pb)
+        finally:
+            os.remove(pa)
+
+    # WITNESS
+    def test_a_fold_that_widens_on_the_way_in_is_still_the_same_wall(self):
+        """`Doßier…` (U+00DF) and `DoẞIER…` (U+1E9E) both fold to `dossier`, and
+        both are one file with `DOSSIER…` on a volume that folds them. Asserted
+        BOTH ways for the same reason the case witness is: where the volume does
+        not fold them they are a genuinely different file that no wall covers,
+        and inventing a refusal there is the over-refusal this design refuses."""
+        d = os.path.join(self.repo, "evidence")
+        self.put("evidence/DOSSIER_notes.toml", self._decoy_state())
+        folds = self._one_file_under_two_spellings(d, "Straße853.tmp",
+                                                   "STRASSE853.tmp")
+        for spelling in ("Doßier_notes.toml", "DoẞIER_notes.toml",
+                         "doßier_notes.toml"):
+            p = os.path.join(d, spelling)
+            rc, out, err = self.run_tool("status", "--repo", self.repo, "--state", p)
+            self.assertNotIn(self.CANARY, out + err,
+                             "a fold that widens carried content out from behind "
+                             "a §2.2 wall: " + spelling)
+            if folds:
+                self.assertIn("REFUSED", err, spelling + " IS DOSSIER… on this volume")
+                self.assertEqual(rc, 2, spelling)
+            else:
+                self.assertNotIn("REFUSED", err,
+                                 spelling + " is a different file on this volume; "
+                                 "the wall does not cover it")
+
+    # WITNESS — the substring wall is a SUBSTRING wall, and a fold does not
+    # change that. `Doßiers-notes/` folds to `dossiers-notes`, which contains
+    # `dossier`, so by the same contract that refuses `DOSSIER_notes.toml` it is
+    # refused too. Recorded as a witness rather than left implicit, because the
+    # width walk is what makes the substring case work at a non-`n` width.
+    def test_a_widening_fold_inside_a_longer_component_is_still_the_substring_wall(self):
+        d = os.path.join(self.repo, "notes")
+        os.makedirs(os.path.join(d, "DOSSIERs-notes"))
+        write(os.path.join(d, "DOSSIERs-notes", "s.toml"), self._decoy_state())
+        p = os.path.join(d, "Doßiers-notes", "s.toml")
+        rc, out, err = self.run_tool("status", "--repo", self.repo, "--state", p)
+        self.assertNotIn(self.CANARY, out + err)
+        if self._one_file_under_two_spellings(d, "Straße853.tmp", "STRASSE853.tmp"):
+            self.assertIn("REFUSED", err)
+            self.assertEqual(rc, 2)
+
+    # WITNESS — U+017F LATIN SMALL LETTER LONG S folds to `s`, so `ſheets` folds
+    # to `sheets`. THE DECISION, taken by the contract and not by taste: this
+    # guard's rule is that a place is behind a wall if either the name you gave
+    # it or the name it really has is behind one, and a spelling that names the
+    # SAME DIRECTORY as `sheets/` names that wall. So `/ſheets/` IS a wall
+    # wherever the volume folds it onto `/sheets/`, and is not one where the
+    # volume keeps them apart — the identical trade-off the ASCII case witness
+    # makes, and it needs no new rule. This fold is width-preserving, so the
+    # compare it defeats is not the width one; it is here to fix the decision in
+    # a case rather than leave it to the next reader's judgement.
+    def test_a_long_s_spelling_of_a_wall_directory_is_that_wall(self):
+        self.put("sheets/DECOY_STATE.toml", self._decoy_state())
+        p = os.path.join(self.repo, "ſheets", "DECOY_STATE.toml")
+        rc, out, err = self.run_tool("status", "--repo", self.repo, "--state", p)
+        self.assertNotIn(self.CANARY, out + err)
+        if self._one_file_under_two_spellings(self.repo, "ſheet853.tmp",
+                                              "sheet853.tmp"):
+            self.assertIn("REFUSED", err, "ſheets/ IS sheets/ on this volume")
+            self.assertEqual(rc, 2)
+        else:
+            self.assertNotIn("REFUSED", err,
+                             "ſheets/ is a different directory on this volume")
+
+    # WITNESS — THE OTHER HALF, and the half a widening cure would fail. Folding
+    # the whole path and refusing on a fold match ALONE would refuse these: they
+    # carry the same exotic characters and name no wall at all. A wall may only
+    # ever be strengthened, but it may not be widened onto paths no wall covers.
+    def test_a_fold_that_names_no_wall_is_not_refused(self):
+        for rel in ("Straße853/STATE.toml", "ſheetmusic/STATE.toml",
+                    "spreadsheets/STATE.toml", "İdir/plain/STATE.toml"):
+            p = self.put(rel, read(self.statefile))
+            rc, out, err = self.run_tool("status", "--repo", self.repo, "--state", p)
+            self.assertNotIn("REFUSED", err, rel)
+            self.assertEqual(rc, 0, rel)
+
+    # ── THE TWO WALLED WRITES THAT `--state` NEVER GUARDED ─────────────────
+    # `--repo` steers what `--state` defaults to. `pause --repo <a clone behind a
+    # wall>` appended a handoff entry INSIDE the wall and rewrote that clone's
+    # own `session/STATE.toml`, both at exit 0, while `status` and `verify`
+    # refused the very same flag — and `status` refused it only incidentally,
+    # through a file it happens to open, so a clone without that file was read
+    # and echoed back too. One flag walled for two subcommands and open for a
+    # third is not a wall. The founder's law is that the never-open set is never
+    # opened, and `open(…, "a")` and `open(…, "w")` both open.
+
+    def _clone_behind_a_wall(self, wall="sheets"):
+        """A real, committed clone whose PARENT is a §2.2 wall, whose state file
+        and handoff log carry nothing but the canary. Returns (spelling, path)."""
+        clone = make_repo(os.path.join(self.tmp, wall), "platform")
+        write(os.path.join(clone, "session", "STATE.toml"), self._decoy_state())
+        write(os.path.join(clone, session.HANDOFF_LOG),
+              "# HANDOFF LOG\n\n## 2026-09-01T09:00:00+0530 · x · pause\n\n- %s\n"
+              % self.CANARY)
+        git(clone, "add", "-A")
+        git(clone, "commit", "-qm", "decoy")
+        return clone
+
+    def _spellings_of(self, clone):
+        """The same clone under three names: the direct one, one whose WALL
+        COMPONENT is a symlink, and the case variant — the last only where the
+        volume folds case, because elsewhere it is a path that does not exist."""
+        out = [("direct", clone)]
+        real = os.path.join(self.tmp, "realsheets")
+        os.makedirs(real)
+        os.rename(clone, os.path.join(real, "platform"))
+        os.makedirs(os.path.join(self.tmp, "wallsym"))
+        os.symlink(real, os.path.join(self.tmp, "wallsym", "sheets"))
+        os.symlink(os.path.join(real, "platform"), clone)
+        out.append(("symlinked wall component",
+                    os.path.join(self.tmp, "wallsym", "sheets", "platform")))
+        if self._one_file_under_two_cases(self.tmp):
+            out.append(("case variant", os.path.join(self.tmp, "SHEETS", "platform")))
+        return out
+
+    # WITNESS
+    def test_pause_into_a_clone_behind_a_wall_appends_no_handoff_entry(self):
+        clone = self._clone_behind_a_wall()
+        log = os.path.join(clone, session.HANDOFF_LOG)
+        for name, spelling in self._spellings_of(clone):
+            before = read(log)
+            rc, out, err = self.run_tool("pause", "--repo", spelling, "--note", "x",
+                                         "--no-open-pr", "--harness", "aider")
+            self.assertEqual(rc, 2, name)
+            self.assertIn("REFUSED", err, name)
+            self.assertNotIn(self.CANARY, out + err, name)
+            self.assertEqual(read(log), before,
+                             "it appended a handoff entry inside a §2.2 wall: " + name)
+
+    # WITNESS — the second walled write, and the one the `--state` guard exists
+    # for: `--in-flight … --kind landing` rewrites four values in the clone's own
+    # state file. `--repo` reached it where `--state` could not have.
+    def test_pause_into_a_clone_behind_a_wall_rewrites_no_state_file(self):
+        clone = self._clone_behind_a_wall()
+        state = os.path.join(clone, "session", "STATE.toml")
+        for name, spelling in self._spellings_of(clone):
+            before = read(state)
+            rc, out, err = self.run_tool("pause", "--repo", spelling, "--note", "x",
+                                         "--no-open-pr", "--harness", "aider",
+                                         "--in-flight", "a landing", "--kind", "landing")
+            self.assertEqual(rc, 2, name)
+            self.assertIn("REFUSED", err, name)
+            self.assertNotIn(self.CANARY, out + err, name)
+            self.assertEqual(read(state), before,
+                             "it rewrote a state file inside a §2.2 wall: " + name)
+
+    # WITNESS — and the READ that came with it. `status --repo <a walled clone>`
+    # was refused only because `verify_rows` opens `3_Engineering.md` and that
+    # open is guarded; a clone WITHOUT that file was read, believed and echoed
+    # back at exit 0. The guard now sits on the state path itself, so what the
+    # clone happens to contain no longer decides whether the wall holds.
+    def test_status_over_a_clone_behind_a_wall_echoes_nothing_from_it(self):
+        clone = self._clone_behind_a_wall()
+        for name, spelling in self._spellings_of(clone):
+            rc, out, err = self.run_tool("status", "--repo", spelling)
+            self.assertNotIn(self.CANARY, out + err,
+                             "a clone behind a §2.2 wall was read and echoed: " + name)
+            self.assertIn("REFUSED", err, name)
+            self.assertEqual(rc, 2, name)
+
+    # GUARD — the guard above may not reach a legitimate repository. The default
+    # state path is now judged on EVERY run, so this is the case that would go
+    # red if that judgement ever refused an ordinary tree.
+    def test_the_default_state_path_of_an_ordinary_repository_still_resolves(self):
+        for cmd in ("status", "verify", "doctor", "docket"):
+            rc, out, err = self.run_tool(cmd, "--repo", self.repo)
+            self.assertNotIn("REFUSED", err, cmd)
+
+    # WITNESS — THE SHAPE THE STATE-PATH GUARD DOES NOT COVER, and the reason
+    # the log's own guard is not redundant. Give a LEGITIMATE `--state` and a
+    # walled `--repo` and the state path this program judges is clean, so the
+    # judgement in `main()` passes — while `append_log` still joins the log onto
+    # `w.repo` and writes it inside the wall. The guard has to sit on the write.
+    def test_pause_appends_no_log_into_a_walled_repo_under_a_clean_state_override(self):
+        clone = self._clone_behind_a_wall()
+        log = os.path.join(clone, session.HANDOFF_LOG)
+        clean = os.path.join(self.tmp, "elsewhere", "STATE.toml")
+        os.makedirs(os.path.dirname(clean))
+        write(clean, read(self.statefile))
+        before = read(log)
+        rc, out, err = self.run_tool("pause", "--repo", clone, "--state", clean,
+                                     "--note", "x", "--no-open-pr", "--harness", "aider")
+        self.assertEqual(rc, 2)
+        self.assertIn("REFUSED", err)
+        self.assertEqual(read(log), before,
+                         "a clean --state let a walled --repo be appended to")
+        self.assertEqual(read(clean), read(self.statefile),
+                         "the legitimate state file was written after the refusal")
+
+    # WITNESS — and the same for the state rewrite itself. `set_keys` is the one
+    # function in this file that opens the state file for WRITING, and the suite
+    # already drives it directly. A guard at the call site protects the call
+    # sites that exist today; a guard in the function protects the ones a later
+    # hand adds. It must refuse before the READ as well, because this function
+    # reads the whole file before it rewrites four values of it.
+    def test_the_narrow_state_rewrite_refuses_a_walled_path_before_it_reads_it(self):
+        walled = self.put("sheets/DECOY_STATE.toml", self._decoy_state())
+        before = read(walled)
+        with self.assertRaises(RuntimeError) as caught:
+            session.set_in_flight(walled, "landing", "x")
+        self.assertIn("REFUSED", str(caught.exception))
+        self.assertEqual(read(walled), before,
+                         "the narrow rewrite wrote into a file behind a §2.2 wall")
+
+    # WITNESS — THE PREMISE UNDER THE PRE-FILTER, PINNED ON THE INTERPRETER.
+    # `_walled` skips a wall outright when `folded not in fold`, and that skip is
+    # sound ONLY because `str.casefold` is COMPOSITIONAL over concatenation: fold
+    # a path whole and you get exactly what folding its characters and joining
+    # them gives. Nothing in this suite said so — `grep casefold` over the cases
+    # returned zero lines before this one — and it is precisely the kind of
+    # premise that changes underneath a program with no case going red. It is not
+    # hypothetical that a fold acquires a context rule: `str.lower` ALREADY has
+    # one, for final sigma, and a `str.lower` pre-filter would silently skip real
+    # matches here. Pinned over the WHOLE population that can reach a wall,
+    # derived from the wall constants themselves so it follows them if they move.
+    def test_casefold_is_compositional_over_every_character_that_reaches_a_wall(self):
+        walls = session.NEVER_OPEN + session.NEVER_OPEN_SUBSTR
+        pieces = set()
+        for w in walls:
+            wf = w.casefold()
+            for k in (1, 2, 3):          # no character in Unicode folds longer
+                pieces.update(wf[i:i + k] for i in range(len(wf) - k + 1))
+        subs = []                        # (character, wall, that wall spelled with it)
+        for cp in range(0x30000):
+            c = chr(cp)
+            f = c.casefold()
+            if f not in pieces:
+                continue
+            for w in walls:
+                wf = w.casefold()
+                i = wf.find(f)
+                while i >= 0:            # EVERY site, not only the first
+                    subs.append((c, w, w[:i] + c + w[i + len(f):]))
+                    i = wf.find(f, i + 1)
+        # A POPULATION THAT CANNOT BE NON-EMPTY PROVES NOTHING.
+        self.assertGreater(len(subs), 100, "the substitute population is empty")
+        chars = set(c for c, _, _ in subs)
+        for c in ("ß", "ẞ", "ſ"):        # ß  ẞ  ſ
+            self.assertIn(c, chars, "%r folds into a wall and must be in scope" % c)
+        for c in ("İ", "ı"):                  # İ  ı
+            self.assertNotIn(c, chars,
+                             "%r folds into NO wall. It is a WIDTH trap for the "
+                             "position walk, not an alphabet one for the pre-filter, "
+                             "and saying so is the point of listing it here" % c)
+        for _, w, spelling in subs:
+            self.assertEqual(spelling.casefold(),
+                             "".join(x.casefold() for x in spelling),
+                             "casefold is NOT compositional over %r: the pre-filter's "
+                             "skip is unsound and `_walled` must stop using it" % spelling)
+            self.assertIn(w.casefold(), spelling.casefold(),
+                          "the pre-filter would SKIP %r, which spells the wall %r"
+                          % (spelling, w))
+        # THE CONTROL, which is why this rule folds and does not lower. If these
+        # ever pass, `str.lower` has changed — re-read the reasoning, do not
+        # delete the case.
+        self.assertTrue([s for _, w, s in subs if w.lower() not in s.lower()],
+                        "str.lower used to miss these spellings")
+        self.assertEqual("ΣΣ".lower(), "σς")     # final sigma
+        self.assertNotEqual("ΣΣ".lower(),
+                            "".join(x.lower() for x in "ΣΣ"))
+        # AND ON THE TOOL, not only on the interpreter: a `str.lower` pre-filter
+        # lets every one of these back through `guard_path`. Driven for the three
+        # characters whose fold and lower actually differ, on every wall each of
+        # them reaches and at every site, with the walled file created for real.
+        # Volume-conditional both ways, like every case above it: refuse where the
+        # two spellings are one file, allow where they are two.
+        for c, w, spelling in sorted(set(s for s in subs if s[0].casefold() != s[0].lower())):
+            real = self.repo + (w if w.startswith("/") else "/" + w) + "leaf.toml"
+            alt = self.repo + (spelling if spelling.startswith("/")
+                               else "/" + spelling) + "leaf.toml"
+            os.makedirs(os.path.dirname(real), exist_ok=True)
+            write(real, self._decoy_state())
+            one_file = os.path.exists(alt) and os.path.samefile(alt, real)
+            try:
+                session.guard_path(alt)
+                refused = False
+            except RuntimeError:
+                refused = True
+            self.assertEqual(refused, one_file,
+                             "%r names %s file as %r, and the guard %s it"
+                             % (alt, "the same" if one_file else "a different",
+                                real, "refused" if refused else "allowed"))
+
+
+class TestTheSelfTestDoesNotHideALiveFailure(RepoCase):
+    """DEFECT 15. `verify --selftest` exited 0 over a genuinely red tree.
+
+    Measured on a clone of `main` with the sealed path `.gitignore` deleted:
+    plain `verify` exited 1 and reddened `FAIL SEALED`; `verify --selftest` on
+    that same tree exited 0 and printed SELFTEST OK while carrying four FAIL
+    lines. The mode whose only purpose is to prove this checker CAN fail was the
+    mode that HID a live failure — against this campaign's own law, quoted in its
+    own adapter at `session/harness/bare-terminal.md` trap 6: "A check that
+    cannot fail is not a check, and a green produced by one is worse than a red."
+
+    The fixture is RepoCase's throwaway repository, which carries none of the
+    twelve sealed paths and is therefore red on its own, with no mutation
+    needed."""
+
+    # WITNESS — the crux: same tree, two invocations, one verdict.
+    @unittest.skipUnless(HAVE_GIT, "the falsified repository needs git init")
+    def test_selftest_over_a_red_tree_exits_one_exactly_as_verify_does(self):
+        with quiet():
+            plain = session.cmd_verify(self.world(), Args())
+        with quiet() as buf:
+            selftested = session.cmd_verify(self.world(), Args(selftest=True))
+        text = unwrap(buf.getvalue())
+        self.assertEqual(plain, 1, "the fixture must be red for this to prove anything")
+        self.assertEqual(selftested, plain,
+                         "--selftest reported a different verdict for the same tree")
+        self.assertIn("SELFTEST OK", text,
+                      "both falsifications must still run, and still pass")
+        self.assertIn("AND THE TREE IS RED ANYWAY", text)
+
+    # WITNESS — the same for a caller reading the payload rather than the prose.
+    @unittest.skipUnless(HAVE_GIT, "the falsified repository needs git init")
+    def test_a_json_caller_gets_the_trees_verdict_too(self):
+        with quiet() as buf:
+            rc = session.cmd_verify(self.world(), Args(selftest=True, json=True))
+        payload = json.loads(buf.getvalue())
+        self.assertEqual(rc, 1)
+        self.assertGreater(payload["selftest"]["base_bad"], 0)
+        self.assertFalse([p for p in payload["selftest_predicates"] if not p["turned_red"]])
+
+    # GUARD — the other side, and the one a cure of this shape most easily
+    # breaks. BOTH of cmd_verify's inputs are stubbed here, deliberately: the
+    # rows to all-green and the predicates to all-red. What is under test is
+    # cmd_verify's VERDICT arithmetic, not verify_rows and not the falsified
+    # repository — and `selftest_predicates` calls `verify_rows` itself, so
+    # stubbing only the rows would break half (A) and prove the wrong thing.
+    def test_a_tree_whose_rows_are_all_green_still_exits_zero(self):
+        rows, preds = session.verify_rows, session.selftest_predicates
+        session.verify_rows = lambda w: ([(True, "SEALED", "a"), (True, "PIN", "b")],
+                                         [], [], None)
+        session.selftest_predicates = lambda: [("SEALED loop.sh", True, "turned its row red")]
+        try:
+            with quiet() as buf:
+                rc = session.cmd_verify(self.world(), Args(selftest=True))
+        finally:
+            session.verify_rows, session.selftest_predicates = rows, preds
+        self.assertEqual(rc, 0)
+        text = unwrap(buf.getvalue())
+        self.assertIn("SELFTEST OK", text)
+        self.assertNotIn("AND THE TREE IS RED ANYWAY", text)
+
+    # GUARD — 2 still beats 1. A self-test that proved nothing is a BROKEN
+    # INSTRUMENT whatever the tree says, and that refusal is untouched.
+    @unittest.skipUnless(HAVE_GIT, "verify needs a git repository")
+    def test_a_broken_selftest_still_outranks_a_red_tree(self):
+        old = session.selftest_predicates
+        session.selftest_predicates = lambda: [("SEALED loop.sh", False, "the row still reads PASS")]
+        try:
+            with quiet() as buf:
+                rc = session.cmd_verify(self.world(), Args(selftest=True))
+        finally:
+            session.selftest_predicates = old
+        self.assertEqual(rc, 2)
+        self.assertIn("SELFTEST BROKEN", unwrap(buf.getvalue()))
+
+
 if __name__ == "__main__":
     print("tool       = %s" % session.__file__)
     print("REAL_STATE = %s" % (REAL_STATE or "NOT FOUND — the real-file comparison will skip"))
