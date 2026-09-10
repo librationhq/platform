@@ -526,6 +526,10 @@ both still read `python-version: "3.12"`, so the delegation is unspent — and
   you need a sentence that does not exist, that is a fork for him, not a draft
   you may seat.
 - **`exchange/founder-lane/`** (4 files) — his lane.
+- **`exchange/sealed-lane/`** (6 files) — his lane too, on **ruling 6** of
+  `exchange/RULINGS_2026-09-08.md` (Round 5, 2026-09-09): *"RULED: HIS, IN THE
+  §2.2 SENSE. NAME IT, NEVER OPEN IT."* `tools/session.py` carries it in
+  `NEVER_OPEN`.
 - Anything whose name contains **`DOSSIER`**; **`crucible/ANSWERS*`**; any
   **`.env`**.
 - **Never print** a key, a `.env` value, or person-data of any kind.

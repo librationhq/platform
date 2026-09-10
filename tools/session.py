@@ -58,6 +58,7 @@ path (see PARSE_TOML below), no 3.10+ syntax.
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import os
@@ -571,11 +572,107 @@ def sh(args, cwd=None, timeout=60):
     return p.returncode, dec(p.stdout), dec(p.stderr)
 
 
+def _same_file(a, b):
+    """True iff two DIFFERENT spellings name one file. `st_dev`/`st_ino`, so it
+    is exact on a case-insensitive volume and on a case-sensitive one alike and
+    asks nothing about the platform. False when a spelling does not exist, which
+    is the honest answer: there is nothing there to open."""
+    try:
+        return a != b and os.path.samefile(a, b)
+    except (OSError, ValueError):
+        return False
+
+
+def _walled(spelling):
+    """True iff THIS ONE spelling of a path is behind a §2.2 wall — by the exact
+    substring rule, or because a case variant of it names the very same file."""
+    p = spelling.replace("\\", "/")
+    probe = p if p.startswith("/") else "/" + p
+    walls = NEVER_OPEN + NEVER_OPEN_SUBSTR
+    if any(w in probe for w in walls):
+        return True
+    # CASE. `SHEETS/` and `sheets/` are ONE directory on a case-insensitive
+    # volume (proved by inode on this machine) and TWO genuinely different
+    # ones on a case-sensitive volume, which is what CI runs on. Folding the
+    # comparison would refuse paths on Linux that are behind no wall at all
+    # — and would still miss `dossier`, because `DOSSIER` is spelled
+    # upper-case in the constant. So do not fold the wall: put the wall's OWN
+    # spelling back into the path where a caseless match was found, and ask the
+    # filesystem whether that names the same file. Exact on either kind of
+    # volume, over-refuses on neither. The parent directory is asked too, so
+    # a `pause` writing a file that does not exist YET into `SHEETS/` is
+    # refused with the rest.
+    fold = probe.casefold()
+    for w in walls:
+        folded, n = w.casefold(), len(w)
+        # ASK THE WHOLE FOLDED PATH, THEN FIND THE SPELLING THAT ANSWERED. Two
+        # traps live here and the first draft of this loop stepped in both.
+        #   (1) It took the index from `probe.lower().find(...)` and spliced it
+        #       back into `probe` — sound only while folding preserves length,
+        #       and it does not: U+0130 folds to TWO characters, so one such
+        #       character ahead of the wall word shifted every later index and
+        #       built a path nobody meant to test. Never index one string with
+        #       an offset found in another.
+        #   (2) The second draft scanned positions in `probe` itself but still
+        #       compared a slice of FIXED width `n` — and folding does not
+        #       preserve width on the way IN either. `ß` folds to `ss`, so the
+        #       six characters of `Doßier` fold to the seven of `dossier`; no
+        #       7-wide slice ever matched them, and on 2026-09-10 `Doßier…` was
+        #       opened, echoed and rewritten at exit 0 while `DOSSIER…` — THE
+        #       SAME FILE, one inode — was refused. Never assume a fold is
+        #       width-preserving in either direction.
+        # So the wall is tested against the FOLDED path as a whole. That test is
+        # exact and it is the necessary condition: `str.casefold` is
+        # compositional over concatenation (unlike `str.lower`, whose final-sigma
+        # rule is not — measured over U+0000..U+2FFFF on 3.14 and 3.12), so a
+        # slice that folds to the wall implies the wall's fold is in `fold`. When
+        # it is, walk the widths to recover WHICH spelling folded, because the
+        # filesystem question below needs a real substring of `probe` to replace.
+        # Folding never contracts, so `n` is the upper bound and this stays
+        # finite. When it is not, there is nothing to recover and no width can
+        # find one — which is also why the whole-path test goes first: it costs
+        # one fold per path instead of `n` slice-folds per position.
+        if folded not in fold:
+            continue
+        for i in range(len(probe)):
+            for m in range(1, n + 1):
+                if probe[i:i + m].casefold() != folded:
+                    continue
+                alt = probe[:i] + w + probe[i + m:]
+                if (_same_file(probe, alt)
+                        or _same_file(os.path.dirname(probe), os.path.dirname(alt))):
+                    return True
+    return False
+
+
 def guard_path(rel):
     """Refuse to open anything behind a §2.2 wall. Called by every reader."""
-    p = rel.replace("\\", "/")
-    probe = p if p.startswith("/") else "/" + p
-    if any(w in probe for w in NEVER_OPEN) or any(w in probe for w in NEVER_OPEN_SUBSTR):
+    # AN ABSOLUTE PATH IS A PLACE ON DISK, SO RESOLVE IT. `abspath` normalises
+    # `..` but follows no symbolic link, and on 2026-09-10 a link with an
+    # innocent name in a plain directory carried a decoy out from behind
+    # `sheets/` through this guard, exit 0. A RELATIVE path is deliberately NOT
+    # resolved: the one caller that passes one hands `git show <ref>:<path>` a
+    # pathspec naming a blob in a commit, not a file on this disk, and
+    # `realpath` would bind that pathspec to the process's cwd.
+    try:
+        resolved = os.path.realpath(rel) if os.path.isabs(rel) else rel
+    except (OSError, ValueError):
+        # `realpath` reaches the filesystem, so unlike the string test it can
+        # fail — an embedded null byte raises before any wall is compared. A path
+        # this program cannot even resolve is not one it may open, and this guard
+        # must be TOTAL: every caller below assumes it either returns or raises
+        # this one error. Same refusal, same exit 2, never a traceback.
+        raise RuntimeError("REFUSED: %s is behind a wall this program never opens (§2.2)" % rel)
+    # BOTH SPELLINGS, AND REFUSE IF EITHER IS WALLED. Resolving alone is not a
+    # strengthening: it closes a link INTO a wall and OPENS a wall reached
+    # THROUGH a linked component — `<x>/wallsym/sheets/f.toml`, where the wall
+    # component itself is a link, resolves to a name carrying no wall word, and
+    # on 2026-09-10 that path was opened, believed, printed back and written
+    # into where the string test alone had refused it. A union of the two rules
+    # can only be at least as strict as each, which is the only shape a wall may
+    # take: a place is behind a wall if EITHER the name you gave it or the name
+    # it really has is behind one.
+    if _walled(rel) or _walled(resolved):
         raise RuntimeError("REFUSED: %s is behind a wall this program never opens (§2.2)" % rel)
     return rel
 
@@ -1968,7 +2065,35 @@ def cmd_verify(w, args):
                     "report red with nothing else moving. What is named as NOT covered was not "
                     "tested and is not claimed." % len(pred_rows), 78):
                 print(line)
-        return 0
+        # THE SELF-TEST'S VERDICT IS NOT THE TREE'S VERDICT, AND THIS RETURNED 0
+        # FOR BOTH. Measured on a clone of `main` with the sealed path
+        # `.gitignore` deleted: plain `verify` exited 1 and reddened
+        # `FAIL SEALED`; `verify --selftest` on that same tree exited 0 and
+        # printed SELFTEST OK while carrying four FAIL lines. The mode whose only
+        # purpose is to prove this checker CAN fail was the mode that HID a live
+        # failure — "a check that cannot fail is not a check, and a green produced
+        # by one is worse than a red" (session/harness/bare-terminal.md, trap 6),
+        # which is this campaign's own law quoted in its own adapter.
+        #
+        # BOTH FALSIFICATIONS STILL RUN AND STILL OUTRANK THIS. A broken self-test
+        # returns 2 above and never reaches here; that refusal is untouched. What
+        # changes is only that a self-test which PASSES no longer overwrites the
+        # real rows' verdict with its own. `selftest["base_bad"]` is the tally of
+        # red rows taken BEFORE --selftest reddened one on purpose, so it is the
+        # real tree's tally and not this mode's; `bad` is not, and using `bad`
+        # here would red every self-test run by exactly one.
+        real_bad = selftest["base_bad"]
+        if real_bad and not args.json:
+            print("")
+            for line in _wrap(
+                    "AND THE TREE IS RED ANYWAY — %d row%s above %s already failing before "
+                    "--selftest reddened one on purpose. The self-test proved this checker can "
+                    "fail; it says nothing about whether this tree is healthy, and this tree is "
+                    "not. `verify` with no --selftest reports the same %d. EXIT 1."
+                    % (real_bad, "" if real_bad == 1 else "s",
+                       "was" if real_bad == 1 else "were", real_bad), 78):
+                print(line)
+        return 0 if real_bad == 0 else 1
     return 0 if bad == 0 else 1
 
 
@@ -2290,6 +2415,19 @@ def set_keys(path, table, want):
     that dropped comments would destroy the state file's own documentation, and
     that file is mostly documentation. `want` maps key -> the literal TOML text
     to put on the right of the '='. Returns (ok, message)."""
+    # THE STATE FILE IS A PLACE ON DISK TOO, AND THIS IS THE ONLY FUNCTION THAT
+    # OPENS IT FOR WRITING. `--state` is guarded in `main()`, but the DEFAULT
+    # state path is joined onto `--repo`, and `--repo <a clone behind a wall>`
+    # steers it behind one: on 2026-09-10 `pause --repo <x>/sheets/clones/…
+    # --in-flight … --kind landing` REWROTE `session/STATE.toml` inside the wall
+    # at exit 0, and the state file is the very object the `--state` guard exists
+    # to protect. Guarded HERE rather than at the two call sites, so every caller
+    # is covered and no future one can be added without it, and BEFORE the read
+    # as well as the write — a read of a walled file is the disclosure this
+    # program refuses and a write is the founder's law: never open the never-open
+    # set. Same guard, same RuntimeError, same exit 2; it returns the caller's
+    # own string, so a legitimate path is unchanged byte for byte.
+    path = guard_path(path)
     with open(path, "r", encoding="utf-8") as fh:
         lines = fh.read().split("\n")
     start = None
@@ -2343,7 +2481,16 @@ def set_in_flight(path, status, description, pr=0, branch=""):
 
 # The log's own format specification, quoted from its header:
 #   `## <ISO-8601 local> · <harness> · <pause|resume>`
-LOG_TYPES = ("pause", "resume")
+# AND `landing`, WHICH THAT HEADER DOES NOT NAME. `pause` and `resume` are the
+# two types THIS PROGRAM writes; a landing hand writes the third by hand, in a
+# richer format of its own, and eight of them stand in the log today. This reader
+# had no word for any one of them: it split the entries into `pause` and
+# `untyped` and let every landing fall into an unnamed remainder it never
+# mentioned. A type the instrument cannot name is a type it cannot count, and a
+# staleness it cannot count is a staleness it cannot disclose — which is how
+# `resume` came to present a pause with eight landings stacked on top of it under
+# a heading claiming the maximal authority in this program, and say nothing.
+LOG_TYPES = ("pause", "resume", "landing")
 
 # How much of the newest pause entry `resume` prints. An entry is bounded by
 # construction — `pause` writes about a dozen lines plus at most forty porcelain
@@ -2399,7 +2546,16 @@ def handoff_entry(w, harness, kind, tail, pr_line=None):
 
 def append_log(w, entry):
     """Append one entry. Returns (path, wrote, error)."""
-    log = os.path.join(w.repo, HANDOFF_LOG)
+    # A WRITE IS AN OPEN. `read_log` guards its READ of this same file and this
+    # function did not guard its WRITE, so `pause --repo <a clone behind a wall>`
+    # appended a handoff entry INSIDE the wall at exit 0 — by direct spelling, by
+    # symlinked wall component and by case variant — while `status` and `verify`
+    # refused the very same `--repo`. One flag, walled for two subcommands and
+    # open for a third, is not a wall. The founder's law is that the never-open
+    # set is never opened, and `open(..., "a")` opens. Guarded before `makedirs`,
+    # so a walled directory is not created either, and before the header this
+    # function writes on a first append. `cmd_resume` writes through here too.
+    log = guard_path(os.path.join(w.repo, HANDOFF_LOG))
     text = "\n".join(entry) + "\n"
     try:
         os.makedirs(os.path.dirname(log), exist_ok=True)
@@ -2557,6 +2713,36 @@ def cmd_pause(w, args):
     return 0 if wrote else 2
 
 
+def entry_kinds(entries):
+    """`8 landing, 1 resume` — a run of entries counted BY TYPE, in LOG_TYPES
+    order, with every type outside that set NAMED rather than counted silently.
+
+    This is what `landing` in LOG_TYPES buys. Without it this reader can say
+    "8 entries" and never "8 landings", and "eight landings" is the phrase that
+    tells a resuming hand its checkpoint is stale; "eight entries" is not."""
+    counts = {}
+    for e in entries:
+        counts[e["type"]] = counts.get(e["type"], 0) + 1
+    out = ["%d %s" % (counts[k], k) for k in LOG_TYPES if k in counts]
+    out += ["%d of a type this program does not recognise (`%s`)" % (counts[k], k)
+            for k in sorted(k for k in counts if k and k not in LOG_TYPES)]
+    if None in counts:
+        out.append("%d carrying no type field" % counts[None])
+    return ", ".join(out)
+
+
+def hours_since(stamp):
+    """Hours from an entry's own ISO-8601 stamp to NOW, COMPUTED at the moment it
+    is asked — never read off a filename, a header or a neighbouring entry.
+    Returns None when the stamp will not parse, which is reported as unknown and
+    is never guessed to be recent."""
+    try:
+        then = datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S%z")
+    except (ValueError, TypeError):
+        return None
+    return (datetime.datetime.now(datetime.timezone.utc) - then).total_seconds() / 3600.0
+
+
 def resume_log_view(w):
     """(lines, payload) — the newest PAUSE entry, verbatim, and what came after.
 
@@ -2566,7 +2752,8 @@ def resume_log_view(w):
     picking it up."""
     log = read_log(w)
     payload = {"path": log["path"], "exists": log["exists"], "error": log["error"],
-               "entries": len(log["entries"]), "newest_pause": None, "since": []}
+               "entries": len(log["entries"]), "newest_pause": None, "since": [],
+               "stale": None}
     if not log["exists"]:
         return ([("NO HANDOFF LOG AT %s." % log["path"]),
                  "NO PAUSE HAS EVER BEEN RECORDED IN THIS TREE. There is nothing here that says "
@@ -2593,7 +2780,46 @@ def resume_log_view(w):
                                "body": "\n".join(entry["lines"]).strip("\n")}
     payload["since"] = [e["header"] for e in after]
 
+    # STALENESS IS MEASURED HERE AND DISCLOSED BELOW, BEFORE THE ENTRY ITSELF.
+    # `resume` refuses LOUDLY when a checkpoint is ABSENT and used to say nothing
+    # whatever when it was STALE — and a stale checkpoint under a heading that
+    # calls itself "the one thing in this program nobody can re-derive from the
+    # tree" is worse than no checkpoint, because absence sends a hand looking and
+    # staleness sends it acting. Measured on `main` at 2961a1f: the newest `pause`
+    # was dated 2026-09-07, EIGHT LANDINGS and about ninety hours behind the
+    # newest entry, and its own prose read "Nothing is half-made." The count of
+    # entries since was printed — at the BOTTOM, under twenty-four lines of the
+    # stale note — and the elapsed time was printed NOWHERE.
+    #
+    # WHAT IS SHOWN DOES NOT CHANGE, DELIBERATELY. This still selects the newest
+    # `pause`, because that is what the heading promises and a heading whose
+    # subject silently changes is the same defect wearing the opposite costume.
+    # What changes is that the reader is told, first, what it is looking at.
+    age = hours_since(entry["stamp"])
+    payload["stale"] = {"is_newest": not after, "entries_since": len(after),
+                        "kinds_since": entry_kinds(after) or None,
+                        "hours_since": age, "stamp": entry["stamp"],
+                        "newest_entry": log["entries"][-1]["header"]}
+
     lines = []
+    if after:
+        if age is None:
+            elapsed = ("an unknown amount of time has passed since its own timestamp `%s`, "
+                       "which this program could not parse and will not guess at" % entry["stamp"])
+        elif age < 0:
+            elapsed = ("its own timestamp is %.1f hours in the FUTURE of this machine's clock, "
+                       "so no elapsed time can be stated" % -age)
+        else:
+            elapsed = ("%.1f hours have passed since its own timestamp%s"
+                       % (age, "" if age < 48 else " (%.1f days)" % (age / 24.0)))
+        lines += _wrap(
+            "STALE — WHAT FOLLOWS IS NOT THE NEWEST ENTRY IN THIS LOG. %d entr%s (%s) %s been "
+            "recorded after it, and %s. The newest entry is `%s`. Read that one whole before "
+            "you act on anything below — this is a pause, not the last thing that happened."
+            % (len(after), "y" if len(after) == 1 else "ies", entry_kinds(after),
+               "has" if len(after) == 1 else "have", elapsed,
+               log["entries"][-1]["header"][3:].strip()), 74)
+        lines.append("")
     if not pauses:
         lines.append("NO ENTRY IN %s IS MARKED `pause`. What follows is the NEWEST ENTRY of any "
                      "kind, printed because it is the only thing there is — do not read it as a "
@@ -2835,10 +3061,31 @@ def main(argv=None):
     # None, not a path: World.work resolves the chain (evidence/ first) itself.
     # Passing a value here would short-circuit that.
     work = os.path.abspath(os.path.expanduser(args.work)) if getattr(args, "work", None) else None
-    state = (os.path.abspath(os.path.expanduser(args.state)) if args.state
-             else os.path.join(repo, "session", "STATE.toml"))
-    w = World(repo, work, state, harness=args.harness)
     try:
+        # --state IS A READ, AND ON `pause` A WRITE, AND IT WAS THE ONE PATH INTO
+        # THIS PROGRAM THAT NO GUARD SAW. `guard_path`'s own docstring says
+        # "Called by every reader"; it was not called here, so
+        # `--state sheets/<file>` OPENED a file behind a §2.2 wall, echoed its
+        # contents back to stdout inside a parse error, and would have written a
+        # declaration into it on `pause`. Reproduced with a decoy on 2026-09-10.
+        # Guarded HERE, before the World exists, so the refusal precedes the open
+        # rather than following it; the RuntimeError it raises is the same one
+        # every other wall refusal in this file raises, caught below, exit 2.
+        # BOTH SPELLINGS OF THE STATE PATH ARE GUARDED, NOT ONLY THE OVERRIDE.
+        # The sentence that stood here said the default "cannot be steered behind
+        # a wall" and called the clone that could trip it hypothetical. It is not
+        # hypothetical: `--repo <x>/sheets/clones/platform` steers the default
+        # straight behind a wall, and on 2026-09-10 `pause --repo <a walled clone>
+        # --in-flight ... --kind landing` REWROTE that clone's `session/STATE.toml`
+        # at exit 0, while `status --repo` the same clone READ it and echoed a
+        # decoy back on stdout. The state file is the object this guard exists to
+        # protect and the flag that names it does not change that. Guarding the
+        # default costs a legitimate run nothing — `guard_path` returns the
+        # caller's own string object — and it puts the refusal before EVERY read
+        # and EVERY write of the state file, under whichever flag it was named.
+        state = guard_path(os.path.abspath(os.path.expanduser(args.state)) if args.state
+                           else os.path.join(repo, "session", "STATE.toml"))
+        w = World(repo, work, state, harness=args.harness)
         return args.fn(w, args)
     except BrokenPipeError:
         return 0

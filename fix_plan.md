@@ -16,6 +16,100 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-11 · THE INSTRUMENT LEARNS THE LANDING TYPE, THE WALL HOLDS AT
+> EVERY GUARDED OPENING, THE SELF-TEST CAN FAIL AGAIN, AND TWO DOCUMENTS SAY
+> WHAT THEY MEANT.** 4 tracked files are rewritten (`START_HERE.md`,
+> `exchange/THE_HANDOFF.md`, `packages/spine/tests/test_session_tool.py`,
+> `tools/session.py`; staged bytes `START_HERE.md` `a1db347c82c67872`,
+> `exchange/THE_HANDOFF.md` `a4b31ff3b9c17107`,
+> `packages/spine/tests/test_session_tool.py` `ade0af585421f6be`,
+> `tools/session.py` `2019d45a46083935`; on `main` at `2961a1f`; land message
+> `b6d896c6961d8b52`), `session/HANDOFF_LOG.md` gains an entry and this banner
+> is appended — **6 paths in all.** In the rewritten files: 13 hunks, 1080
+> lines added, 15 removed. `packages/spine/tests/test_session_tool.py` goes
+> from 116 to 156 witnesses. No sealed path is touched: the fill checks the
+> package against all 12 entries of `tools/session.py`'s own `SEALED`, and the
+> window checks again.
+>
+> **WHY THESE FIVE.** The founder ordered the architecture verified by trying
+> to break it rather than by re-reading its report. The campaign that answered
+> him derived the canon's promises and drove them on bare machines and in a
+> second harness. This lands the cures that touch no sealed path and collide
+> with no ruling of his: the four defects named below, and the stale
+> checkpoint its continuity finding named separately. Everything else it found
+> is left alone here and recorded in the campaign's own report, which rides a
+> later landing — including the questions that are his to rule: the boot
+> ritual that routes a cold hand out of the repository, the gstack preflight
+> that depends on a harness's own directory, and the role that no code
+> enforces.
+>
+> **THE CHECKPOINT NO LONGER SPEAKS WITH STALE AUTHORITY.**
+> `tools/session.py`'s `LOG_TYPES` read `pause`, `resume` and now reads
+> `pause`, `resume`, `landing`. The log on `main` carries 8 entries of the one
+> type it did not name, `landing`, and 1 of a type it did, `pause`, so
+> `resume` printed the pause of 2026-09-07T01:54:44+0530 under the heading
+> *"WHERE THE PEN WENT DOWN … the one thing in this program nobody can
+> re-derive from the tree"* with 8 entries recorded after it. It refused
+> loudly when a checkpoint was absent and said nothing when one was stale. It
+> now states the staleness **above** the entry, in numbers it derives at run
+> time: how many entries followed, of what type, and how long ago the entry it
+> is showing was written. Which entry it selects is deliberately unchanged;
+> the defect was silence, not selection.
+>
+> **THE WALL HOLDS WHERE THE INSTRUMENT DECLARES IT.** `session.py --state
+> <path>` read a never-open path, echoed bytes of it in a parse error and
+> would have written to it on `pause`, while the module's own docstring said
+> the guard is called by every reader; and three more openings sat outside the
+> guard — the state file at its default path, the log that `pause` and
+> `resume` append to, and `status` on a repository that lacks its engineering
+> file. Every opening that goes through the guard now passes it first — 11
+> call sites — and a walled path exits 2 naming §2.2, with no content printed.
+> Not guarded, by the maker's own account: the repository root given as
+> `--repo` and the directory given as `--work` are not themselves tested
+> against the wall, a hard link into a wall is still read and echoed at exit 0
+> (the inode is the wall's), and a case-varying leaf that does not yet exist
+> is allowed. The wall is tested on the case-folded whole path, so a symlinked
+> wall component, a case variant, a spelling that folds to a wall (`Doßier`)
+> and a spelling whose fold changes width (`İ`) refuse wherever the filesystem
+> treats them as the wall; the `.env` rule is a substring rule and refuses
+> `.envrc`, `.env.example` and any name containing `.env`, by `main`'s own
+> constant. A lawful state file, in the repository or outside it, is
+> unaffected. Across eight legitimate spellings and twelve subcommands, the
+> eight subcommands this landing does not change behave byte-for-byte as on
+> `main`; the 32 runs that differ are exactly the four subcommands this
+> landing changes.
+>
+> **A CHECK THAT COULD NOT FAIL CAN FAIL AGAIN.** `verify --selftest` exited 0
+> and printed its own success over a tree whose real rows were red — the one
+> mode whose purpose is to prove the checker can fail was the mode that hid a
+> live failure. Both falsifications still run and the broken-instrument exit
+> is untouched; the command now carries the real tree's verdict as well as its
+> own. `session/harness/bare-terminal.md` states the law it broke: *"A check
+> that cannot fail is not a check."*
+>
+> **TWO DOCUMENTS NOW SAY WHAT THEY MEANT.** `START_HERE.md` step 1 told a
+> stranger to run `tail -40 session/HANDOFF_LOG.md`; the log is 312 lines and
+> the newest entry's header sits at line 266, so that entry runs 47 lines and
+> the prescribed command began 7 lines BELOW its header — no header, no
+> timestamp and no commit, and it rots further with every entry. It is
+> replaced by a command that prints the newest entry whole and does not rot as
+> the log grows. And `exchange/THE_HANDOFF.md` §2.2, the list a stranger is
+> told to read for the walls, named the sealed lane 0 times while
+> `tools/session.py` and the founder's ruling 6 of 2026-09-08 both carry it;
+> §2.2 now names it, 1 time, in the section's own form and with nothing else
+> in it reworded or reordered.
+>
+> **WHAT THIS DOES NOT CLAIM.** It does not close the cross-machine gap: a
+> pause still commits nothing, and a resume on another machine is still exact
+> only as of the last landing, which `fix_plan.md` discloses. It does not
+> touch the self-source hole, the report-only role, the boot ritual or the
+> gstack preflight. It proves nothing about any harness the campaign did not
+> drive: Cursor (driven on this machine on 2026-09-08 by an earlier session,
+> as `exchange/THE_HANDOFF.md` §6 records, and not re-driven by this
+> campaign), Windsurf and every cloud runner; the record of what was and was
+> not driven lands with the campaign's own reports, not with this banner.
+
+
 > **⟢ 2026-09-10 · RULING 5 AMENDED BY SUBSTITUTION — THE DOOR IDENTITY STANDS
 > IN FOR HIS PRESENCE; THE RECORD OF HIS RULINGS OF 2026-09-08, 2026-09-09 AND
 > 2026-09-10 LANDS; EVERY OPEN RESTATEMENT POINTS AT THE AMENDMENT.** One
