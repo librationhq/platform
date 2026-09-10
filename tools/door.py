@@ -57,10 +57,16 @@ WHY THESE FLAGS, AND NOT OTHERS. Each one closes a documented trap:
 It builds the door's brief the way §4.10 says a door must be briefed — the tip
 it was scoped against, the six checks of §4.7 read from the canon AT RUN TIME so
 the rubric cannot drift from the file that defines it, the whole diff, and an
-order to end with one line. It writes the brief to `--out` BEFORE the call and
-the report AFTER, so a run that dies mid-stream leaves what it had (§4.10's
-checkpoint rule). The report alone — never the brief, never the diff — goes to
-`--report`, which is what the workflow posts as the review body.
+order to end with one line. THE ONE EXCEPTION TO "THE WHOLE DIFF" is
+MANIFEST_PREFIXES: a changed path under one of them is MANIFESTED — one line
+carrying its status, its byte size and the sha256 of its blob, and a deletion
+carries `deleted` and no size or digest — and its bytes never enter the brief,
+because a gate capture is test-runner output that a judge with no tools cannot
+verify against anything and 1.9 MB of them would only trip the cap. It writes the
+brief to `--out` BEFORE the call and the report AFTER, so a run that dies
+mid-stream leaves what it had (§4.10's checkpoint rule). The report alone —
+never the brief, never the diff — goes to `--report`, which is what the workflow
+posts as the review body.
 
 THE EXIT CODE IS THE VERDICT, AND ONLY THE MODEL'S LAST LINE CAN SET 0 OR 1.
 `RECORDS SAFE` on the last line exits 0. `RECORDS REFUSED` on the last line
@@ -90,6 +96,7 @@ fixed.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -122,6 +129,13 @@ COULD_NOT_JUDGE = 2
 # of this comment carried a false count each — "~120 KB" for the largest, then
 # "four" over the cap — and a code door measured both.
 MAX_DIFF_BYTES = 800_000
+# MANIFESTED, NEVER INLINED. Gate captures are pure evidence — tens of kilobytes
+# of test-runner output each, which a judge with no tools can verify against
+# nothing — and the proof's evidence landing carries 1,888,315 bytes of them in 35
+# files, over twice the cap above, so inlining them would make that landing
+# unmergeable under a protection that requires this door's APPROVE. A path under
+# one of these prefixes is listed with its size and digest instead of its bytes.
+MANIFEST_PREFIXES = ("evidence/captures/",)
 # The harness's own exit status for "you have hit a usage limit" in `-p`. It is
 # not a verdict and it is not a defect in the landing: the founder's window will
 # reset. Documented at https://code.claude.com/docs/en/errors.
@@ -142,6 +156,18 @@ def git(root: str, *args: str) -> str:
     if p.returncode != 0:
         raise CouldNotJudge("git %s failed (exit %d): %s"
                             % (" ".join(args[:2]), p.returncode, p.stderr.strip()[:300]))
+    return p.stdout
+
+
+def blob_bytes(root: str, rev: str, path: str) -> bytes:
+    """`rev:path` as BYTES. `git()` decodes its output; a manifested digest must
+    be over what git stores, not over a decoding of it."""
+    p = subprocess.run(["git", "-C", root, "show", "%s:%s" % (rev, path)],
+                       capture_output=True)
+    if p.returncode != 0:
+        raise CouldNotJudge("git show %s:%s failed (exit %d): %s"
+                            % (rev[:7], path, p.returncode,
+                               p.stderr.decode("utf-8", "replace").strip()[:300]))
     return p.stdout
 
 
@@ -190,8 +216,33 @@ def build_brief(root: str, base: str, head: str, pr_body: str = "") -> tuple[str
         if not commit_exists(root, sha):
             raise CouldNotJudge("%s %s is not a commit in this checkout" % (name, sha))
     diff_range, log_range = f"{base}...{head}", f"{base}..{head}"
-    paths = git(root, "diff", "--name-status", diff_range)
-    diff = git(root, "diff", diff_range)
+    # `-c core.quotePath=false` ON THIS CALL ALONE: git C-quotes a non-ASCII path
+    # by default (`"evidence/captures/land-capture-\303\251.txt"`), which the
+    # pathspec below still excludes from the diff but `startswith` no longer
+    # matches — the path would fall out of both halves and be judged by neither.
+    paths = git(root, "-c", "core.quotePath=false", "diff", "--name-status", diff_range)
+    manifest = []
+    for line in paths.splitlines():
+        # `<status>\t<path>`, except a rename, which is `R<score>\t<old>\t<new>`:
+        # the path that exists at head is the LAST field and the status is the
+        # letter, never the similarity score.
+        field = line.split("\t")
+        if len(field) < 2:
+            continue
+        status, path = (field[0][0], field[-1]) if len(field) > 2 else (field[0], field[1])
+        if not any(path.startswith(pre) for pre in MANIFEST_PREFIXES):
+            continue
+        if status.startswith("D"):        # nothing at head to size or digest
+            manifest.append("%s\t%s\tdeleted" % (status, path))
+            continue
+        manifest.append("%s\t%s\t%s bytes\tsha256 %s"
+                        % (status, path,
+                           git(root, "cat-file", "-s", "%s:%s" % (head, path)).strip(),
+                           hashlib.sha256(blob_bytes(root, head, path)).hexdigest()))
+    # THE CAP IS ON THE INLINED DIFF ALONE. Every manifested path's bytes are
+    # excluded here, so they cannot spend the budget they would never be judged on.
+    diff = git(root, "diff", diff_range, "--", ".",
+               *(":(exclude)%s" % pre for pre in MANIFEST_PREFIXES))
     size = len(diff.encode())
     if size > MAX_DIFF_BYTES:
         raise CouldNotJudge("the diff is %s bytes, over the %s-byte cap this door can "
@@ -199,6 +250,7 @@ def build_brief(root: str, base: str, head: str, pr_body: str = "") -> tuple[str
                             % (f"{size:,}", f"{MAX_DIFF_BYTES:,}"))
     log = git(root, "log", "--format=%H%n%B", log_range)
     rng = diff_range
+    prefixes = ", ".join("`%s`" % pre for pre in MANIFEST_PREFIXES)
     system = (
         "You are the INDEPENDENT RECORDS DOOR for the Libration platform campaign. "
         "You built nothing here; you verify and you attack. A maker cannot audit its "
@@ -218,13 +270,17 @@ def build_brief(root: str, base: str, head: str, pr_body: str = "") -> tuple[str
     )
     user = (
         f"THE TIP THIS WAS SCOPED AGAINST: base {base}, head {head}. The diff below is "
-        f"`git diff {rng}` in full; if it is not, refuse.\n\n"
+        f"`git diff {rng}` in full for every path outside the manifested prefixes "
+        f"({prefixes}); if it is not, refuse.\n\n"
         f"YOUR MANDATE, read from exchange/THE_HANDOFF.md §4.7 at head:\n\n{rubric(root)}\n\n"
         "Run all six. For check 6 (the capture) you have no capture in CI: say so and "
         "mark it NOT AVAILABLE, not failed. For check 2 (doored bytes), compare against "
         "any sha a carried door report states; if none is stated, say NOT ESTABLISHED.\n\n"
         f"PATHS CHANGED (git diff --name-status):\n{paths}\n"
-        f"COMMIT(S) IN THE RANGE (sha then full message):\n{log}\n"
+        + (f"MANIFESTED EVIDENCE ({len(manifest)} path(s); their bytes are not in this "
+           "brief — judge their names, count and digests against the banner, the README "
+           "and the commit message):\n" + "\n".join(manifest) + "\n\n" if manifest else "")
+        + f"COMMIT(S) IN THE RANGE (sha then full message):\n{log}\n"
         + (f"PULL REQUEST BODY:\n{pr_body}\n\n" if pr_body else "")
         + "THE DIFF:\n```diff\n" + diff + "\n```\n\n"
         "OUTPUT: work check by check, numbered. Each ground as: file, the exact "
@@ -396,8 +452,12 @@ def main(argv=None) -> int:
     try:
         pr_body = open(a.pr_body_file, encoding="utf-8").read() if a.pr_body_file else ""
         system, user = build_brief(root, a.base, a.head, pr_body)
+        # READ BACK OUT OF THE BRIEF THAT WAS WRITTEN, not counted a second time:
+        # the header cannot then claim a manifest the user turn does not carry.
+        n = re.search(r"^MANIFESTED EVIDENCE \((\d+) ", user, re.M)
         write(a.out, head_line
-              + f"_model: {a.model}; effort: {a.effort}; brief written before the call, per §4.10_\n\n"
+              + f"_model: {a.model}; effort: {a.effort}; brief written before the call, "
+                f"per §4.10; manifested: {n.group(1) if n else 0}_\n\n"
               "## THE BRIEF\n\n### system\n\n" + system + "\n\n### user\n\n" + user + "\n")
         wrote["transcript"] = True
         print(f"-- brief written to {a.out} ({len(user.encode()):,} bytes of user turn)")

@@ -34,6 +34,17 @@ unreadable rubric file, the timeout, a non-4 non-zero exit, unparseable JSON, a
 non-object JSON and a non-string `result` are not driven here, and that is said
 rather than claimed.
 
+THE MANIFEST IS THE SIXTH THING IT DECIDES. `MANIFEST_PREFIXES` splits the
+changed paths in two: everything outside them is inlined as before, and a path
+under one of them is MANIFESTED — status, path, byte size and sha256 — with its
+bytes excluded from the diff entirely, so 1.9 MB of gate captures no longer
+spends a cap that a judge would never have judged them on. None of that shows in
+a verdict either: a mutant that inlined the captures anyway, or manifested a
+rename at its old path, or counted a digest over a decoded string, returns SAFE
+from a cooperative harness. So the split is witnessed against a real two-commit
+repository built per test, with the size and the digest computed here, from the
+bytes, and never read out of the brief being judged.
+
 The range handed to `git log` has its own witness: `A...B` is the symmetric
 difference for `log` and the merge-base diff for `diff`, so a three-commit
 repository where the base branch moved after the branch point tells the two
@@ -41,6 +52,7 @@ spellings apart — a mutant that hands `log` the diff's range lists a foreign
 landing in the brief and fails here.
 """
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -93,6 +105,63 @@ def _throwaway_repo(tmp, extra_bytes=0):
     _git(repo, "commit", "-q", "-m", "head: one file")
     head = _git(repo, "rev-parse", "HEAD")
     return repo, base, head
+
+
+CAPTURES = "evidence/captures/"
+
+
+def _manifest_repo(tmp, base_files=(), head_files=(), removed=()):
+    """A two-commit repository for the manifest witnesses.
+
+    `base_files` and `head_files` are `(repository-relative path, str or bytes)`
+    pairs written at the base commit and at the head commit; `removed` are paths
+    the head deletes. The §4.7 stand-in and `a.md` are always present and `a.md`
+    always changes at head, so every case carries one ordinary inlined hunk.
+    """
+    repo = os.path.join(tmp, "m")
+    os.makedirs(repo)
+    _git(tmp, "init", "-q", repo)
+    _git(repo, "config", "user.email", "door@example.edu")
+    _git(repo, "config", "user.name", "door")
+    # Both pinned against the machine this runs on: a global `core.autocrlf`
+    # would rewrite the bytes git stores and break the digest computed below,
+    # and a global `diff.renames=false` would hide the rename case entirely.
+    _git(repo, "config", "core.autocrlf", "false")
+    _git(repo, "config", "diff.renames", "true")
+
+    def put(rel, content):
+        full = os.path.join(repo, rel)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "wb") as fh:
+            fh.write(content if isinstance(content, bytes) else content.encode())
+
+    put("exchange/THE_HANDOFF.md",
+        "### 4.7 What a records door checks\n\n1. **Shape** — stand-in.\n\n### 4.8 next\n")
+    put("a.md", "base\n")
+    for rel, content in base_files:
+        put(rel, content)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "base")
+    base = _git(repo, "rev-parse", "HEAD")
+    put("a.md", "changed\n")
+    for rel, content in head_files:
+        put(rel, content)
+    for rel in removed:
+        os.remove(os.path.join(repo, rel))
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "head")
+    return repo, base, _git(repo, "rev-parse", "HEAD")
+
+
+def _manifest_block(user):
+    """The MANIFESTED EVIDENCE section of a user turn, or "" when it is absent.
+
+    Bounded at both ends so that an assertion about the manifest cannot be
+    satisfied by PATHS CHANGED, which lists the same paths one section above.
+    """
+    if "MANIFESTED EVIDENCE" not in user:
+        return ""
+    return user.split("MANIFESTED EVIDENCE", 1)[1].split("COMMIT(S) IN THE RANGE", 1)[0]
 
 
 def _clean_env():
@@ -582,6 +651,167 @@ class EveryDrivenFailurePathExitsTwoWithAReport(unittest.TestCase):
             self.assertIn(f"_model: {door.MODEL_DEFAULT}; effort: {door.EFFORT_DEFAULT};",
                           header,
                           "Actions exports an unset variable as '', which must read as unset")
+
+
+class ManifestedEvidenceIsListedNeverInlined(unittest.TestCase):
+    """`MANIFEST_PREFIXES`: what is listed, what is still inlined, what the cap
+    counts, and what the transcript header says was manifested."""
+
+    def setUp(self):
+        self.door = _load()
+
+    def test_a_capture_is_manifested_while_an_ordinary_file_is_inlined(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            body = "GATE CAPTURE BYTES NO TOOLLESS JUDGE CAN VERIFY\n" * 40
+            repo, base, head = _manifest_repo(
+                tmp, base_files=[(CAPTURES + "first.txt", "first\n")],
+                head_files=[(CAPTURES + "second.txt", body)])
+            _system, user = self.door.build_brief(repo, base, head)
+            self.assertIn("+changed", user, "the ordinary file's hunk is still inlined")
+            self.assertNotIn("GATE CAPTURE BYTES", user,
+                             "a manifested path's bytes never enter the brief")
+            self.assertIn(CAPTURES + "second.txt", _manifest_block(user))
+
+    def test_the_manifest_carries_the_exact_size_and_digest_once(self):
+        # Both computed HERE, from the bytes, never read back out of the brief.
+        #
+        # THE BODY IS DELIBERATELY NOT ASCII-WITH-LF. On such a body
+        # `git(...).encode()` and `blob_bytes(...)` are the same bytes, so a
+        # digest taken over DECODED TEXT passes and the docstring's claim that it
+        # must not be is unwitnessed — a code door measured that gap on 2026-09-10.
+        # CRLF makes the two lengths differ (a decoded digest would print the
+        # cat-file size beside a digest over fewer bytes, an internally
+        # inconsistent line) and the 0xff makes decoding fail outright.
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = b"gate capture\r\nsecond line\r\n\xff\r\n" + b"capture line\r\n" * 97
+            # The fixture's own witness, so it cannot silently stop discriminating:
+            self.assertIn(b"\r\n", raw, "text mode would translate these to \\n")
+            self.assertRaises(UnicodeDecodeError, raw.decode, "utf-8")
+            repo, base, head = _manifest_repo(
+                tmp, head_files=[(CAPTURES + "second.txt", raw)])
+            _system, user = self.door.build_brief(repo, base, head)
+            block = _manifest_block(user)
+            self.assertIn("(1 path(s)", block)
+            self.assertEqual(block.count(CAPTURES + "second.txt"), 1,
+                             "manifested once, not once per prefix")
+            self.assertIn("A\t%s\t%d bytes" % (CAPTURES + "second.txt", len(raw)), block)
+            self.assertIn("sha256 " + hashlib.sha256(raw).hexdigest(), block)
+
+    def test_a_capture_over_the_cap_on_its_own_does_not_trip_it(self):
+        # 800,001 bytes of evidence in one file. Before the manifest this was
+        # exit 2 — "it needs a door with a human hand" — and under a protection
+        # that requires this door's APPROVE, a landing that could never merge.
+        with tempfile.TemporaryDirectory() as tmp:
+            big = "c" * (self.door.MAX_DIFF_BYTES + 1)
+            repo, base, head = _manifest_repo(
+                tmp, head_files=[(CAPTURES + "big.txt", big)])
+            _system, user = self.door.build_brief(repo, base, head)   # no raise
+            self.assertIn("%d bytes" % (self.door.MAX_DIFF_BYTES + 1),
+                          _manifest_block(user))
+            self.assertNotIn("c" * 200, user, "and not one of those bytes is inlined")
+            self.assertLess(len(user.encode()), self.door.MAX_DIFF_BYTES)
+
+    def test_a_non_manifested_change_over_the_cap_still_could_not_judge(self):
+        # The cap is not weakened, only re-aimed: outside the prefixes it stands.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, base, head = _manifest_repo(
+                tmp, head_files=[("notes/big.md", "b" * (self.door.MAX_DIFF_BYTES + 1))])
+            with self.assertRaises(self.door.CouldNotJudge) as caught:
+                self.door.build_brief(repo, base, head)
+            reason = str(caught.exception)
+            self.assertIn("over the %s-byte cap" % f"{self.door.MAX_DIFF_BYTES:,}", reason)
+            self.assertIn("a door with a human hand", reason)
+
+    def test_a_deleted_capture_is_manifested_as_deleted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, base, head = _manifest_repo(
+                tmp, base_files=[(CAPTURES + "gone.txt", "was here\n")],
+                removed=[CAPTURES + "gone.txt"])
+            _system, user = self.door.build_brief(repo, base, head)
+            block = _manifest_block(user)
+            self.assertIn("D\t%sgone.txt\tdeleted" % CAPTURES, block)
+            self.assertNotIn("sha256", block, "there is nothing at head to size or digest")
+
+    def test_a_path_outside_the_prefixes_is_never_manifested(self):
+        # `evidence/` and a bare `captures/` are near misses; the prefix is the
+        # whole `evidence/captures/`, and both near misses stay inlined.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, base, head = _manifest_repo(
+                tmp, head_files=[(CAPTURES + "in.txt", "in\n"),
+                                 ("evidence/near-miss.txt", "OUTSIDE ONE\n"),
+                                 ("captures/near-miss.txt", "OUTSIDE TWO\n")])
+            _system, user = self.door.build_brief(repo, base, head)
+            block = _manifest_block(user)
+            self.assertIn("(1 path(s)", block)
+            self.assertIn(CAPTURES + "in.txt", block)
+            self.assertNotIn("near-miss", block)
+            self.assertIn("+OUTSIDE ONE", user, "and their bytes are still inlined")
+            self.assertIn("+OUTSIDE TWO", user)
+
+    def test_a_rename_into_the_prefix_is_manifested_at_its_new_path(self):
+        # `--name-status` prints `R<score>\t<old>\t<new>`. The score is not a
+        # status and the old path is not the one that exists at head, so a naive
+        # two-field split manifests "R100" at a path `git cat-file` cannot size.
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = ("renamed capture body\n" * 30).encode()
+            repo, base, head = _manifest_repo(
+                tmp, base_files=[("evidence/pending.txt", raw)],
+                head_files=[(CAPTURES + "moved.txt", raw)],
+                removed=["evidence/pending.txt"])
+            _system, user = self.door.build_brief(repo, base, head)
+            block = _manifest_block(user)
+            self.assertIn("R\t" + CAPTURES + "moved.txt", block)
+            self.assertNotIn("R100", block)
+            self.assertNotIn("pending.txt", block, "manifested at the new path, not the old")
+            self.assertIn("sha256 " + hashlib.sha256(raw).hexdigest(), block)
+
+    def test_a_non_ascii_capture_is_still_manifested(self):
+        # git C-QUOTES a non-ASCII path in `--name-status` unless it is told not
+        # to: the line reads `A\t"evidence/captures/land-capture-\\303\\251.txt"`,
+        # which `str.startswith("evidence/captures/")` does not match — while the
+        # `:(exclude)` pathspec excludes the real path from the diff regardless.
+        # The path would then be in neither half: named in PATHS CHANGED, judged
+        # by nothing. Zero such paths exist in the tree today; this is the witness
+        # so the first capture named in a language with accents does not find it.
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = "accented capture body\n".encode()
+            name = CAPTURES + "land-capture-\u00e9.txt"
+            repo, base, head = _manifest_repo(tmp, head_files=[(name, raw)])
+            _system, user = self.door.build_brief(repo, base, head)
+            block = _manifest_block(user)
+            self.assertIn("(1 path(s)", block)
+            self.assertIn("A\t%s\t%d bytes" % (name, len(raw)), block)
+            self.assertIn("sha256 " + hashlib.sha256(raw).hexdigest(), block)
+            self.assertNotIn("\\303", block, "the path is raw, not C-quoted")
+            self.assertNotIn("accented capture body", user, "and its bytes stay out")
+
+    def test_with_nothing_manifested_the_section_is_absent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, base, head = _manifest_repo(tmp)
+            _system, user = self.door.build_brief(repo, base, head)
+            self.assertNotIn("MANIFESTED EVIDENCE", user)
+            self.assertIn("in full for every path outside the manifested prefixes", user)
+            for prefix in self.door.MANIFEST_PREFIXES:
+                self.assertIn(prefix, user,
+                              "the 'in full' sentence names the prefixes even with none hit")
+
+    def test_the_transcript_header_says_how_many_were_manifested(self):
+        # The header is written before the call and is the only place a reader of
+        # the transcript learns that bytes were left out.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, base, head = _manifest_repo(
+                tmp, head_files=[(CAPTURES + "one.txt", "1\n"),
+                                 (CAPTURES + "two.txt", "2\n")])
+            out = os.path.join(tmp, "two.md")
+            r = _run(repo, base, head, out, "--dry-run")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("manifested: 2", _read(out))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, base, head = _manifest_repo(tmp)
+            out = os.path.join(tmp, "none.md")
+            r = _run(repo, base, head, out, "--dry-run")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("manifested: 0", _read(out))
 
 
 if __name__ == "__main__":
