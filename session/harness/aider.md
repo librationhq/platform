@@ -84,6 +84,11 @@ run launched by a script is not his command. Because Aider is most often driven 
 a script, **the default here is report-only more often than in any other harness.**
 When in doubt, you are report-only — stop and ask.
 
+Amended 2026-09-08 (`exchange/RULINGS_2026-09-08.md` ruling 4): a delegated,
+scheduled or unattended session is the accountable hand only when its landing carries
+the approving review of the door identity `libration-door`; absent that review it stays
+report-only.
+
 ## 5. Known traps
 
 1. **Aider commits by default, and this campaign forbids that.** `--auto-commits`

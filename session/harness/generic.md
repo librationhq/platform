@@ -96,6 +96,11 @@ scheduled or otherwise unattended run is not his command; a sub-agent is never t
 accountable hand. **When in doubt, you are report-only — stop and ask.** Report-only
 means canon is not yours to edit: you write under `exchange/` and you report.
 
+Amended 2026-09-08 (`exchange/RULINGS_2026-09-08.md` ruling 4): a delegated,
+scheduled or unattended session is the accountable hand only when its landing carries
+the approving review of the door identity `libration-door`; absent that review it stays
+report-only.
+
 ## 5. Known traps
 
 1. **`AGENTS.md`'s INITIATE ends in STOP** — a cold-arrival ritual, and its own resume

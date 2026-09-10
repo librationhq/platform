@@ -260,3 +260,53 @@ you are writing a plan, and a plan does not go in this file.
   restatement pointed at the amendment, the sealed pair under his written
   permission — landed through the same door; then the campaign parks at the
   buildout's door.
+
+---
+
+## 2026-09-10T18:15:43+0530 · claude-code · landing
+
+- **commit** `27454de` — `git rev-parse --short HEAD` at the moment this entry
+  was written, on `main`.
+- **tree** `clean at 27454de when this landing opened`
+- **what was done** Phase 4, the last of the founder's 2026-09-08 order: ruling 5
+  of 2026-09-05 is amended by substitution. `exchange/RULINGS_2026-09-08.md`
+  lands as the record of his rulings of 2026-09-08, 2026-09-09 and 2026-09-10,
+  with one closing item that records the mechanism's first day rather than
+  ruling on it. The amendment, ratified in text: a delegated, scheduled or
+  unattended session is the accountable hand only when its landing carries an
+  approving review posted by the door identity `libration-door`; absent that
+  review it stays report-only, and D-074's closing sentence stands. Every open
+  document that restated the barring clause now points at the amendment, the
+  mirrored pair `CLAUDE.md`/`AGENTS.md` among them under his written permission
+  for that one sealed edit, `tools/session.py`'s never-open set gains
+  `exchange/sealed-lane/` on his ruling, and `session/harness/copilot.md` no
+  longer bars a cloud agent from holding the ceremony as an absolute.
+  `exchange/THE_HANDOFF.md` §4.7 gains a seventh fact for a records door: the
+  door's own review carries a meta line naming the model that served and the
+  effort the run asked for, and the records door records both and says whether
+  that model was the most capable the harness could reach on that path that
+  day, or which repository variable was re-pointed and why — the founder's
+  ruling 7 made checkable from a pull request's own artifacts. `tools/door.py`
+  slices §4.7 out of the canon at run time, so the seventh check reaches the
+  judge from the canon — but the program hard-coded the count in three places
+  (the brief's order `Run all six.`, the module docstring and the rubric's own
+  error string), which a code door refused, so `tools/door.py` now orders every
+  check the mandate lists and no count reaches the judge (its docstring names
+  only what this landing did), and its review meta line gains
+  `effort requested: …` beside `model served: …` because the effort the run
+  asked for reached only the transcript artifact and the seventh fact asks a
+  records door to read both out of the review itself;
+  `packages/spine/tests/test_door_verdict.py` gains the witnesses for all three.
+  This landing itself goes through that door and merges on the App's review
+  under the protection the founder flipped — the mechanism the rule names,
+  exercised by the landing that names it.
+- **what this entry corrects** The barring clause as restated in the entries
+  above was true when written; from this landing it has a second way to be
+  satisfied. Every rewritten file here is main's own copy with this landing's
+  hunks applied, re-based after the harness landing, so nothing that landed
+  since is reverted by an overwrite. The previous landing's door reports land
+  here. No landed door report is edited.
+- **what is next** The Libration AI Platform buildout, which this landing does
+  not authorise: it ends the four-phase order and parks the campaign at the
+  buildout's door, with the open items the record's closing item gathers. Its
+  first landing carries this landing's own door reports.

@@ -16,6 +16,140 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-10 · RULING 5 AMENDED BY SUBSTITUTION — THE DOOR IDENTITY STANDS
+> IN FOR HIS PRESENCE; THE RECORD OF HIS RULINGS OF 2026-09-08, 2026-09-09 AND
+> 2026-09-10 LANDS; EVERY OPEN RESTATEMENT POINTS AT THE AMENDMENT.** One
+> canon file is added (`exchange/RULINGS_2026-09-08.md`), 19 tracked files are
+> rewritten, 3 door reports land under `evidence/doors/`
+> (`banner-door-proof.md`, `records-door-145.md`, `scripts-door-proof.md`),
+> `session/HANDOFF_LOG.md` gains an entry, `evidence/doors/README.md` is
+> re-derived because it counts its own contents (it also gains a sixth kind,
+> *scripts doors*, for the one carried report its five kinds could not place),
+> and this banner is appended — **26 paths in all.** In the rewritten files:
+> 33 hunks, 223 lines added, 36 removed. This is phase 4, the last of the
+> founder's four-phase order of 2026-09-08, and it goes through the door his
+> flip made binding: `main`'s protection has required 1 approving review since
+> 2026-09-10, the App `libration-door` is configured (3 Actions secrets on
+> this repository — `CLAUDE_CODE_OAUTH_TOKEN`, `DOOR_APP_ID`,
+> `DOOR_APP_PRIVATE_KEY`), and GitHub will not let a pull request's author
+> approve it, so only the App's APPROVE satisfies the rule.
+>
+> **THE AMENDMENT, IN THE WORDS THAT ARE NOW LAW.** *"RULING 5, AMENDED — THE
+> DOOR IDENTITY STANDS IN FOR HIS PRESENCE. A session under his direct command
+> remains the accountable hand, whatever the tool. A delegated, scheduled, or
+> unattended session is the accountable hand only when its landing carries an
+> approving review posted by the door identity, an identity the maker cannot
+> wear: its judgement runs where the maker's hand cannot reach, and its
+> approval is the substitute for his live presence. Absent that review, an
+> unattended session stays report-only, exactly as before. Nothing in this
+> amendment weakens the ceremony a landing must pass; it names who may stand
+> at the end of it when he is not there. D-074's closing sentence survives
+> unchanged: when in doubt, you are report-only — stop and ask."* Ruling 5 of
+> 2026-09-05 keeps its own text in `exchange/RULINGS_2026-09-05.md`, which
+> gains a one-line pointer.
+>
+> **THE RECORD.** `exchange/RULINGS_2026-09-08.md` carries 12 numbered items:
+> the four-phase order and the landing hold (1), the GitHub App identity (2),
+> Tier 0 accepted as-is (3), the amendment by substitution (4), the sealed
+> pair's permission (5), the sealed lane (6), the door's model as a rule and
+> never a pin (7), the proof run by the hand at his direction (8), the App's
+> write permission (9), the model key denied — no Anthropic or OpenAI key,
+> ever, and the door judging instead through a harness on the subscription he
+> already pays for (10), the App's key rotated by his hand (11), and the
+> mechanism's first day (12), which is the hand's record of what ran and is
+> marked in its own heading as recorded and not ruled. 5 lines read *RATIFIED
+> IN TEXT: 2026-09-09*; every other item carries its own dated ratification,
+> decision or RECORDED line. Items 1 to 4 state the shapes put to him and his
+> selection as the hand recorded it, and the file's own provenance paragraph
+> says it was written by the hand a day after those four choices and read back
+> to him before it was ratified.
+>
+> **WHAT THE RULE POINTS AT, MEASURED.** The proof passed on 2026-09-10 (by
+> the clock the campaign's records keep; 2026-09-09 by UTC) on a throwaway
+> repository in the same organisation, run by the hand at his direction after
+> his own attempts stopped at the script's pre-flight (item 8) and re-run
+> after he chose to widen the App's permission to `contents: write` (item 9):
+> the App's own token posted an approving review, `reviewDecision` read
+> `APPROVED`, the pull request merged on that review alone, and the rollback
+> removed the rule as designed. The judging half was not proved there — it was
+> deferred to `platform`, where the flip's own pre-flight demanded a verdict
+> by the App before it would run. The flip on 2026-09-10 added
+> `required_pull_request_reviews` to `main` with every other field restated
+> from the saved live object; it refused once with HTTP 422 on a body carrying
+> both status-check forms, was cured to the `checks` form alone, and then
+> took. The proof's record, the refused body and the saved protection object
+> land under `evidence/` with the landing before this one.
+>
+> **WHERE THE AMENDMENT REACHES.** 17 tracked files that named ruling 5 —
+> stating it, restating its barring clause, or pointing at it — now name the
+> amendment (`.cursor/rules/libration-campaign.mdc`,
+> `.github/workflows/door.yml`, `AGENTS.md`, `CLAUDE.md`, `START_HERE.md`,
+> `exchange/RULINGS_2026-09-05.md`, `exchange/THE_HANDOFF.md`,
+> `session/STATE.toml`, `session/harness/aider.md`,
+> `session/harness/bare-terminal.md`, `session/harness/claude-code.md`,
+> `session/harness/codex.md`, `session/harness/copilot.md`,
+> `session/harness/cursor.md`, `session/harness/generic.md`,
+> `session/harness/windsurf.md`, `tools/session.py`). Among them the mirrored
+> pair `CLAUDE.md` and `AGENTS.md`, one paragraph each: `AGENTS.md` is one of
+> the 12 sealed paths, and this edit is admitted by the founder's written
+> permission, recorded as ruling 5 of 2026-09-09 in the same file that carries
+> the amendment; `tools/mirror_check.py` holds on the pair.
+> `tools/session.py`'s never-open set gains `exchange/sealed-lane/` on his
+> ruling 6 — 4 entries now, and no test pins the tuple.
+> `session/harness/copilot.md` no longer bars a cloud agent from holding the
+> ceremony as an absolute; it points at the rule. And
+> `exchange/THE_HANDOFF.md` §4.7 gains a seventh fact for a records door to
+> check, which is ruling 7's own check made checkable from a pull request's
+> own artifacts: the door's review carries a meta line naming the model that
+> served and the effort the run asked for, and the records door records both
+> and then says whether the served model was the most capable the harness
+> could reach on that path that day — or, if `DOOR_MODEL` or `DOOR_EFFORT` was
+> re-pointed, what it was set to and why — and says so plainly when the
+> artifacts cannot establish it. §4.7 now lists 7 checks, and `tools/door.py`
+> reads that section out of this file at run time, so the seventh reaches the
+> judge from the canon rather than from the program.
+>
+> **THE PROGRAM HAD THE COUNT HARD-CODED, AND THIS LANDING CURES IT.** A code
+> door refused an earlier build of this package for it: `tools/door.py` fixed
+> the number of checks in 3 places — the brief's own order *"Run all six."*,
+> the module docstring's *"the six checks of §4.7"*, and the message the
+> rubric raises when it cannot find the section — so the seventh fact would
+> have been countermanded on every CI run. The order now reads *"Run every
+> check the mandate above lists, numbered as it numbers them."*, the rubric's
+> message names none, and the docstring names only what this landing did
+> (*"seven from this landing"*); **0 of the three hard-coded sixes survive,
+> and no count reaches the judge**, because the docstring is not part of the
+> brief the judge is given. The review's meta line gains `effort requested: …`
+> beside `model served: …`, because the effort the run asked for was written
+> only into the transcript artifact and the seventh fact asks a records door
+> to read both out of the review itself.
+> `packages/spine/tests/test_door_verdict.py` goes from 42 to 46 witnesses:
+> the meta line carries the effort, the brief fixes no number, and a rubric of
+> seven facts reaches the mandate whole.
+>
+> **WHAT THIS DOES NOT CLAIM.** The door's judgement is not infallible; a door
+> is a check, not an oracle — its first run on `platform` did not answer
+> inside its hard timeout and posted a COMMENT, which is exactly what a door
+> that could not judge is built to do. It does not defend against a maker that
+> is hostile and controls its own source: that class is unchanged and larger
+> in degree twice over, since the App gained `contents: write` and a second
+> credential joined it in Actions. It does not extend the vault: a cloud
+> session holds at most the 3 Actions secrets this repository carries
+> (`CLAUDE_CODE_OAUTH_TOKEN`, `DOOR_APP_ID`, `DOOR_APP_PRIVATE_KEY`) and no
+> OIDC role, cloud credential or Secrets Manager read — and where
+> `exchange/VAULT_TIERS_2026-09-09.md` lists a model key as one of the three,
+> the repository carries the founder's Claude Code subscription token instead,
+> because ruling 10 denied that key. It does not authorise the buildout: the
+> four-phase order ends here, and the campaign parks at the buildout's door
+> with the open items item 12 gathers.
+>
+> **WHAT IS CARRIED.** The previous landing's door reports
+> (`banner-door-proof.md`, `records-door-145.md`, `scripts-door-proof.md`),
+> which that landing could not carry itself; each written by its door to the
+> path it was dispatched with. This landing's own door reports are carried by
+> the buildout's first landing.
+
+
 > **⟢ 2026-09-10 · THE PROOF'S EVIDENCE LANDS, AND THE GATE CAPTURES RULING 3
 > OWED LAND — LISTED BY THE DOOR, NOT READ.** 37 files are added under
 > `evidence/captures/` (34 gate captures and 3 replay records), 19 under a new

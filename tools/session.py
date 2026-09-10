@@ -112,7 +112,7 @@ SEALED = [
 PHANTOMS = ["crucible/check_pins.py", "packages/spine/prompts.py"]
 
 # Never opened by this program, at any depth, for any reason (§2.2).
-NEVER_OPEN = ("/sheets/", "/exchange/founder-lane/", "/crucible/ANSWERS")
+NEVER_OPEN = ("/sheets/", "/exchange/founder-lane/", "/exchange/sealed-lane/", "/crucible/ANSWERS")
 NEVER_OPEN_SUBSTR = ("DOSSIER", ".env")
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1603,6 +1603,13 @@ def cmd_status(w, args):
 # this program never decides the role from the harness it detects. It prints the
 # authority block, whatever keys that block carries, and when there is no block
 # it prints the default D-074 closes with.
+#
+# That ruling was amended 2026-09-08 (exchange/RULINGS_2026-09-08.md ruling 4):
+# a delegated, scheduled or unattended session is the accountable hand only when
+# its landing carries the approving review of the door identity libration-door.
+# NOTHING BELOW CHANGES FOR IT. The amendment lives in the state file's text, and
+# this program prints that text; a role decided here rather than read would have
+# had to be edited for the amendment, which is the reason it is not decided here.
 _ROLE_KEYS = [
     ("rule", "role"),
     ("accountable_hand", "accountable hand"),

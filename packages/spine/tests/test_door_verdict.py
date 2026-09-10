@@ -45,6 +45,16 @@ from a cooperative harness. So the split is witnessed against a real two-commit
 repository built per test, with the size and the digest computed here, from the
 bytes, and never read out of the brief being judged.
 
+THE RUBRIC'S LENGTH IS THE CANON'S BUSINESS, NEVER THE PROGRAM'S. §4.7 gained a
+seventh check on the landing that added these three witnesses, and a code door
+found `door.py` still ordering "Run all six." — the new check would have been
+countermanded on every CI run, invisibly, because a cooperative harness returns
+SAFE either way. So the brief's order is witnessed against a stand-in rubric of
+SEVEN facts, and the order is witnessed to name no number at all. The seventh
+check also asks the review for the effort the run requested, which the harness's
+own JSON never reports; that value now reaches the review's meta line and has a
+witness of its own, driven and defaulted.
+
 The range handed to `git log` has its own witness: `A...B` is the symmetric
 difference for `log` and the merge-base diff for `diff`, so a three-commit
 repository where the base branch moved after the branch point tells the two
@@ -489,6 +499,26 @@ class TheHarnessesAnswersMapToExitCodes(unittest.TestCase):
                              "`input_tokens` alone would say the door read nothing")
             self.assertIn("notional API cost as the harness reports it: $5.23", report)
 
+    def test_the_meta_line_names_the_effort_the_run_asked_for(self):
+        # §4.7's seventh fact asks a records door for the model that served AND
+        # the effort requested, from the review's own body. The harness's JSON
+        # says nothing about effort, so the meta line carries the value passed to
+        # the call. Before this witness the effort lived only in the transcript
+        # artifact, which a reader of the posted review does not have.
+        with tempfile.TemporaryDirectory() as tmp:
+            r, report, saw, _repo, _b, _h = _judge(tmp, env={"DOOR_EFFORT": "xhigh"})
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("effort requested: xhigh", report)
+            self.assertEqual(_value_of(saw["argv"], "--effort"), "xhigh",
+                             "the meta line must name what argv asked for")
+
+    def test_the_meta_lines_effort_is_the_fallback_when_no_variable_is_set(self):
+        door = _load()
+        with tempfile.TemporaryDirectory() as tmp:
+            r, report, _saw, _repo, _b, _h = _judge(tmp)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("effort requested: %s" % door.EFFORT_DEFAULT, report)
+
 
 class TheCredentialIsRequiredAndNeverPrinted(unittest.TestCase):
     """A missing token is exit 2 with the VARIABLE NAME in the report — the one
@@ -541,6 +571,46 @@ class EveryDrivenFailurePathExitsTwoWithAReport(unittest.TestCase):
             self.assertIn("+changed", brief, "the diff must be in the brief")
             self.assertIn(f"base {base}, head {head}", brief, "the tip must be stated")
             self.assertNotIn("THE DOOR'S REPORT", brief, "a dry run makes no call")
+
+    def test_the_brief_orders_every_check_the_mandate_lists_not_a_fixed_number(self):
+        # A code door refused an earlier package on this: §4.7 was gaining a
+        # seventh fact while the brief still said "Run all six.", which would
+        # have countermanded the new check on every CI run. The order must name
+        # no number at all.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, base, head = _throwaway_repo(tmp)
+            out = os.path.join(tmp, "t.md")
+            self.assertEqual(_run(repo, base, head, out, "--dry-run").returncode, 0)
+            brief = _read(out)
+            self.assertIn("Run every check the mandate above lists, numbered as it "
+                          "numbers them.", brief)
+            for banned in ("Run all six", "Run all seven", "all six", "all seven"):
+                self.assertNotIn(banned, brief,
+                                 "the brief must not fix the number of checks")
+
+    def test_the_mandate_carries_every_fact_the_canon_lists_whatever_the_count(self):
+        # The stand-in in _throwaway_repo has two facts; this one has seven. The
+        # brief must carry all seven and still name no count, so the rubric's
+        # length is the canon's business and never the program's.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, base, head = _throwaway_repo(tmp)
+            facts = "".join("%d. **Fact %d** — stand-in.\n" % (i, i) for i in range(1, 8))
+            with open(os.path.join(repo, "exchange", "THE_HANDOFF.md"), "w",
+                      encoding="utf-8") as fh:
+                fh.write("### 4.7 What a records door checks\n\n"
+                         + facts.replace("**Fact 1**", "**Shape**", 1)
+                         + "\n### 4.8 next\n")
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-q", "-m", "head: a seven-fact rubric")
+            head = _git(repo, "rev-parse", "HEAD")
+            out = os.path.join(tmp, "t.md")
+            self.assertEqual(_run(repo, base, head, out, "--dry-run").returncode, 0)
+            brief = _read(out)
+            for i in range(2, 8):
+                self.assertIn("%d. **Fact %d** — stand-in." % (i, i), brief)
+            self.assertIn("1. **Shape** — stand-in.", brief)
+            self.assertNotIn("six", brief.split("YOUR MANDATE")[1].split("PATHS CHANGED")[0],
+                             "no count word may sit between the mandate and the paths")
 
     def test_a_diff_over_the_cap_is_exit_two_with_the_reason(self):
         door = _load()
