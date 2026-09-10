@@ -60,7 +60,7 @@ measured on 2026-09-05, not a description of the directory today.** Count the
 directory if you want today's answer; the counts here are right about the day
 they name. Every disclosure is also an insertion, and so is every landing.*
 
-**This directory holds 51 files: this README, and 50 others.** Of those 50, **43
+**This directory holds 91 files: this README, and 90 others** — 51 when the migration landed, and every count in the rest of this paragraph is over that day's 50; the section at the end of this file, re-derived by each landing that adds here, counts what came after. Of those 50, **43
 are `land-capture-*.txt`** — the gate runs — and the other seven are not runs:
 `README-captures.md`, the four `ci-raw-*.txt` and the two `ci-watch-*.txt`.
 **Every count below is over the 43 unless its own definition says otherwise**,
@@ -216,3 +216,47 @@ lands with the landing that follows this one.
 
 *Found by a fifth records door, 2026-09-06, against the migration that created
 this directory. The banner in `fix_plan.md` carries the same correction.*
+## Added after the migration — re-derived by the landing that added them
+
+*Written by the window script of the landing that last added a capture here, measured 2026-09-10. Every number in this section is over the `land-capture-*.txt` files that are NOT among the 43 the migration moved — `git ls-tree` of the tree before this landing, subtracted from the directory — and is re-derived, never typed. The paragraphs above this section are the migration's record and are not edited.*
+
+**34 added captures: 23 GREEN, 7 RED, 4 with no `RESULT:` line.** A RED here is a gate that refused and committed nothing; the run that followed it is the next file of the same name with a higher number. The captures README's killed-gate rule applies to the third kind unchanged: check the pull request before counting a kill.
+
+| capture | verdict | pull request(s) named |
+|---|---|---|
+| `land-capture-arch-10.txt` | GREEN | #130 |
+| `land-capture-arch-11.txt` | GREEN | #131 |
+| `land-capture-arch-12.txt` | GREEN | #132 |
+| `land-capture-arch-13.txt` | GREEN | #133 |
+| `land-capture-arch-14.txt` | GREEN | #134 |
+| `land-capture-arch-15.txt` | GREEN | #135 |
+| `land-capture-arch-16.txt` | GREEN | #136 |
+| `land-capture-arch-2.txt` | no RESULT line | — |
+| `land-capture-arch-3.txt` | RED | — |
+| `land-capture-arch-4.txt` | GREEN | #125 |
+| `land-capture-arch-5.txt` | GREEN | #126 |
+| `land-capture-arch-6.txt` | GREEN | #127 |
+| `land-capture-arch-7.txt` | GREEN | #128 |
+| `land-capture-arch-8.txt` | RED | — |
+| `land-capture-arch-9.txt` | GREEN | #129 |
+| `land-capture-arch.txt` | RED | — |
+| `land-capture-ceremony-2.txt` | GREEN | #142 |
+| `land-capture-ceremony.txt` | RED | — |
+| `land-capture-cursor.txt` | GREEN | #138 |
+| `land-capture-door.txt` | GREEN | #140 |
+| `land-capture-evidence-10.txt` | GREEN | #124 |
+| `land-capture-evidence-2.txt` | GREEN | #119 |
+| `land-capture-evidence-3.txt` | GREEN | #120 |
+| `land-capture-evidence-4.txt` | GREEN | #121 |
+| `land-capture-evidence-5.txt` | no RESULT line | — |
+| `land-capture-evidence-7.txt` | no RESULT line | — |
+| `land-capture-evidence-8.txt` | GREEN | #123 |
+| `land-capture-evidence-9.txt` | no RESULT line | — |
+| `land-capture-evidence.txt` | RED | — |
+| `land-capture-manifest.txt` | GREEN | #144 |
+| `land-capture-model.txt` | GREEN | #143 |
+| `land-capture-vault-2.txt` | RED | — |
+| `land-capture-vault-3.txt` | GREEN | #141 |
+| `land-capture-vault.txt` | RED | — |
+
+**3 replay record(s), not gate runs:** `replay-vault-shard1-concurrent.txt`, `replay-vault-shard1-solo.txt`, `replay-vault-shard2-concurrent.txt`. Each is the full stdout of the spine statespec suite re-run outside the gate — a shard alone, or both shards concurrently under separate worker ids — to test whether a gate's RED reproduced; the `Ran N tests` and `OK`/`FAILED` lines at their ends are the measurement. They carry no `RESULT:` line and are not counted above.

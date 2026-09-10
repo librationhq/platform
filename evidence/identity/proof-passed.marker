@@ -1,0 +1,6 @@
+proved 2026-09-09T22:55:27Z
+repo librationhq/door-identity-proof — PR A #none (the door), PR B #1 (the mechanics)
+Q1 reviewDecision=APPROVED merged=MERGED — proof.yml posted the App's APPROVE on B with no judgement; the rule was satisfied and B merged on it
+Q2 DEFERRED to platform: no model key in the proving shell; flip-protection.sh's pre-flight #4 requires a verdict by the App on a platform pull request before the flip
+door files from platform main 2ab12f42302a71cfee7095f9bb77c2468284f75a
+record /Users/deepankerseth/Work/libration-campaign/build/identity/proof-run-20260909T225355Z.txt

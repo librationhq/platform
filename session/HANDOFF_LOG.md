@@ -219,3 +219,44 @@ you are writing a plan, and a plan does not go in this file.
   report is edited.
 - **what is next** The proof's evidence lands under the flipped protection,
   its captures manifested; then ruling 5 is amended in the record.
+
+---
+
+## 2026-09-10T16:06:03+0530 · claude-code · landing
+
+- **commit** `a1b6a4f` — `git rev-parse --short HEAD` at the moment this entry
+  was written, on `main`.
+- **tree** `clean at a1b6a4f when this landing opened`
+- **what was done** The second landing under the founder's flip, after the
+  one that taught the door to list gate captures instead of reading them:
+  `main` requires one approving review, and this pull request merged on the
+  App `libration-door`'s APPROVE and no other — the mechanism the coming
+  amendment to ruling 5 names, exercised twice now before the rule that
+  names it lands. The evidence of how that identity was proven lands under
+  `evidence/identity/`: the proof record from the throwaway repository, the
+  marker it wrote, the two protection objects saved before the flip's two
+  attempts and the body GitHub refused on the first, with a README saying
+  what each is. Beside them, under `harness/`, 9 records stand behind the
+  founder's ruling that there is no API key ever and the door judges through
+  Claude Code on the subscription he already pays for, and behind the two
+  cures that followed it — the harness design, which the ruling forced, and
+  the manifest design, which the diff cap forced once the captures were
+  counted — two
+  research reports on the two harnesses, the cost measurement, one live
+  judgement with its report, and two probes, carried with the hedges they
+  were written with. Ruling 3's debt is paid:
+  34 gate captures that lived only in the campaign directory land under
+  `evidence/captures/`, reaching the door as names, a count and digests
+  rather than as bytes, and their README keeps its counts over the
+  migration's 43 files as the record they are while gaining a re-derived
+  section over everything added since.
+- **what this entry corrects** The captures README's whole-directory sentence
+  was true at the migration and is re-derived now, with the counts beside it
+  left standing as the set they measured; every other entry above stands.
+  The previous landing's door reports land here. No landed door report is
+  edited.
+- **what is next** Ruling 5 amended by substitution — the record of the
+  founder's rulings of 2026-09-08, 2026-09-09 and 2026-09-10, every open
+  restatement pointed at the amendment, the sealed pair under his written
+  permission — landed through the same door; then the campaign parks at the
+  buildout's door.
