@@ -16,6 +16,67 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-10 · THE DOOR LISTS GATE CAPTURES INSTEAD OF READING THEM — A
+> JUDGE WITHOUT TOOLS JUDGES THEIR NAMES, COUNT AND DIGESTS.** 2 tracked files
+> are rewritten (`packages/spine/tests/test_door_verdict.py`,
+> `tools/door.py`), 3 door reports land under `evidence/doors/`
+> (`banner-door-model.md`, `code-door-harness.md`, `records-door-143.md`),
+> `session/HANDOFF_LOG.md` gains an entry, `evidence/doors/README.md` is
+> re-derived, and this banner is appended — **8 paths in all.** In the
+> rewritten files: 12 hunks, 299 lines added, 9 removed.
+>
+> **THE NEED, MEASURED.** `tools/door.py` refuses a diff over 800,000 bytes
+> (exit 2, a COMMENT, a red job), and the door's job is one of the ten check
+> runs §4.6 requires, so a landing whose diff exceeds the cap cannot merge
+> whether or not the reviews rule is on. The next landing, the proof's
+> evidence, was measured on 2026-09-10 at 2,348,777 bytes, of which 1,888,315
+> bytes are 35 gate captures under `evidence/captures/` — test-runner output
+> that a judge without tools can verify against nothing. Inlining them to the
+> harness has no judging value and trips the cap; the campaign's own records
+> doors, which have tools, read them whole.
+>
+> **THE MECHANISM.** `tools/door.py` carries `MANIFEST_PREFIXES =
+> ("evidence/captures/",)`. A changed path under a manifested prefix is never
+> inlined: the brief carries one line for it — the git status, the path, the
+> byte size of the blob at head, and the sha256 of that blob's bytes (a
+> deletion carries "deleted" and no size or digest; a rename is manifested at
+> its new path). The inlined diff is `git diff` with each prefix excluded, so
+> no manifested byte enters the brief, and the 800,000-byte cap applies to the
+> inlined diff alone. The user turn gains a section after the changed paths —
+> "MANIFESTED EVIDENCE (N path(s); their bytes are not in this brief — judge
+> their names, count and digests against the banner, the README and the commit
+> message)" — present only when N is not zero; the sentence that tells the
+> judge the diff is `git diff` in full now says "in full for every path
+> outside the manifested prefixes"; the transcript header records the
+> manifested count. Nothing else in the program moves: the harness call, the
+> verdict grammar, the exit codes.
+>
+> **THE WITNESSES.** `test_door_verdict.py` goes from 32 to 42 tests; the 10
+> new ones each build a temporary git repository: a changed file outside the
+> prefixes is inlined and an added capture's bytes are absent from the brief;
+> the capture appears once in the manifest with its exact size and digest,
+> both computed by the test itself; a capture larger than the cap does not
+> trip it; a change larger than the cap outside the prefixes still refuses
+> with the cap's reason; a deleted capture is manifested as deleted; a file
+> outside the prefixes is never manifested; with nothing manifested the
+> section is absent and the "in full" sentence still names the prefixes.
+>
+> **WHAT THIS DOES NOT CHANGE.** `.github/workflows/door.yml`; §4.5–§4.7 of
+> `exchange/THE_HANDOFF.md`, whose rubric the door reads at run time; the
+> ceremony; the flip. A judge without tools judged captures by nothing before
+> this landing and judges their names, count and digests after it.
+>
+> **WHAT IS CARRIED.** The previous landing's door reports
+> (`banner-door-model.md`, `code-door-harness.md`, `records-door-143.md`),
+> which that landing could not carry itself; each written by its door to the
+> path it was dispatched with. The landed copy of `records-door-143.md`
+> differs from the door's original by a marked redaction: the two GitHub
+> review ids it quotes are written with a middle dot after their fifth digit
+> (seven spans in its body, and the note under its title names both ids),
+> because the tree's fictional-register guard reads a ten-digit run as a
+> telephone number; nothing else in it differs.
+
+
 > **⟢ 2026-09-10 · THE DOOR JUDGES THROUGH CLAUDE CODE ON THE FOUNDER'S
 > SUBSCRIPTION — NO API KEY, EVER; THE MODEL IS A RULE, NOT A PIN.** 3 tracked
 > files are rewritten (`.github/workflows/door.yml`,

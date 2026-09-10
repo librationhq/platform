@@ -192,3 +192,30 @@ you are writing a plan, and a plan does not go in this file.
 - **what is next** The founder's two steps — the subscription token as a
   secret, the rotated App key re-set — then this landing's own pull request
   judged by the door, then the flip.
+
+---
+
+## 2026-09-10T14:42:20+0530 · claude-code · landing
+
+- **commit** `d859d82` — `git rev-parse --short HEAD` at the moment this entry
+  was written, on `main`.
+- **tree** `clean at d859d82 when this landing opened`
+- **what was done** The door lists gate captures instead of reading them.
+  `tools/door.py` refuses a diff over its byte cap, and the door's job is one
+  of the ten check runs §4.6 requires, so a landing whose diff exceeds the cap
+  cannot merge; the proof's evidence, the next landing, was measured at about
+  three times the cap, most of it gate captures under `evidence/captures/`
+  that a judge without tools can verify against nothing. The program now
+  carries `MANIFEST_PREFIXES`: a changed path under a manifested prefix is
+  never inlined — the brief carries its git status, path, byte size at head
+  and the sha256 of the blob, the inlined diff excludes those paths, and the
+  cap applies to the inlined diff alone. The harness call, the verdict
+  grammar and the exit codes do not move. The witness grew to cover the
+  manifest on temporary git repositories. The previous landing's door
+  reports land here.
+- **what this entry corrects** Nothing in an earlier entry is false; the
+  harness landing's entry said the door's brief carries the diff, which it
+  still does for every path outside the manifested prefixes. No landed door
+  report is edited.
+- **what is next** The proof's evidence lands under the flipped protection,
+  its captures manifested; then ruling 5 is amended in the record.
