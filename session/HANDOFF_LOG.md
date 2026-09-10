@@ -162,3 +162,33 @@ you are writing a plan, and a plan does not go in this file.
   survivable; then one landing merged on the App's review, carrying the proof's
   evidence and the gate captures not yet in the repository; then ruling 5
   amended.
+
+---
+
+## 2026-09-10T10:30:34+0530 · claude-code · landing
+
+- **commit** `7f6ec4f` — `git rev-parse --short HEAD` at the moment this entry
+  was written, on `main`.
+- **tree** `clean at 7f6ec4f when this landing opened`
+- **what was done** The door judges through Claude Code on the founder's
+  subscription. On 2026-09-10 he refused a model key and ruled that the door
+  must judge through a harness he already pays for, with no per-token billing
+  (ruling 10), under the model rule he had given the same day (ruling 7).
+  `tools/door.py` now runs the Claude Code CLI as a subprocess on the
+  subscription token — no tools, the pull request's own settings never
+  loaded, a fresh working directory, no API key in the child's environment —
+  with model `best` and effort `max` as fallbacks that the repository
+  variables `DOOR_MODEL` and `DOOR_EFFORT` override without a landing; the
+  workflow is configured by the App's two secrets and
+  `CLAUDE_CODE_OAUTH_TOKEN`, installs Claude Code instead of the spine's
+  dependencies, and still posts the verdict as the App. The witness grew to
+  cover the harness call. The rulings' record lands with phase 4; this
+  landing cites it by the file that will carry it.
+- **what this entry corrects** The door landing's entry said the door
+  inherits D-015's pin and judges through the spine's provider seam on an API
+  key; from this landing it judges through the harness under the rulings,
+  D-015 remains the product runtime's own pin, and the seam is untouched. The
+  previous landing's door reports land here. No landed door report is edited.
+- **what is next** The founder's two steps — the subscription token as a
+  secret, the rotated App key re-set — then this landing's own pull request
+  judged by the door, then the flip.

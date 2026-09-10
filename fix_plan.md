@@ -16,6 +16,111 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-10 · THE DOOR JUDGES THROUGH CLAUDE CODE ON THE FOUNDER'S
+> SUBSCRIPTION — NO API KEY, EVER; THE MODEL IS A RULE, NOT A PIN.** 3 tracked
+> files are rewritten (`.github/workflows/door.yml`,
+> `packages/spine/tests/test_door_verdict.py`, `tools/door.py`), 2 door
+> reports land under `evidence/doors/` (`banner-door-ceremony.md`,
+> `records-door-142.md`), `session/HANDOFF_LOG.md` gains an entry,
+> `evidence/doors/README.md` is re-derived, and this banner is appended — **8
+> paths in all.** In the rewritten files: 20 hunks, 599 lines added, 193
+> removed.
+>
+> **THE RULINGS.** Two of the founder's rulings of 2026-09-10 govern this
+> landing. First (ruling 7): it judges with the most capable model available
+> to the harness it runs in, at the highest or second-highest reasoning
+> effort, and no file may hard-code it. Then, asked for a model key so the
+> door could judge in CI, he refused, and the refusal is itself a ruling (item
+> 10): no Anthropic or OpenAI API key, ever — "Running these models at API
+> cost for every pull request is extremely expensive" — the door must judge
+> through Claude Code or Codex on the subscription he already pays for, with
+> no per-token billing, and that harness is what ruling 7 meant. The reason,
+> measured: pull request #142's own brief, judged through the harness at the
+> model and effort item 7's rule on the API route named (`claude-fable-5-1`,
+> `max`; the package this landing supersedes), priced as the Anthropic API
+> would have billed it — $5.23 per judged pull request, roughly $1,062 a month
+> at the repository's measured rate
+> (`build/harness/research/live-judgement.md`, `api-cost.md`). Both rulings
+> are recorded in his words with phase 4 in `exchange/RULINGS_2026-09-08.md`
+> (items 7 and 10); this landing is the mechanism they name.
+>
+> **THE MECHANISM.** `tools/door.py` no longer calls the Anthropic API through
+> the spine's provider seam; it runs the Claude Code CLI as a subprocess — the
+> harness's own headless mode on the subscription token — and reads the
+> verdict from the last line of the answer, as before. Its fallbacks are model
+> `best` (the harness's alias — the ruling's own word, with no family name in
+> it — that resolves to the model `fable` names where Fable is "available to
+> you", in the page's words, and otherwise to its latest Opus; what actually
+> served is read from the answer and recorded in the report) and effort `max`,
+> which the repository variables `DOOR_MODEL` and `DOOR_EFFORT` override
+> without a landing, an empty variable meaning unset; the hard timeout is
+> 2,400 seconds (`DOOR_HARD_TIMEOUT`). The call is shaped by the harness's
+> documented traps: `--tools ""` (present — the judge has no tools; the brief
+> carries the diff), `--setting-sources user` and `--strict-mcp-config`
+> (present) with a fresh temporary working directory (never the checkout), so
+> the pull request's own `.claude/` settings and `.mcp.json` are neither among
+> the sources loaded nor in the directory the harness runs in; `--max-turns
+> 1`, `--no-session-persistence`, and a child environment from which
+> `ANTHROPIC_API_KEY` (which would outrank the token) and `CLAUDECODE` are
+> removed; `--bare` is not passed because bare mode does not read the token.
+> The old `MAX_TOKENS` cap (16,000 on the API route) and the seam import are
+> gone; D-015's pin (`claude-opus-4-8`) stays the product runtime's own,
+> untouched. A usage cap (exit 4), a harness error, a missing token, a
+> timeout, or a last line that is no verdict each exit 2 — a COMMENT, never an
+> APPROVE. `.github/workflows/door.yml` is configured by three secrets —
+> `DOOR_APP_ID`, `DOOR_APP_PRIVATE_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` (all three
+> tested in `DOOR_CONFIGURED`) — and stays silent until all three exist; it
+> installs Claude Code at `2.1.263` (variable `DOOR_HARNESS_VERSION`
+> overrides) instead of the spine's dependencies, exports `DOOR_MODEL`,
+> `DOOR_EFFORT` and `DOOR_HARD_TIMEOUT` to the judging step, passes no API key
+> (0 references to `secrets.ANTHROPIC_API_KEY` remain), gives the job 50
+> minutes, and keeps the two halves separate: the judgement is the harness's,
+> the review is posted with the App's own token, so every sentence of
+> §4.5–§4.7 and of the ceremony's condition 3 stands as landed.
+>
+> **WHAT IS PROVED, AND WHAT IS NOT.** The route was exercised on the
+> founder's machine on 2026-09-10 with no API key in the environment: the argv
+> the staged `tools/door.py` builds, derived from that file and run on a
+> one-word prompt from an empty directory, answered from `claude-fable-5-1`
+> (`build/harness/research/probe-landed-argv.md`, which records the argv and
+> the harness's own JSON); and, before the two isolation flags were added to
+> the argv, `claude-fable-5-1` at `max` on pull request #142's real brief
+> (224,430 bytes of user turn) returned a report whose last line was `RECORDS
+> SAFE` in 11.6 minutes, reporting a notional API cost of $5.23 — what the API
+> route would have charged; the subscription route bills no per-token fee
+> (`build/harness/research/live-judgement.md`). Not proved here: the same call
+> on `ubuntu-latest` under the one-year token — that is the first judged pull
+> request, which the flip's pre-flight demands before anything flips. The
+> token is the founder's personal credential and takes the private key's laws:
+> minted and set by his hand, never opened, never printed; no page the
+> research fetched documents revoking such a token directly (one names signing
+> out of claude.ai as a route that may reach it), so rotation is "mint again",
+> with the old token's death unverified. A cap he hits stalls a landing as
+> exit 2 until the window resets — the door and his own sessions share one
+> budget — unless he has opted into usage credits, which the docs bill at API
+> rates; "no per-token billing" holds while he has not. What the workflow does
+> not defend against is unchanged in class and larger in degree twice over —
+> by the App's `contents: write` (ruling 9) and now by a second credential: a
+> pull request from one of this repository's own branches that edits the
+> workflow file runs its own copy and can read the token as it can mint the
+> App's; the `pull_request_target` cure stays deferred, and the workflow's own
+> header now says why: those triggers attach the check run to the base commit
+> rather than the pull request's head, which the ceremony's §4.5 count reads,
+> and an experiment on a throwaway must settle that first.
+>
+> **THE WITNESSES.** `test_door_verdict.py` goes from 22 to 32 tests: a fake
+> `claude` on the test's `PATH` records the argv, the working directory, the
+> environment's keys and the stdin it receives, and the tests witness the
+> fallbacks and the re-pointing, empty-means-unset, the isolation flags, the
+> stripped environment, the temporary directory, exit 4 → 2, a harness error →
+> 2, a missing token → 2, and the three verdict outcomes.
+>
+> **WHAT IS CARRIED.** The previous landing's door reports
+> (`banner-door-ceremony.md`, `records-door-142.md`), which that landing could
+> not carry itself; each written by its door to the path it was dispatched
+> with.
+
+
 > **⟢ 2026-09-10 · THE CEREMONY UNDER THE DOOR — §4.6 READS THE REVIEWS RULE
 > FROM THE PROTECTION, AND THE TENTH CHECK RUN IS NAMED.** 2 tracked files are
 > rewritten (`exchange/THE_HANDOFF.md`, `session/harness/copilot.md`), 2 door
