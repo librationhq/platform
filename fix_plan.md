@@ -16,6 +16,78 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-11 · THE DOOR NO LONGER INLINES WHAT ITS MANIFEST SAYS IT
+> EXCLUDED, AND A CAPTURE WHOSE NAME GIT QUOTES REACHES THE JUDGE.** 2 tracked
+> files are rewritten (`packages/spine/tests/test_door_verdict.py`,
+> `tools/door.py`; staged bytes `packages/spine/tests/test_door_verdict.py`
+> `4675266aea6da70d`, `tools/door.py` `c2182b2e9e0adf45`; on `main` at
+> `68f5d7a`; land message `7377748fe4bfd135`), `session/HANDOFF_LOG.md` gains
+> an entry and this banner is appended — **4 paths in all.** In the rewritten
+> files: 8 hunks, 535 lines added, 27 removed.
+> `packages/spine/tests/test_door_verdict.py` goes from 46 to 58 witnesses, 12
+> of them new. No sealed path is touched: the fill checks the package against
+> all 12 entries of `tools/session.py`'s own `SEALED`, and the window checks
+> again. The cap stays 800,000 bytes and the manifested prefixes stay
+> ("evidence/captures/",) — this landing changes what the door does at the
+> edge of those two constants, not the constants.
+>
+> **THE DEFECT, DRIVEN.** A path under a manifested prefix is listed in the
+> brief — status, path, bytes, sha256 — and its bytes are not inlined, because
+> a judge with no tools can verify them against nothing. A file RENAMED into
+> that prefix broke the rule from the other side: git pairs the rename as old
+> path → new path, the new path is under the prefix and is listed, but the old
+> path is not, so the pathspec that excludes the prefix did not reach it and
+> the whole body was inlined below under the old name — beneath a manifest
+> block saying those bytes were not in the brief. Measured by running both
+> programs against one synthetic rename of a 189,531-byte tracked file into
+> the prefix, in a throwaway clone, in dry-run: the previous program's brief
+> carried the moved file's marker line 1 time(s) and exited 0; this landing's
+> brief carries it 0 times, exits 0, and its manifest names the rename on 1
+> line, status `R`, both paths, the new path's bytes and sha256. A capture
+> whose name carries a `"` or a `\` — which git always C-quotes, whatever
+> `core.quotePath` says — was neither manifested nor inlined; it reached the
+> judge as nothing. The door now unquotes what git wrote before it classifies
+> a path, so such a capture is listed like any other, and a name carrying a
+> tab, a newline or a carriage return is shown with that character escaped, so
+> it occupies one manifest line and can forge no second line.
+>
+> **WHAT HOLDS, AND HOW.** A rename over the cap still exits 2 and posts a
+> COMMENT, never an approval. That direction had to be kept deliberately:
+> excluding the rename's old side alone would have shrunk the measured diff
+> and turned a landing the door could not judge into one it approved. So the
+> size the cap is measured against is the larger of the diff BEFORE the
+> exclusion and the diff after it, never less than the previous program's
+> figure — so a re-pairing the previous program approved under the cap can now
+> exceed it and be refused — and for an ordinary landing only the inlined text
+> changes. When the old side of a rename into the prefix is also the parent of
+> another path the same landing changes, the exclusion is not applied — it
+> would hide that path too — and the moved body stays inlined under its old
+> name; the manifest header then says so, naming that old name. The briefs the
+> door builds for ordinary landings are unchanged: rebuilt for the two most
+> recent real landings, each is byte-identical to the previous program's,
+> manifest lines included, which is what a records door compares across
+> landings.
+>
+> **WHAT THIS DOES NOT CLAIM.** A COPY into the prefix names its source in the
+> manifest and leaves that source inlined, on purpose: git, when told to
+> detect copies, reports one as the new path AND a modification of the source,
+> and hiding the source would hide a real change from the judge. An ADD of an
+> enormous capture is still uncapped, because it is manifested and never
+> inlined — that shape pre-dates this landing and the manifest line is its
+> defence. A rename into the prefix shows no mode change in the brief: the
+> manifest line has no mode field, and neither this program nor the previous
+> one printed one. The brief's `PATHS CHANGED` list still shows git's own
+> quoted spelling while the manifest shows the real name, so that ordinary
+> landings' briefs stay byte-identical. Two landed records —
+> `evidence/identity/harness/manifest-DESIGN.md` and
+> `evidence/doors/banner-door-manifest.md` — now describe a mechanism narrower
+> than the one that runs; they are records of what was true when written and
+> are not edited. And this landing, like every change to the door's own
+> program, is judged in CI by the copy it carries: the self-source hole
+> `.github/workflows/door.yml` names in its own header is unchanged in class
+> here.
+
+
 > **⟢ 2026-09-11 · THE INSTRUMENT LEARNS THE LANDING TYPE, THE WALL HOLDS AT
 > EVERY GUARDED OPENING, THE SELF-TEST CAN FAIL AGAIN, AND TWO DOCUMENTS SAY
 > WHAT THEY MEANT.** 4 tracked files are rewritten (`START_HERE.md`,
