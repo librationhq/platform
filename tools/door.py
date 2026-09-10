@@ -13,12 +13,51 @@ key no maker holds. This program is the judging half. The workflow that runs it
 
     python3 tools/door.py --base <sha> --head <sha> --out <transcript> --report <report>
 
+WHAT JUDGES, AND ON WHOSE ACCOUNT. The founder ruled on 2026-09-10 that he will
+set no API key, ever, and that the door must judge through a harness on a
+subscription he already pays for (`exchange/RULINGS_2026-09-08.md`, ruling 10).
+So the judging call is not an API call: it is the Claude Code CLI run as a
+subprocess in print mode (`claude -p`), authenticated by
+`CLAUDE_CODE_OAUTH_TOKEN` — the one-year token `claude setup-token` mints from
+his subscription, minted by his hand and set by his hand as an Actions secret.
+There is no per-token bill at the margin; there is a shared budget instead, his
+own, and a usage cap is exit status 4 from the CLI, which this program maps to
+"could not judge", never to a refusal.
+
+THE MODEL IS A RULE, NOT A PIN (ruling 7): the most capable model the harness
+offers, at the highest or second-highest effort, never hard-coded. `best` is
+the harness's own alias for "the model the `fable` alias resolves to where Fable
+is available to you, otherwise the same model as `opus`" (the live model-config
+page) — the ruling's phrase with no family name in it; `max` is the highest effort the
+CLI exposes. Both are FALLBACKS that the repository variables `DOOR_MODEL` and
+`DOOR_EFFORT` re-point without a landing, and what actually served is read back
+out of the harness's JSON (`modelUsage`) and recorded in the report.
+
+WHY THESE FLAGS, AND NOT OTHERS. Each one closes a documented trap:
+  * `--bare` is NOT passed, and must never be. Bare mode "does not read
+    `CLAUDE_CODE_OAUTH_TOKEN`" — it would silently drop the subscription and
+    demand an API key, which is the thing the ruling forbids. (The docs say bare
+    "will become the default for `-p` in a future release", with no date; the day
+    that lands, this call must pass whatever flag keeps OAuth, and the workflow
+    pins a harness version so the flip cannot arrive unannounced.)
+  * `ANTHROPIC_API_KEY` is REMOVED from the child's environment. In `-p` "the key
+    is always used when present" — an API key anywhere in the runner's
+    environment outranks the subscription token and would bill per token.
+    `CLAUDECODE` is removed too: it marks a session already running inside the
+    harness, and the door must start clean rather than inherit one.
+  * The child runs in a FRESH TEMPORARY DIRECTORY, never the checkout. Without
+    `--bare`, a `-p` session "runs the hooks in a project's `.claude/settings.json`
+    and connects the servers in its `.mcp.json`, even in a folder you've never
+    trusted" — and on a `pull_request` event the checkout IS the pull request's
+    own head, so the judged branch could otherwise plant hooks inside its judge.
+    `--setting-sources user` and `--strict-mcp-config` close the same door twice.
+  * `--tools ""` gives the judge no tools at all, `--max-turns 1` one turn, and
+    `--no-session-persistence` leaves no transcript on the runner.
+
 It builds the door's brief the way §4.10 says a door must be briefed — the tip
 it was scoped against, the six checks of §4.7 read from the canon AT RUN TIME so
 the rubric cannot drift from the file that defines it, the whole diff, and an
-order to end with one line — and sends it through the spine's own provider seam
-(`packages.spine.understand.provider.make_anthropic_call`), which already holds
-§5.1's budgets on the socket. It writes the brief to `--out` BEFORE the call and
+order to end with one line. It writes the brief to `--out` BEFORE the call and
 the report AFTER, so a run that dies mid-stream leaves what it had (§4.10's
 checkpoint rule). The report alone — never the brief, never the diff — goes to
 `--report`, which is what the workflow posts as the review body.
@@ -27,39 +66,49 @@ THE EXIT CODE IS THE VERDICT, AND ONLY THE MODEL'S LAST LINE CAN SET 0 OR 1.
 `RECORDS SAFE` on the last line exits 0. `RECORDS REFUSED` on the last line
 exits 1. Every other outcome exits 2 — a missing or misplaced verdict, "SAFE
 with a defect", an answer in JSON, a diff too large to read whole, a missing
-key, a rubric it cannot find, a sha it cannot resolve, a dependency it cannot
-import, a call the seam aborted, and an output path it cannot write to. Exit 2
-means "the door could not judge"; its reason is written into the report when
-the report can be written at all, and the workflow posts it as a COMMENT: never
-an APPROVE, and never a REQUEST_CHANGES either, because a transport failure and
-a genuine refusal must not be indistinguishable in the founder's name. The
-route from a reading to an exit code is ONE function, `exit_code`, and every
-path in `main` goes through it — a code door found a `None` verdict handled two
-lines before that function, one token from an APPROVE the model never gave.
+token, a usage cap, a harness that timed out or exited non-zero, a rubric it
+cannot find, a sha it cannot resolve, and an output path it cannot write to.
+Exit 2 means "the door could not judge"; its reason is written into the report
+when the report can be written at all, and the workflow posts it as a COMMENT:
+never an APPROVE, and never a REQUEST_CHANGES either, because a transport
+failure and a genuine refusal must not be indistinguishable in the founder's
+name. The route from a reading to an exit code is ONE function, `exit_code`, and
+every path in `main` goes through it — a code door found a `None` verdict handled
+two lines before that function, one token from an APPROVE the model never gave.
 
 WHAT IT DOES NOT DO. It does not post the review — that needs the App's token,
 which lives in Actions secrets and is minted by the workflow, never here. It does
 not decide anything itself: the verdict is the model's, this program only refuses
-to misread it. It reads `ANTHROPIC_API_KEY` from the environment and passes it to
-the seam; it never prints it, never logs the request, and never writes it to
-either output. `--dry-run` builds and writes the brief without a key and without
-a call — the one exit 0 that is not a model's verdict, and unreachable from the
-workflow, whose argument list is fixed.
+to misread it. It reads `CLAUDE_CODE_OAUTH_TOKEN` from the environment and hands
+it to the harness through the child's environment; it never prints it, never logs
+the argument list, and never writes it to either output. `--dry-run` builds and
+writes the brief without a token and without a call — the one exit 0 that is not
+a model's verdict, and unreachable from the workflow, whose argument list is
+fixed.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 
-# The repository pins its escalation tier in DECISIONS.md D-015 — "escalation
-# tier = claude-opus-4-8, pinned", chosen for its retention terms. The door is
-# not the product runtime, but it inherits the pin rather than reasoning past a
-# ruling; `DOOR_MODEL` (a repository variable) overrides it without a landing.
-MODEL_DEFAULT = "claude-opus-4-8"
+# THE FALLBACKS, NOT PINS — ruling 7 (see the docstring). `best` is the CLI's
+# alias for the most capable model available to the plan (Fable where it is
+# available, otherwise Opus); `max` is the highest effort it exposes. The
+# repository variables `DOOR_MODEL` and `DOOR_EFFORT` override both without a
+# landing, and an EMPTY variable means unset (see `main`).
+MODEL_DEFAULT = "best"
+EFFORT_DEFAULT = "max"
+# Forty minutes. A judgement at `max` effort on a large diff runs long, and the
+# harness streams nothing this program can watch, so there is one wall and no
+# first-progress budget. `DOOR_HARD_TIMEOUT` (seconds) overrides it; the job's
+# own `timeout-minutes` in door.yml must stay above it.
+HARD_TIMEOUT_DEFAULT = 2400.0
 SAFE, REFUSED = "RECORDS SAFE", "RECORDS REFUSED"
 EXIT = {"SAFE": 0, "REFUSED": 1}
 COULD_NOT_JUDGE = 2
@@ -73,9 +122,10 @@ COULD_NOT_JUDGE = 2
 # of this comment carried a false count each — "~120 KB" for the largest, then
 # "four" over the cap — and a code door measured both.
 MAX_DIFF_BYTES = 800_000
-FIRST_PROGRESS_SECONDS = 60.0
-HARD_TIMEOUT_SECONDS = 1200.0
-MAX_TOKENS = 16_000
+# The harness's own exit status for "you have hit a usage limit" in `-p`. It is
+# not a verdict and it is not a defect in the landing: the founder's window will
+# reset. Documented at https://code.claude.com/docs/en/errors.
+HARNESS_USAGE_CAP_EXIT = 4
 
 
 class CouldNotJudge(Exception):
@@ -202,40 +252,98 @@ def exit_code(verdict: str | None) -> int:
     return EXIT.get(verdict, COULD_NOT_JUDGE)
 
 
-def call_model(root: str, system: str, user: str, model: str) -> tuple[str, str]:
-    key = os.environ.get("ANTHROPIC_API_KEY", "")
-    if not key:
-        raise CouldNotJudge("ANTHROPIC_API_KEY is not set; the door cannot judge "
-                            "without a funded call (use --dry-run to see the brief)")
-    sys.path.insert(0, root)
-    try:
-        from packages.spine.understand.provider import make_anthropic_call   # noqa: E402
-        from packages.spine.understand.runs import Prompt                    # noqa: E402
-    except ImportError as e:
-        raise CouldNotJudge("the spine's provider seam did not import: %s — the "
-                            "workflow must install the spine's declared dependencies" % e)
-    call = make_anthropic_call(model=model, api_key=key,
-                               first_progress_seconds=FIRST_PROGRESS_SECONDS,
-                               hard_timeout_seconds=HARD_TIMEOUT_SECONDS,
-                               max_tokens=MAX_TOKENS)
-    ticks = {"n": 0}
+def call_harness(system: str, user: str, model: str, effort: str,
+                 hard_timeout: float) -> tuple[str, str]:
+    """Run the judgement as `claude -p` and return `(text, meta)`.
 
-    def on_progress():
-        ticks["n"] += 1
-        if ticks["n"] % 50 == 0:
-            print(f"   … streaming ({ticks['n']} progress events)", flush=True)
-
+    Every flag and every deletion from the environment is a documented trap; the
+    module docstring says which. The token is required NON-EMPTY after `.strip()`
+    because Actions exports an unset secret as the empty string and a
+    whitespace-only value would reach the harness as "logged out" much later,
+    inside the run, where it surfaces as a failure result rather than as the
+    plain missing-credential this is.
+    """
+    token = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip()
+    if not token:
+        raise CouldNotJudge(
+            "CLAUDE_CODE_OAUTH_TOKEN is not set, or is empty; the door judges through "
+            "the Claude Code harness on the founder's subscription and cannot judge "
+            "without it (RUNBOOK step 6; use --dry-run to see the brief)")
+    env = dict(os.environ)
+    env["CLAUDE_CODE_OAUTH_TOKEN"] = token
+    env.pop("ANTHROPIC_API_KEY", None)   # in `-p` a key always outranks the token
+    env.pop("CLAUDECODE", None)          # never inherit an enclosing harness session
+    argv = ["claude", "-p",
+            "--model", model,
+            "--effort", effort,
+            "--tools", "",                       # no tools at all
+            "--max-turns", "1",
+            "--output-format", "json",
+            "--no-session-persistence",
+            "--setting-sources", "user",         # never the judged branch's settings
+            "--strict-mcp-config",               # never the judged branch's MCP servers
+            "--system-prompt", system]
+    # NOT the checkout: on a `pull_request` event the checkout is the pull
+    # request's own head, and a non-bare `-p` session runs the hooks and MCP
+    # servers of the directory it starts in.
+    cwd = tempfile.mkdtemp(prefix="door-")
     try:
-        result = call("records-door", Prompt(system=system, user=user), on_progress)
-    except Exception as e:   # CallAborted, StreamTruncated, ProviderHTTPError, socket errors
-        raise CouldNotJudge("the call did not complete: %s: %s" % (type(e).__name__, e))
-    output = result.output
-    # The seam parses JSON when the model answers in it; a door answers in prose,
-    # so a dict here means the model did not do what it was told. It is rendered
-    # and then fails the last-line test, which is exit 2 — never silently 0 or 1.
-    text = output if isinstance(output, str) else repr(output)
-    meta = ("_model served: %s; tokens in/out: %s/%s_"
-            % (result.model_served or model, result.tokens_in, result.tokens_out))
+        p = subprocess.run(argv, input=user, cwd=cwd, env=env, timeout=hard_timeout,
+                           capture_output=True, text=True)
+    except subprocess.TimeoutExpired:
+        raise CouldNotJudge("the harness did not answer within the %s-second hard timeout "
+                            "(DOOR_HARD_TIMEOUT overrides it)" % f"{hard_timeout:,.0f}")
+    if p.returncode == HARNESS_USAGE_CAP_EXIT:
+        raise CouldNotJudge(
+            "the harness reports a usage cap (exit %d) on the subscription this door "
+            "judges on. That is not a refusal and not a defect in this landing: the "
+            "door shares one budget with the founder's own sessions, and the window "
+            "resets. Re-run the job after it does." % HARNESS_USAGE_CAP_EXIT)
+    if p.returncode != 0:
+        # THE FIRST 300 CHARACTERS ONLY. The CLI never echoes the credential it
+        # authenticated with, so the token cannot be in either stream; but this
+        # text is written into a report that the workflow POSTS PUBLICLY on the
+        # pull request, so whatever a future harness decides to print on the way
+        # out is capped before it can become a paste.
+        detail = (p.stderr.strip() or p.stdout.strip())[:300]
+        raise CouldNotJudge("the harness exited %d: %s" % (p.returncode, detail))
+    try:
+        payload = json.loads(p.stdout)
+    except ValueError as e:
+        raise CouldNotJudge("the harness's JSON did not parse (%s); the first 300 "
+                            "characters were: %s" % (e, p.stdout.strip()[:300]))
+    if not isinstance(payload, dict):
+        raise CouldNotJudge("the harness's JSON was %s, not an object" % type(payload).__name__)
+    if payload.get("is_error"):
+        raise CouldNotJudge("the harness returned an error result: %s"
+                            % str(payload.get("result"))[:300])
+    text = payload.get("result")
+    if not isinstance(text, str):
+        # A dict here means `--json-schema` structured output or a shape this
+        # program does not know; either way there is no prose to read a last line
+        # from, and inventing one is how a door approves on nothing.
+        raise CouldNotJudge("the harness's JSON carried no string `result` (it carried %s)"
+                            % type(text).__name__)
+    usage = payload.get("usage") or {}
+    # TOKENS IN IS THE SUM OF THREE COUNTERS, NEVER `input_tokens` ALONE. The
+    # hand's live judgement of pull request #142 on 2026-09-10 reported
+    # `input_tokens` = 2 on a 224,430-byte brief; the other 115,726 arrived as
+    # `cache_creation_input_tokens`. A report printing "2" would read as a door
+    # that never saw the diff.
+    tokens_in = sum(int(usage.get(k) or 0) for k in
+                    ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    # `modelUsage` is keyed by the model that actually served — the requested name
+    # is only what was asked for, and `best` is an alias that resolves server-side.
+    served = ", ".join(payload.get("modelUsage") or {}) or model
+    # `total_cost_usd` is what the harness computes locally from a bundled price
+    # table — "client-side estimates, not authoritative billing data". On the
+    # subscription route nothing is billed per token at all, so the figure is
+    # notional and the report says so in those words.
+    head = "claude %s" % payload["version"] if payload.get("version") else "claude"
+    meta = ("_harness: %s; model served: %s; tokens in/out: %s/%s; notional API cost as "
+            "the harness reports it: $%s_"
+            % (head, served, tokens_in, usage.get("output_tokens", "?"),
+               payload.get("total_cost_usd", "?")))
     return text, meta
 
 
@@ -257,6 +365,9 @@ def main(argv=None) -> int:
     # `os.environ.get(k, default)` returns the default only for an ABSENT key — a
     # code door measured `model=""` going to the wire. `or` treats empty as unset.
     p.add_argument("--model", default=os.environ.get("DOOR_MODEL") or MODEL_DEFAULT)
+    p.add_argument("--effort", default=os.environ.get("DOOR_EFFORT") or EFFORT_DEFAULT)
+    p.add_argument("--hard-timeout", type=float,
+                   default=os.environ.get("DOOR_HARD_TIMEOUT") or HARD_TIMEOUT_DEFAULT)
     p.add_argument("--pr-body-file", default=None)
     p.add_argument("--dry-run", action="store_true", help="write the brief; do not call")
     a = p.parse_args(argv)
@@ -285,7 +396,8 @@ def main(argv=None) -> int:
     try:
         pr_body = open(a.pr_body_file, encoding="utf-8").read() if a.pr_body_file else ""
         system, user = build_brief(root, a.base, a.head, pr_body)
-        write(a.out, head_line + f"_model: {a.model}; brief written before the call, per §4.10_\n\n"
+        write(a.out, head_line
+              + f"_model: {a.model}; effort: {a.effort}; brief written before the call, per §4.10_\n\n"
               "## THE BRIEF\n\n### system\n\n" + system + "\n\n### user\n\n" + user + "\n")
         wrote["transcript"] = True
         print(f"-- brief written to {a.out} ({len(user.encode()):,} bytes of user turn)")
@@ -293,7 +405,7 @@ def main(argv=None) -> int:
             write(report_path, head_line + "_dry run: no call made, no verdict_\n")
             print("-- dry run: no call made")
             return 0
-        text, meta = call_model(root, system, user, a.model)
+        text, meta = call_harness(system, user, a.model, a.effort, a.hard_timeout)
         report = head_line + "## THE DOOR'S REPORT\n\n" + meta + "\n\n" + text.rstrip() + "\n"
         write(a.out, "\n\n" + report, "a")
         write(report_path, report)

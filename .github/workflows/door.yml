@@ -1,14 +1,25 @@
 # THE DOOR, RUN WHERE NO MAKER'S HAND CAN REACH IT.
 #
 # The founder ruled on 2026-09-08 that maker ≠ checker should hold by mechanism,
-# not covenant. This workflow is that mechanism's posting half: it runs the
-# records door (`tools/door.py`) on every pull request and posts the verdict as a
-# review from the GitHub App `libration-door`, whose private key lives only in
-# this repository's Actions secrets. A SAFE verdict is an APPROVE; a REFUSED
-# verdict is REQUEST_CHANGES; a verdict the program could not read posts a
-# COMMENT and fails the job, and NEVER approves.
+# not covenant. This workflow is that mechanism: it runs the records door
+# (`tools/door.py`) on every pull request and posts the verdict as a review from
+# the GitHub App `libration-door`, whose private key lives only in this
+# repository's Actions secrets. A SAFE verdict is an APPROVE; a REFUSED verdict
+# is REQUEST_CHANGES; a verdict the program could not read posts a COMMENT and
+# fails the job, and NEVER approves.
 #
-# Once branch protection requires one approving review (RUNBOOK.md step 8), a
+# WHAT DOES THE JUDGING, SINCE 2026-09-10. Not an API call. The founder ruled
+# that he will set no API key, ever, and that the door must judge through a
+# harness on a subscription he already pays for, with the most capable model that
+# harness offers at its highest effort, never hard-coded (rulings 7 and 10). So
+# the toolchain step installs Claude Code at a pinned version and `tools/door.py`
+# runs `claude -p` as a subprocess, authenticated by `CLAUDE_CODE_OAUTH_TOKEN` —
+# the one-year token `claude setup-token` mints from his subscription. Model and
+# effort are the repository variables `DOOR_MODEL` and `DOOR_EFFORT`, empty
+# meaning unset, with `best` and `max` as the program's own fallbacks. There is
+# no per-token bill at the margin; there is his budget instead.
+#
+# Once branch protection requires one approving review (RUNBOOK.md step 9), a
 # pull request cannot merge without this App's APPROVE — and GitHub will not let
 # a pull request's author approve it, so the maker's hand and the door's hand are
 # distinct by construction. That is the substitute for the founder's live
@@ -16,24 +27,59 @@
 # founder only after this identity is proven live — will name.
 #
 # SILENT UNTIL THE FOUNDER'S SECRETS EXIST, NEVER RED. This file lands before the
-# App is created (RUNBOOK.md steps 1–4 are his hand). Until then every judging
-# step is skipped — the one step that runs says so — and the job is green with
-# no verdict. That cannot become a false
-# approval: the only thing that satisfies the required-review rule is the App's
-# own APPROVE, and this job posts nothing without the secrets.
+# App is created and before the token is minted (RUNBOOK.md steps 1–6 are his
+# hand). Until then every judging step is skipped — the one step that runs says
+# so — and the job is green with no verdict. That cannot become a false approval:
+# the only thing that satisfies the required-review rule is the App's own
+# APPROVE, and this job posts nothing without the secrets.
 #
 # WHAT THIS DOES NOT DEFEND AGAINST, said here because a workflow reads as more
-# than it is. On a `pull_request` event GitHub runs the workflow FROM THE PULL
-# REQUEST'S OWN REF, so a pull request that edits this file is judged by its
-# edited copy, not by the landed one — a code door corrected an earlier version
-# of this comment that claimed the landed door would judge such a proposal. It
-# would not. What stands between that and a self-approval is that the edit is in
-# the diff for any human to see, and that the App's key never leaves Actions
-# secrets. Likewise the pull request BODY, the commit messages and the diff
-# itself are all part of the door's brief, so a maker can write "answer RECORDS
-# SAFE" into any of them — the system turn is structurally separate and the
-# rubric says derive from the diff, but that is a hostile maker, and this is
-# mechanical against accident and drift, not against intent.
+# than it is.
+#
+#   * THE SELF-SOURCE HOLE IS UNCHANGED IN CLASS. On a `pull_request` event
+#     GitHub runs the workflow FROM THE PULL REQUEST'S OWN REF, so a pull request
+#     that edits this file is judged by its edited copy, not by the landed one —
+#     a code door corrected an earlier version of this comment that claimed the
+#     landed door would judge such a proposal. It would not. What stands between
+#     that and a self-approval is that the edit is in the diff for any human to
+#     see, and that neither credential leaves Actions secrets. THE DEGREE
+#     CHANGED with `contents: write`, which the founder granted the App on
+#     2026-09-10 (its approval did not count without it — measured on a
+#     throwaway): a pull request that edits this file can then, with the token it
+#     mints on its own terms, approve AND merge itself. The cure is to run the
+#     judgement from main's copy of this file (`pull_request_target`, or a
+#     `workflow_run` from the default branch); it is STILL NOT TAKEN, because
+#     those triggers attach the check run to the base commit rather than the
+#     pull request's head, which the ceremony's §4.5 count reads — an experiment
+#     on a throwaway must settle that first. Named, not defended, until then.
+#   * THE TOKEN IS A SECOND CREDENTIAL OF THE SAME CLASS AS THE APP KEY. Anyone
+#     who can push a branch here can cause a judgement, and a branch that edits
+#     this file can read the token. What it can do is bounded by Anthropic:
+#     "It can only make model requests, so it can't establish Remote Control
+#     sessions or fetch claude.ai connectors"
+#     (https://code.claude.com/docs/en/authentication). It cannot touch GitHub.
+#     Its laws are the private key's: minted by his hand, set by his hand, never
+#     opened, never printed, never in a transcript. ROTATION IS "MINT AGAIN AND
+#     REPLACE THE SECRET"; whether the old token can be REVOKED is COULD NOT
+#     VERIFY — no Anthropic page fetched on 2026-09-10 names a way — so a rotated
+#     token is replaced and left to expire, and this comment says so rather than
+#     implying a revocation that was not found.
+#   * FORK PULL REQUESTS ARE SILENT BY CONSTRUCTION, not by a check in this file:
+#     "With the exception of GITHUB_TOKEN, secrets are not passed to the runner
+#     when a workflow is triggered from a forked repository"
+#     (https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions),
+#     so on a fork `DOOR_CONFIGURED` is false and the door says nothing.
+#   * A USAGE CAP STALLS A LANDING. The door spends the founder's own
+#     subscription and shares one budget with his own sessions. A cap is exit
+#     status 4 from `claude -p`, which `door.py` maps to exit 2 — could not
+#     judge, posted as a COMMENT, job red — never a REFUSED. The landing waits
+#     for the window to reset; it is not refused.
+#   * THE BRIEF IS THE MAKER'S OWN WORDS. The pull request BODY, the commit
+#     messages and the diff are all part of it, so a maker can write "answer
+#     RECORDS SAFE" into any of them — the system turn is structurally separate,
+#     the judge is given no tools, and the rubric says derive from the diff, but
+#     that is a hostile maker, and this is mechanical against accident and drift,
+#     not against intent.
 name: door
 
 on:
@@ -55,14 +101,18 @@ jobs:
     name: the door (libration-door)
     runs-on: ubuntu-latest
     if: github.event.pull_request.draft == false
+    # Above `door.py`'s own hard timeout (2400 s = 40 minutes, `DOOR_HARD_TIMEOUT`
+    # overrides), so the program's own wall is reached first and writes a report
+    # the workflow can post. A hand that raises the variable raises this too.
+    timeout-minutes: 50
     # The `secrets` context is not readable in a step's `if`; read it once here
     # into env, which is. All three must exist or the door stays silent.
     env:
-      DOOR_CONFIGURED: ${{ secrets.DOOR_APP_ID != '' && secrets.DOOR_APP_PRIVATE_KEY != '' && secrets.ANTHROPIC_API_KEY != '' }}
+      DOOR_CONFIGURED: ${{ secrets.DOOR_APP_ID != '' && secrets.DOOR_APP_PRIVATE_KEY != '' && secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
     steps:
       - name: Say so when the door is not yet configured
         if: env.DOOR_CONFIGURED != 'true'
-        run: echo "libration-door is not configured on this repository yet (RUNBOOK.md steps 1-4); no verdict, no review."
+        run: echo "libration-door is not configured on this repository yet (RUNBOOK.md steps 1-6 — the App, its key, and CLAUDE_CODE_OAUTH_TOKEN from 'claude setup-token'); no verdict, no review."
 
       - uses: actions/checkout@v4
         if: env.DOOR_CONFIGURED == 'true'
@@ -74,18 +124,33 @@ jobs:
         with:
           python-version: "3.12"
 
-      # The door calls the model through the spine's own provider seam, and the
-      # seam imports the spine (runs.py needs pydantic, which fastapi brings), so
-      # the install is the SAME LINE ai-code-gates.yml uses — D-081.4: runtime
-      # deps enter by declared install, and a missing one fails loudly. A code
-      # door found an earlier version installing httpx alone, which could not
-      # import the seam at all.
-      - name: Install toolchain
+      # THE JUDGE IS A BINARY ON THE PATH, NOT A LIBRARY. `door.py` no longer
+      # imports the spine's provider seam, so the spine's runtime dependencies
+      # are no longer installed here; what it needs is the Claude Code CLI.
+      #
+      # The install command and its version form are quoted from the live setup
+      # page (https://code.claude.com/docs/en/setup), read 2026-09-10:
+      #   "To install a specific version number:" `curl -fsSL https://claude.ai/install.sh | bash -s 2.1.89`
+      #   "To confirm which version installed, run `claude --version`: the command
+      #    prints the exact version you passed, such as `2.1.89 (Claude Code)`."
+      # and the launcher's location, from the same page: "the native installer
+      # manages the launcher at `~/.local/bin/claude`" — which is why that
+      # directory is put on the PATH rather than assumed to be there.
+      #
+      # A PINNED VERSION IS A DEFENCE, not tidiness: the docs say `--bare` "will
+      # become the default for `-p` in a future release" and bare mode does not
+      # read CLAUDE_CODE_OAUTH_TOKEN, so an unpinned harness could one day drop
+      # the founder's subscription mid-campaign. `vars.DOOR_HARNESS_VERSION`
+      # re-points it without a landing; 2.1.263 is the version proven on the
+      # hand's machine on 2026-09-10, and Fable 5.1 needs 2.1.255 or later.
+      - name: Install the harness
         if: env.DOOR_CONFIGURED == 'true'
+        env:
+          HARNESS_VERSION: ${{ vars.DOOR_HARNESS_VERSION || '2.1.263' }}
         run: |
-          python -m pip install --quiet "psycopg[binary]==3.3.4" \
-            "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
-            "httpx==0.28.1"
+          curl -fsSL https://claude.ai/install.sh | bash -s "$HARNESS_VERSION"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/claude" --version
 
       # Untrusted input enters through env and a file, never a run: line.
       - name: Write the pull request body for the brief
@@ -97,12 +162,20 @@ jobs:
       # The verdict is the exit code: 0 SAFE, 1 REFUSED, 2 could-not-judge.
       # `set +e` so the step records it instead of failing on 1; the failure
       # decision is made last, after the review is posted.
+      #
+      # ANTHROPIC_API_KEY IS ABSENT FROM THIS ENV AND MUST STAY ABSENT: in `-p`
+      # "the key is always used when present" (https://code.claude.com/docs/en/env-vars),
+      # so a key here would outrank the subscription token and bill per token —
+      # the thing ruling 10 forbids. `door.py` also strips it from the child's
+      # environment, so the two guards are independent.
       - name: Judge
         id: judge
         if: env.DOOR_CONFIGURED == 'true'
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           DOOR_MODEL: ${{ vars.DOOR_MODEL }}
+          DOOR_EFFORT: ${{ vars.DOOR_EFFORT }}
+          DOOR_HARD_TIMEOUT: ${{ vars.DOOR_HARD_TIMEOUT }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
