@@ -347,3 +347,39 @@ you are writing a plan, and a plan does not go in this file.
   depends on a harness's own directory, and the report-only role that no code
   enforces. The campaign's own reports and the record of which
   harnesses were and were not driven ride a later landing.
+
+---
+
+## 2026-09-11T03:35:17+0530 · claude-code · landing
+
+- **commit** `68f5d7a` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at 68f5d7a when this landing opened`
+- **what was done** The door's manifest fix, the second of the verification
+  campaign's cure landings. `tools/door.py` lists a path under a manifested prefix
+  instead of inlining its bytes; a file RENAMED into that prefix defeated the rule
+  from the other side, because the old path sat outside the prefix and the
+  exclusion never reached it, so the whole body was inlined under the old name
+  beneath a manifest block saying it was not in the brief. The door now manifests
+  such a rename on one line — status R, both paths, the new path's bytes and
+  sha256 — and inlines it under neither path, unless the old name has become a
+  directory holding new files, in which case nothing is excluded and everything is
+  judged. A capture whose name git C-quotes (a double quote or a backslash, which
+  `core.quotePath` never suppresses) was neither manifested nor inlined; the door
+  now unquotes what git wrote before it classifies a path. The size the cap is
+  measured against is the larger of the diff before and after the exclusion, so a
+  rename over the cap still
+  exits 2 and a landing the door could not judge cannot become one it approves.
+  The briefs for the two most recent real landings rebuild byte-identical.
+  `packages/spine/tests/test_door_verdict.py` carries the twelve new witnesses; ten
+  are red against the previous program, and the over-cap guard and the
+  ordinary-line control are green on both sides by design.
+- **what this entry corrects** Nothing landed before this is reverted; both
+  rewritten files are `main`'s own copies with these hunks applied. A copy's source
+  stays inlined on purpose, an add of an enormous capture is still uncapped as it
+  always was, and two landed records now describe a narrower mechanism than the one
+  that runs and are not edited.
+- **what is next** The evidence landing: the verification campaign's own records,
+  the report backlog, and this landing's and the cure landing's door reports land
+  under `evidence/`. Then the founder's word on the stamp, docket item 0, which is
+  the next act and is his.

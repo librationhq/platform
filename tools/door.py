@@ -61,13 +61,28 @@ and the brief tells the judge to run every check the mandate lists, never a
 fixed number — the whole diff, and an order to end with one line. THE ONE
 EXCEPTION TO "THE WHOLE DIFF" is MANIFEST_PREFIXES: a changed path under one of
 them is MANIFESTED — one line carrying its status, its byte size and the sha256
-of its blob, and a deletion carries `deleted` and no size or digest — and its
-bytes never enter the brief, because a gate capture is test-runner output that a
-judge with no tools cannot verify against anything and 1.9 MB of them would only
-trip the cap. It writes the brief to `--out` BEFORE the call and the report
-AFTER, so a run that dies mid-stream leaves what it had (§4.10's checkpoint
-rule). The report alone — never the brief, never the diff — goes to `--report`,
-which is what the workflow posts as the review body.
+of its blob; a deletion carries `deleted` and no size or digest, and a rename or
+a copy also names the path it came from, and a name carrying a tab, a newline or
+a backslash is printed with C escapes so that the line keeps that shape — and
+its bytes never enter the brief,
+because a gate capture is test-runner output that a judge with no tools cannot
+verify against anything and 1.9 MB of them would only trip the cap. TWO WAYS A
+PATH USED TO FALL OUT OF BOTH HALVES ARE CLOSED HERE: every path git prints is
+UNQUOTED before it is classified, because git C-quotes a name containing a quote
+or a backslash whatever `core.quotePath` says; and a RENAME's old side is
+excluded from the inlined diff beside its new one, because excluding the new
+side alone unpairs the rename and inlines the manifested body under the old
+name. The cap is still measured on the diff WITHOUT that second exclusion, so a
+megabyte moved under a capture name keeps needing a door with a human hand. THE
+OLD SIDE IS NOT EXCLUDED when the same commit put a path under it: a pathspec
+excludes a directory prefix too, so that exclusion would take the new path with
+it and a file added under the old name would fall out of both halves itself; the
+manifest header then NAMES that old path and says its bytes are in the brief
+after all, because for it alone the header's own sentence is false. It
+writes the brief to `--out` BEFORE the call and the report AFTER, so a run that
+dies mid-stream leaves what it had (§4.10's checkpoint rule). The report alone —
+never the brief, never the diff — goes to `--report`, which is what the workflow
+posts as the review body.
 
 THE EXIT CODE IS THE VERDICT, AND ONLY THE MODEL'S LAST LINE CAN SET 0 OR 1.
 `RECORDS SAFE` on the last line exits 0. `RECORDS REFUSED` on the last line
@@ -172,6 +187,52 @@ def blob_bytes(root: str, rev: str, path: str) -> bytes:
     return p.stdout
 
 
+# The C escapes git writes in a quoted path (`quote.c`), as the byte each stands
+# for. Anything else after a backslash is one to three OCTAL digits — one byte of
+# a UTF-8 sequence — which is why the path is rebuilt as bytes and decoded once.
+C_QUOTED = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9, "v": 11, "\\": 92, '"': 34}
+
+
+def unquote(path: str) -> str:
+    """A path as git prints it → the path as it is on disk.
+
+    `-c core.quotePath=false` suppresses quoting of NON-ASCII bytes and nothing
+    else: git ALWAYS C-quotes a path containing `"`, `\\` or a control character,
+    as `"evidence/captures/quote\\"751.txt"`. Such a path used to be judged by
+    NOTHING — `startswith` sees a leading `"` so it was not manifested, while the
+    `:(exclude)` pathspec matches the real name so its bytes were not inlined
+    either — and the brief said exit 0. Non-quoted paths are returned untouched.
+    """
+    if not (len(path) > 1 and path.startswith('"') and path.endswith('"')):
+        return path
+    out = bytearray()
+    for esc, raw in re.findall(r'\\([abfnrtv\\"]|[0-7]{1,3})|([^\\]+)', path[1:-1]):
+        if raw:
+            out += raw.encode()          # git left these bytes alone; so do we
+        else:
+            out.append(C_QUOTED[esc] if esc in C_QUOTED else int(esc, 8))
+    return out.decode("utf-8", "replace")
+
+
+def show(path: str) -> str:
+    """A path as ONE field of ONE manifest line.
+
+    `unquote` hands back the name as it is on disk, and on APFS that name may
+    carry a TAB or a NEWLINE. Printed raw into the manifest those break the
+    block's grammar rather than the door's logic: a tab makes six tab-separated
+    fields where the format promises four, and a newline makes two rendered
+    lines under a header that still counts one path — enough room for a filename
+    to write a syntactically perfect manifest line of its own, for a path that
+    does not exist, with a digest of its choosing. A code door drove that
+    injection on 2026-09-10. The backslash is escaped FIRST and for that reason
+    only: without it a tab and the two characters `\\t` would render the same and
+    the escaping would not be reversible.
+    """
+    for raw, esc in (("\\", "\\\\"), ("\t", "\\t"), ("\n", "\\n"), ("\r", "\\r")):
+        path = path.replace(raw, esc)
+    return path
+
+
 def commit_exists(root: str, sha: str) -> bool:
     # `rev-parse --verify` echoes any 40-hex string back with exit 0 whether or not
     # the object exists — a code door measured it — so it cannot guard this. Asking
@@ -218,33 +279,80 @@ def build_brief(root: str, base: str, head: str, pr_body: str = "") -> tuple[str
             raise CouldNotJudge("%s %s is not a commit in this checkout" % (name, sha))
     diff_range, log_range = f"{base}...{head}", f"{base}..{head}"
     # `-c core.quotePath=false` ON THIS CALL ALONE: git C-quotes a non-ASCII path
-    # by default (`"evidence/captures/land-capture-\303\251.txt"`), which the
-    # pathspec below still excludes from the diff but `startswith` no longer
-    # matches — the path would fall out of both halves and be judged by neither.
+    # by default (`"evidence/captures/land-capture-\303\251.txt"`). `unquote`
+    # below now undoes that too, so the flag is no longer the only thing standing
+    # between such a path and falling out of both halves; it stays because the
+    # PATHS CHANGED block goes to the judge verbatim, and a capture named in a
+    # language with accents should reach it in that language, not in octal.
     paths = git(root, "-c", "core.quotePath=false", "diff", "--name-status", diff_range)
-    manifest = []
+    # EVERY LINE'S HEAD-SIDE PATH, unquoted, before the loop. A rename's old side
+    # is excluded below by a pathspec, and a pathspec matches a DIRECTORY PREFIX
+    # as well as a path — `literal` turns off wildcards, not that — so excluding
+    # an old path `p` also excludes everything under `p/`. That is reachable in
+    # one commit: `git mv evidence/pending evidence/captures/x` while
+    # `evidence/pending/` becomes a directory holding a new file. A code door
+    # built it on 2026-09-10 and watched a new file carrying `os.system` fall out
+    # of BOTH halves at exit 0 — the same defect this paragraph exists to close,
+    # relocated. Only a head-side path can be a descendant: the old path was a
+    # file at base, so nothing under `p/` existed there.
+    at_head = [unquote(ln.split("\t")[-1]) for ln in paths.splitlines()]
+    manifest, moved_from, inlined_old = [], [], []
     for line in paths.splitlines():
-        # `<status>\t<path>`, except a rename, which is `R<score>\t<old>\t<new>`:
-        # the path that exists at head is the LAST field and the status is the
-        # letter, never the similarity score.
-        field = line.split("\t")
+        # `<status>\t<path>`, except a rename or a copy, which is
+        # `R<score>\t<old>\t<new>`: the path that exists at head is the LAST field
+        # and the status is the letter, never the similarity score. Every field is
+        # unquoted first, or a name git C-quotes is classified as neither half.
+        field = [unquote(f) for f in line.split("\t")]
         if len(field) < 2:
             continue
         status, path = (field[0][0], field[-1]) if len(field) > 2 else (field[0], field[1])
         if not any(path.startswith(pre) for pre in MANIFEST_PREFIXES):
             continue
         if status.startswith("D"):        # nothing at head to size or digest
-            manifest.append("%s\t%s\tdeleted" % (status, path))
+            manifest.append("%s\t%s\tdeleted" % (status, show(path)))
             continue
-        manifest.append("%s\t%s\t%s bytes\tsha256 %s"
-                        % (status, path,
+        # A RENAME INTO A PREFIX IS MANIFESTED ON BOTH NAMES AND INLINED UNDER
+        # NEITHER. The pathspec below excludes the new side, which unpairs the
+        # rename, so the whole body arrived under the OLD name — bytes the line
+        # written here says are not in this brief; the old side is excluded too.
+        # A COPY's source still exists at head and may carry a change of its own,
+        # so it is named on the line but never excluded from the diff.
+        # AND THE OLD SIDE IS NOT EXCLUDED WHEN SOMETHING IN THIS RANGE LIVES
+        # UNDER IT: the exclusion would take that path with it. Skipping it puts
+        # the manifested body back in the brief under the old name — noisy, and
+        # what a door without this paragraph did — but a brief that repeats
+        # itself is honest where a brief that is missing a file is not, and the
+        # cap still holds over both. WHICH OLD SIDES THOSE ARE IS NAMED IN THE
+        # HEADER, because "their bytes are not in this brief" is false about
+        # exactly them and the judge has no other way to know the exception
+        # applies.
+        source = ""
+        if len(field) > 2:
+            source = "\tfrom %s" % show(field[-2])
+            if status == "R":
+                if any(p.startswith(field[-2] + "/") for p in at_head):
+                    inlined_old.append(field[-2])
+                else:
+                    moved_from.append(":(exclude,literal)%s" % field[-2])
+        manifest.append("%s\t%s\t%s bytes\tsha256 %s%s"
+                        % (status, show(path),
                            git(root, "cat-file", "-s", "%s:%s" % (head, path)).strip(),
-                           hashlib.sha256(blob_bytes(root, head, path)).hexdigest()))
+                           hashlib.sha256(blob_bytes(root, head, path)).hexdigest(),
+                           source))
     # THE CAP IS ON THE INLINED DIFF ALONE. Every manifested path's bytes are
     # excluded here, so they cannot spend the budget they would never be judged on.
-    diff = git(root, "diff", diff_range, "--", ".",
-               *(":(exclude)%s" % pre for pre in MANIFEST_PREFIXES))
+    exclude = [":(exclude)%s" % pre for pre in MANIFEST_PREFIXES]
+    diff = git(root, "diff", diff_range, "--", ".", *exclude)
     size = len(diff.encode())
+    if moved_from:
+        # AND THE CAP IS MEASURED BEFORE THE OLD SIDES COME OUT — on exactly the
+        # bytes a door without this paragraph would have had to read. Dropping a
+        # rename's old body is a truthfulness fix, not a budget: a megabyte moved
+        # under a capture name must keep needing a door with a human hand rather
+        # than become an exit 0 because the manifest now hides it. `max` because
+        # removing a source can re-pair rename detection and grow what is inlined.
+        diff = git(root, "diff", diff_range, "--", ".", *exclude, *moved_from)
+        size = max(size, len(diff.encode()))
     if size > MAX_DIFF_BYTES:
         raise CouldNotJudge("the diff is %s bytes, over the %s-byte cap this door can "
                             "read whole; it needs a door with a human hand"
@@ -252,6 +360,33 @@ def build_brief(root: str, base: str, head: str, pr_body: str = "") -> tuple[str
     log = git(root, "log", "--format=%H%n%B", log_range)
     rng = diff_range
     prefixes = ", ".join("`%s`" % pre for pre in MANIFEST_PREFIXES)
+    # THE HEADER'S TWO EXCEPTIONS, EACH PRINTED ONLY WHEN IT APPLIES. A brief in
+    # which neither applies — every landing this repository has ever had — is
+    # byte-identical to the brief a door without this paragraph wrote, which is
+    # the shape a records door compares across landings. `show` is the only thing
+    # that can put a backslash into a rendered line, so "a line contains one" is
+    # exactly "a name carried a backslash, a tab, a newline or a carriage return".
+    caveats = ""
+    if inlined_old:
+        # SINGULAR AND PLURAL BOTH WRITTEN OUT. The list can hold more than one
+        # and a plural list under "that old name" is a sentence the door does not
+        # mean; a code door drove two collisions in one range on 2026-09-11.
+        caveats += ("; EXCEPT %s, whose bytes ARE in this brief, inlined under %s"
+                    % (", ".join(show(p) for p in inlined_old),
+                       "that old name — this range also put a path under it, so excluding "
+                       "the old name would have taken that path out of the brief too"
+                       if len(inlined_old) == 1 else
+                       "those old names — this range also put a path under each of them, "
+                       "so excluding those names would have taken those paths out of the "
+                       "brief too"))
+    if any("\\" in ln for ln in manifest):
+        # NO FIELD COUNT HERE. An add carries four fields, a deletion three, and a
+        # rename or a copy five — so "four tab-separated fields" was a false
+        # universal in the door's own voice, which a code door measured on
+        # 2026-09-11. What the escaping guarantees is the LINE, not a count.
+        caveats += ("; a name below is shown ESCAPED — `\\t` is a tab, `\\n` a newline, "
+                    "`\\r` a carriage return, `\\\\` a backslash — so that every path here "
+                    "is exactly one tab-separated line")
     system = (
         "You are the INDEPENDENT RECORDS DOOR for the Libration platform campaign. "
         "You built nothing here; you verify and you attack. A maker cannot audit its "
@@ -281,7 +416,8 @@ def build_brief(root: str, base: str, head: str, pr_body: str = "") -> tuple[str
         f"PATHS CHANGED (git diff --name-status):\n{paths}\n"
         + (f"MANIFESTED EVIDENCE ({len(manifest)} path(s); their bytes are not in this "
            "brief — judge their names, count and digests against the banner, the README "
-           "and the commit message):\n" + "\n".join(manifest) + "\n\n" if manifest else "")
+           f"and the commit message{caveats}):\n"
+           + "\n".join(manifest) + "\n\n" if manifest else "")
         + f"COMMIT(S) IN THE RANGE (sha then full message):\n{log}\n"
         + (f"PULL REQUEST BODY:\n{pr_body}\n\n" if pr_body else "")
         + "THE DIFF:\n```diff\n" + diff + "\n```\n\n"

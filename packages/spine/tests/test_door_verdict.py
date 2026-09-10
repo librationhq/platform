@@ -41,9 +41,19 @@ bytes excluded from the diff entirely, so 1.9 MB of gate captures no longer
 spends a cap that a judge would never have judged them on. None of that shows in
 a verdict either: a mutant that inlined the captures anyway, or manifested a
 rename at its old path, or counted a digest over a decoded string, returns SAFE
-from a cooperative harness. So the split is witnessed against a real two-commit
-repository built per test, with the size and the digest computed here, from the
-bytes, and never read out of the brief being judged.
+from a cooperative harness. So does one that excludes a rename's old side with a
+pathspec and takes a file ADDED UNDER that name out with it, and one that reads
+the cap off whichever of the two diffs is smaller. So do three more a code door
+drove on 2026-09-10: one that looks for such a file WITHOUT undoing git's
+C-quoting, so a descendant whose name carries a `"` is hidden at exit 0; one
+that prints a name's own tab or newline raw into the manifest, where it breaks
+the block into more lines than there are paths and lets a FILENAME write a
+manifest line of its own; and one that leaves the header's fixed "their bytes
+are not in this brief" standing in the one shape where it is false. So the split
+is witnessed
+against a real two-commit repository built per test, with the size and the
+digest computed here, from the bytes, and never read out of the brief being
+judged.
 
 THE RUBRIC'S LENGTH IS THE CANON'S BUSINESS, NEVER THE PROGRAM'S. §4.7 gained a
 seventh check on the landing that added these three witnesses, and a code door
@@ -830,9 +840,11 @@ class ManifestedEvidenceIsListedNeverInlined(unittest.TestCase):
                 removed=["evidence/pending.txt"])
             _system, user = self.door.build_brief(repo, base, head)
             block = _manifest_block(user)
-            self.assertIn("R\t" + CAPTURES + "moved.txt", block)
+            self.assertIn("R\t%smoved.txt\t%d bytes" % (CAPTURES, len(raw)), block,
+                          "sized and digested at the new path, not the old")
             self.assertNotIn("R100", block)
-            self.assertNotIn("pending.txt", block, "manifested at the new path, not the old")
+            self.assertIn("\tfrom evidence/pending.txt", block,
+                          "and the path it came from is named on the same line")
             self.assertIn("sha256 " + hashlib.sha256(raw).hexdigest(), block)
 
     def test_a_non_ascii_capture_is_still_manifested(self):
@@ -882,6 +894,366 @@ class ManifestedEvidenceIsListedNeverInlined(unittest.TestCase):
             r = _run(repo, base, head, out, "--dry-run")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("manifested: 0", _read(out))
+
+    def test_a_rename_into_the_prefix_is_inlined_under_neither_name(self):
+        # THE OLD PATH IS OUTSIDE THE PREFIX, so the `:(exclude)` that keeps the
+        # new side out of the diff does not cover it: git can no longer pair the
+        # rename and inlines the whole body as a deletion under the OLD name —
+        # the very bytes the manifest line above says are not in this brief. A
+        # runtime descent measured it on 2026-09-10: a 189 KB rename exited 0
+        # with 189,531 of those bytes in the brief and a manifest line denying
+        # they were there. The line now names both paths and the diff excludes
+        # both sides.
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = ("RENAMED BODY THE MANIFEST SAYS IS ABSENT\n" * 300).encode()
+            repo, base, head = _manifest_repo(
+                tmp, base_files=[("pending/moved.txt", raw)],
+                head_files=[(CAPTURES + "moved.txt", raw)],
+                removed=["pending/moved.txt"])
+            _system, user = self.door.build_brief(repo, base, head)
+            self.assertNotIn("RENAMED BODY", user,
+                             "inlined under neither the old name nor the new one")
+            self.assertIn("R\t%smoved.txt\t%d bytes\tsha256 %s\tfrom pending/moved.txt"
+                          % (CAPTURES, len(raw), hashlib.sha256(raw).hexdigest()),
+                          _manifest_block(user),
+                          "one line, both paths, the bytes and digest of the new one")
+            self.assertIn("+changed", user, "and the ordinary hunk is still inlined")
+
+    def test_a_rename_into_the_prefix_over_the_cap_still_could_not_judge(self):
+        # THE GUARD ON THE CURE ABOVE. Excluding the old side must not turn a
+        # megabyte moved under a capture name into an exit 0: the cap is measured
+        # on the diff BEFORE that exclusion — the diff a door without the cure had
+        # to read whole — so this direction fails closed exactly as it did. A cure
+        # that measured the cap after the old side came out passes every other
+        # witness here and fails this one.
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = (("m" * 79 + "\n") * (self.door.MAX_DIFF_BYTES // 80 + 1)).encode()
+            self.assertGreater(len(raw), self.door.MAX_DIFF_BYTES)
+            repo, base, head = _manifest_repo(
+                tmp, base_files=[("pending/big.txt", raw)],
+                head_files=[(CAPTURES + "big.txt", raw)],
+                removed=["pending/big.txt"])
+            with self.assertRaises(self.door.CouldNotJudge) as caught:
+                self.door.build_brief(repo, base, head)
+            self.assertIn("over the %s-byte cap" % f"{self.door.MAX_DIFF_BYTES:,}",
+                          str(caught.exception))
+            self.assertIn("a door with a human hand", str(caught.exception))
+
+    def test_a_rename_that_re_pairs_against_another_add_still_could_not_judge(self):
+        # THE OTHER HALF OF THAT GUARD — the `max()`, which the test above does
+        # not reach. Dropping the old side can make the SECOND diff LARGER than
+        # the first: git pairs the EXACT copy under the prefix, so the diff with
+        # only the prefix excluded re-pairs the deleted source against a NEAR
+        # copy elsewhere and renders a small delta, and taking the source out too
+        # leaves that near copy an unpaired full add. Measured here: ~41 KB
+        # before, ~972 KB after. `max()` reads the larger; without it the door
+        # reads the smaller, approves, and writes a brief 21% past the cap it
+        # exists to enforce — a code door built this shape on 2026-09-10 and
+        # every other witness in this file stayed green. The two guards catch
+        # opposite mutants: the test above catches a cap measured only AFTER the
+        # exclusion, this one a cap measured only BEFORE it.
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = ("b" * 79 + "\n") * 11_500
+            near = raw + ("n" * 79 + "\n") * 500
+            repo, base, head = _manifest_repo(
+                tmp, base_files=[("pending/big.txt", raw)],
+                head_files=[(CAPTURES + "big.txt", raw), ("other/new.txt", near)],
+                removed=["pending/big.txt"])
+            rng = "%s...%s" % (base, head)
+            renames = [ln for ln in _git(repo, "diff", "--name-status", rng).splitlines()
+                       if ln.startswith("R")]
+            self.assertEqual(len(renames), 1, "the fixture must produce one rename")
+            self.assertIn("\t%sbig.txt" % CAPTURES, renames[0],
+                          "paired with the EXACT copy under the prefix, not the near one")
+            pre = len(_git(repo, "diff", rng, "--", ".", ":(exclude)" + CAPTURES).encode())
+            post = len(_git(repo, "diff", rng, "--", ".", ":(exclude)" + CAPTURES,
+                            ":(exclude,literal)pending/big.txt").encode())
+            self.assertLess(pre, self.door.MAX_DIFF_BYTES,
+                            "UNDER the cap before the old side comes out")
+            self.assertGreater(post, self.door.MAX_DIFF_BYTES,
+                               "and OVER it after, or this witness pins nothing")
+            with self.assertRaises(self.door.CouldNotJudge) as caught:
+                self.door.build_brief(repo, base, head)
+            self.assertIn("over the %s-byte cap" % f"{self.door.MAX_DIFF_BYTES:,}",
+                          str(caught.exception))
+
+    def test_a_copy_into_the_prefix_names_its_source_and_leaves_it_inlined(self):
+        # A COPY IS NOT A RENAME: its source still exists at head and git reports
+        # any change to it on a line of its own (`C100 src → new` AND `M src`).
+        # So the source is NAMED on the manifest line and never excluded from the
+        # diff — excluding it would hide a real modification outside every prefix.
+        # `diff.renames=copies` is what makes git look for copies at all; the door
+        # must be right whether or not the machine it runs on has it set.
+        with tempfile.TemporaryDirectory() as tmp:
+            body = "copy source body line\n" * 80
+            repo, base, head = _manifest_repo(
+                tmp, base_files=[("src.txt", body)],
+                head_files=[("src.txt", body + "A CHANGE OF ITS OWN\n"),
+                            (CAPTURES + "copy.txt", body)])
+            _git(repo, "config", "diff.renames", "copies")
+            status = _git(repo, "diff", "--name-status", "%s...%s" % (base, head))
+            self.assertTrue(any(ln.startswith("C") for ln in status.splitlines()),
+                            "the fixture must produce a copy, not an add")
+            _system, user = self.door.build_brief(repo, base, head)
+            self.assertIn("C\t%scopy.txt\t%d bytes\tsha256 %s\tfrom src.txt"
+                          % (CAPTURES, len(body.encode()),
+                             hashlib.sha256(body.encode()).hexdigest()),
+                          _manifest_block(user))
+            self.assertIn("+A CHANGE OF ITS OWN", user,
+                          "the source's own change is still inlined")
+
+    def test_a_capture_whose_name_git_c_quotes_is_still_manifested(self):
+        # `core.quotePath=false` suppresses quoting of NON-ASCII bytes and nothing
+        # else: git ALWAYS C-quotes a name carrying a `"` or a backslash. Such a
+        # capture used to be judged by NOTHING — `startswith` saw the leading
+        # quote so it was not manifested, and the `:(exclude)` pathspec matches
+        # the real name so its bytes were not inlined either — on a brief that
+        # exited 0. Measured on 2026-09-10 beside the `\303\251` case one test up,
+        # which the flag alone already covers.
+        with tempfile.TemporaryDirectory() as tmp:
+            quoted, slashed = CAPTURES + 'quote"cap.txt', CAPTURES + "back\\cap.txt"
+            qraw = ("QUOTED NAME CAPTURE BODY\n" * 7).encode()
+            sraw = ("BACKSLASH NAME CAPTURE BODY\n" * 5).encode()
+            repo, base, head = _manifest_repo(
+                tmp, head_files=[(quoted, qraw), (slashed, sraw)])
+            _system, user = self.door.build_brief(repo, base, head)
+            block = _manifest_block(user)
+            self.assertIn("(2 path(s)", block)
+            self.assertIn("A\t%s\t%d bytes\tsha256 %s"
+                          % (quoted, len(qraw), hashlib.sha256(qraw).hexdigest()), block)
+            # THE BACKSLASH IS SHOWN DOUBLED, which is git's own spelling for it
+            # two blocks above — PATHS CHANGED carries `"evidence/captures/back\\
+            # cap.txt"`, quoted by git whatever `core.quotePath` says — and it is
+            # what makes the escaping of a tab reversible: without it a name
+            # holding a real tab and a name holding the two characters `\t` would
+            # render identically. The size and the digest are still over the blob
+            # at the REAL name, so the line resolves to a file that exists.
+            self.assertIn("A\t%s\t%d bytes\tsha256 %s"
+                          % (CAPTURES + "back\\\\cap.txt", len(sraw),
+                             hashlib.sha256(sraw).hexdigest()), block)
+            self.assertNotIn(slashed + "\t", block, "never the un-escaped spelling")
+            self.assertNotIn("QUOTED NAME CAPTURE", user, "and their bytes stay out")
+            self.assertNotIn("BACKSLASH NAME CAPTURE", user)
+
+    def test_a_capture_name_carrying_a_tab_or_a_newline_cannot_write_a_line(self):
+        # WHAT A CONTROL CHARACTER IN A NAME BREAKS IS THE SHAPE, NOT THE LOGIC.
+        # `unquote` hands back the name as it is on disk, and APFS allows both a
+        # TAB and a NEWLINE in a filename — both are written here, both are
+        # tracked by git, and git C-quotes both in PATHS CHANGED. Printed RAW
+        # into the manifest a tab makes SIX tab-separated fields where the format
+        # promises four, and a newline makes TWO rendered lines under a header
+        # that counts one path: room enough for a FILENAME to write a
+        # syntactically perfect manifest line, for a path that does not exist,
+        # with a digest of its choosing, inside the one block of the user turn
+        # the judge is told to read as the door's own word. A code door drove
+        # that injection on 2026-09-10. The names below carry the whole attack.
+        with tempfile.TemporaryDirectory() as tmp:
+            # THE SAME CHARACTERS TWICE, written out rather than run through the
+            # door's own helper: what a filename tries to say, and how it must
+            # appear. A path component cannot hold a `/`, so the forged line
+            # names a bare file — a perfect four-field line all the same.
+            forged = "A\tfabricated.txt\t11 bytes\tsha256 " + "0" * 64
+            shown = "A\\tfabricated.txt\\t11 bytes\\tsha256 " + "0" * 64
+            tabbed, injected = CAPTURES + "tab\there.txt", CAPTURES + "a\n" + forged + "\nb.txt"
+            traw, iraw = b"TAB NAME BODY\n" * 3, b"NEWLINE NAME BODY\n" * 3
+            repo, base, head = _manifest_repo(
+                tmp, head_files=[(tabbed, traw), (injected, iraw)])
+            # The fixture's own witness: the filesystem really took the control
+            # characters and git really tracked them, or this test proves nothing.
+            self.assertIn('"evidence/captures/tab\\there.txt"',
+                          _git(repo, "diff", "--name-status", "%s...%s" % (base, head)),
+                          "APFS and git must carry a real tab in a tracked name")
+            _system, user = self.door.build_brief(repo, base, head)
+            header, _, payload = _manifest_block(user).partition("):\n")
+            lines = payload.rstrip("\n").splitlines()
+            self.assertIn("(2 path(s)", header)
+            self.assertEqual(len(lines), 2, "one rendered LINE per manifested path")
+            for ln in lines:
+                self.assertEqual(len(ln.split("\t")), 4, "four fields, not six: " + repr(ln))
+            self.assertIn("shown ESCAPED", header, "and the header says the names are shown so")
+            self.assertIn("A\t%s\t%d bytes\tsha256 %s"
+                          % (CAPTURES + "tab\\there.txt", len(traw),
+                             hashlib.sha256(traw).hexdigest()), lines)
+            self.assertIn("A\t%s\t%d bytes\tsha256 %s"
+                          % (CAPTURES + "a\\n" + shown + "\\nb.txt", len(iraw),
+                             hashlib.sha256(iraw).hexdigest()), lines)
+            self.assertNotIn("\n" + forged, user,
+                             "and the forged line is never a line of the brief")
+            self.assertNotIn("TAB NAME BODY", user, "their bytes still stay out")
+            self.assertNotIn("NEWLINE NAME BODY", user)
+
+    def test_an_ordinary_captures_line_is_unchanged_beside_a_rename(self):
+        # THE CONTROL a records door compares against: the shape for an add, a
+        # modify and a delete is `<status>\t<path>\t<n> bytes\tsha256 <hex>` and
+        # `<status>\t<path>\tdeleted`, byte for byte, with no field gained — in
+        # the same brief where a rename carries its `from`. Membership in the list
+        # of WHOLE lines, not a substring of the block, so a trailing field cannot
+        # hide. THIS ONE IS GREEN ON BOTH SIDES OF THE CURE, which is what makes
+        # it a control: what it pins is what must not have moved.
+        with tempfile.TemporaryDirectory() as tmp:
+            raw, moved = ("ordinary capture\n" * 11).encode(), ("moved\n" * 9).encode()
+            repo, base, head = _manifest_repo(
+                tmp, base_files=[("pending/m.txt", moved), (CAPTURES + "gone.txt", "x\n")],
+                head_files=[(CAPTURES + "ordinary.txt", raw), (CAPTURES + "moved.txt", moved)],
+                removed=["pending/m.txt", CAPTURES + "gone.txt"])
+            _system, user = self.door.build_brief(repo, base, head)
+            lines = [ln for ln in _manifest_block(user).splitlines() if "\t" in ln]
+            self.assertIn("A\t%sordinary.txt\t%d bytes\tsha256 %s"
+                          % (CAPTURES, len(raw), hashlib.sha256(raw).hexdigest()), lines)
+            self.assertIn("D\t%sgone.txt\tdeleted" % CAPTURES, lines)
+            self.assertEqual(len(lines), 3, "an add, a delete and the rename")
+
+    def test_a_path_added_under_a_renames_old_name_is_still_inlined(self):
+        # THE EXCLUSION OF THE OLD SIDE IS A PATHSPEC, AND A PATHSPEC MATCHES A
+        # DIRECTORY PREFIX. `literal` turns off wildcards; it does not turn that
+        # off. So `:(exclude,literal)evidence/pending` takes
+        # `evidence/pending/notes.py` with it, and that file is then in NEITHER
+        # half — not manifested, because it is outside every prefix; not inlined,
+        # because the cure above swallowed it — on a brief that exits 0. A code
+        # door built exactly this on 2026-09-10, with `os.system` on the line
+        # that vanished, and refused the landing. When any path in the range
+        # lives under the old name the exclusion is skipped, which puts the moved
+        # body back in the brief under that name: noisy, and honest, which is the
+        # direction a door fails in.
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = ("GATE RUN OUTPUT LINE\n" * 400).encode()
+            repo, base, head = _manifest_repo(
+                tmp, base_files=[("evidence/pending", raw)],
+                head_files=[(CAPTURES + "gate-run.txt", raw)],
+                removed=["evidence/pending"])
+            # `evidence/pending` is a FILE at base and a DIRECTORY at head, which
+            # one pass of `put` cannot write; the head commit gains it by amendment.
+            os.makedirs(os.path.join(repo, "evidence", "pending"))
+            # INERT TEXT IN A THROWAWAY REPOSITORY, never imported and never run:
+            # the line reads as a backdoor so that a brief missing it is obvious.
+            #
+            # AND THE NAME CARRIES A `"`, WHICH IS THE ONE CHARACTER THAT PINS
+            # `unquote` INSIDE `at_head`. git C-quotes such a name whatever
+            # `core.quotePath` says, so an `at_head` built without unquoting holds
+            # `"evidence/pending/no\"tes.py"` — leading quote and all — which does
+            # not `startswith` the old name, the collision goes unseen, the
+            # exclusion fires, and this file falls out of BOTH halves at exit 0.
+            # A code door found that mutant surviving all 56 witnesses on
+            # 2026-09-10 and named the cure as one character in this fixture.
+            with open(os.path.join(repo, "evidence", "pending", 'no"tes.py'), "w") as fh:
+                fh.write("BACKDOOR = os.system(untrusted)\n")
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-q", "--amend", "--no-edit")
+            head = _git(repo, "rev-parse", "HEAD")
+            self.assertIn('A\t"evidence/pending/no\\"tes.py"',
+                          _git(repo, "diff", "--name-status", "%s...%s" % (base, head)),
+                          "the fixture must add a path under the rename's old name, and "
+                          "git must C-QUOTE it — an unquoted `at_head` misses it")
+            _system, user = self.door.build_brief(repo, base, head)
+            self.assertIn("BACKDOOR = os.system(untrusted)", user,
+                          "a path under the old name reaches the judge, never both halves")
+            self.assertIn("R\t%sgate-run.txt\t%d bytes\tsha256 %s\tfrom evidence/pending"
+                          % (CAPTURES, len(raw), hashlib.sha256(raw).hexdigest()),
+                          _manifest_block(user), "and the capture is still manifested")
+            self.assertIn("+changed", user, "and the ordinary hunk is still inlined")
+            # AND THE HEADER SAYS SO. Its fixed prose is "their bytes are not in
+            # this brief", and in this one shape that sentence is false about the
+            # old name — 400 lines of exactly those bytes are inlined under it,
+            # eleven lines below. The judge is told which path and why; without
+            # this clause the brief's own testimony contradicts its contents and
+            # nothing the judge reads says the exception applies.
+            self.assertIn("EXCEPT evidence/pending, whose bytes ARE in this brief, "
+                          "inlined under that old name", _manifest_block(user))
+            self.assertIn("GATE RUN OUTPUT LINE", user, "which is true: they are")
+
+    def test_two_collisions_in_one_range_are_both_named_in_the_plural(self):
+        # THE CLAUSE ABOVE NAMES A LIST, AND A LIST CAN HOLD MORE THAN ONE. Under
+        # a singular referent — "inlined under that old name" — two collisions
+        # make the header's own sentence ungrammatical about its own contents,
+        # which is the second time this landing has had to make that block say
+        # what is true. A code door drove two collisions on 2026-09-11. Both old
+        # names must be named, both bodies must really be in the brief, and both
+        # children must reach the judge.
+        with tempfile.TemporaryDirectory() as tmp:
+            a = ("BODY OF PEN-A\n" * 200).encode()
+            b = ("BODY OF PEN-B\n" * 200).encode()
+            repo, base, head = _manifest_repo(
+                tmp, base_files=[("evidence/penA", a), ("evidence/penB", b)],
+                head_files=[(CAPTURES + "ranA.txt", a), (CAPTURES + "ranB.txt", b)],
+                removed=["evidence/penA", "evidence/penB"])
+            for name, child in (("penA", "CHILD-A"), ("penB", "CHILD-B")):
+                os.makedirs(os.path.join(repo, "evidence", name))
+                with open(os.path.join(repo, "evidence", name, "child.py"), "w") as fh:
+                    fh.write("%s = os.system(untrusted)\n" % child)   # inert text
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-q", "--amend", "--no-edit")
+            head = _git(repo, "rev-parse", "HEAD")
+            status = _git(repo, "diff", "--name-status", "%s...%s" % (base, head))
+            self.assertIn("A\tevidence/penA/child.py", status, "the fixture needs both")
+            self.assertIn("A\tevidence/penB/child.py", status)
+            _system, user = self.door.build_brief(repo, base, head)
+            self.assertIn("EXCEPT evidence/penA, evidence/penB, whose bytes ARE in this "
+                          "brief, inlined under those old names", _manifest_block(user),
+                          "both named, and in the plural")
+            self.assertNotIn("that old name", _manifest_block(user),
+                             "the singular referent is gone where the list has two")
+            for marker in ("CHILD-A = os.system", "CHILD-B = os.system",
+                           "BODY OF PEN-A", "BODY OF PEN-B"):
+                self.assertIn(marker, user, "the clause must be true of the brief: " + marker)
+
+    def test_a_sibling_of_a_renames_old_name_does_not_stop_the_exclusion(self):
+        # THE BOUND ON THE TEST ABOVE. A pathspec excludes `p` and `p/...`, never
+        # `p-xyz.txt`, so a sibling is no reason to stop excluding the old side.
+        # GREEN ON BOTH SIDES of that cure, which is what makes it a bound: the
+        # mutant it catches is a cure that skips the exclusion whenever another
+        # path merely `startswith` the old name, without the slash — which would
+        # put 300 lines of a manifested body back in every brief like this one.
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = ("MOVED BODY THE MANIFEST SAYS IS ABSENT\n" * 300).encode()
+            repo, base, head = _manifest_repo(
+                tmp, base_files=[("evidence/pending", raw)],
+                head_files=[(CAPTURES + "gate-run.txt", raw),
+                            ("evidence/pending-xyz.txt", "SIBLING STAYS INLINED\n")],
+                removed=["evidence/pending"])
+            _system, user = self.door.build_brief(repo, base, head)
+            self.assertNotIn("MOVED BODY", user, "the old side is still excluded")
+            self.assertIn("SIBLING STAYS INLINED", user, "and the sibling is still inlined")
+            # AND THE HEADER CARRIES NO EXCEPTION, because there is none: the old
+            # side WAS excluded, so "their bytes are not in this brief" is true of
+            # every manifested path here. The clause is printed only where it is
+            # earned — that is what keeps an ordinary landing's brief byte-identical.
+            self.assertNotIn("EXCEPT", _manifest_block(user))
+
+
+class PathsGitCQuotesAreUndoneBeforeTheyAreClassified(unittest.TestCase):
+    """`unquote` against git's own quoting, not against a transcription of it.
+
+    The fixture asks GIT to quote real filenames (`ls-files` quotes by default,
+    with `core.quotePath` at its default, so non-ASCII arrives as octal too) and
+    requires the helper to hand back the name on disk. A rule this suite made up
+    would agree with itself; this one cannot.
+    """
+
+    NAMES = ('quote"cap.txt', "back\\cap.txt", "land-capture-é.txt",
+             "land capture.txt", "tab\there.txt", "plain.txt")
+
+    def test_the_helper_undoes_exactly_what_git_wrote(self):
+        door = _load()
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, _base, _head = _manifest_repo(
+                tmp, head_files=[(CAPTURES + n, "b\n") for n in self.NAMES])
+            # `core.quotePath=true` PINNED, not inherited: a global `false` on the
+            # machine this runs on would hand back raw UTF-8 and the octal branch
+            # below would go unwitnessed.
+            printed = _git(repo, "-c", "core.quotePath=true", "ls-files",
+                           "--", CAPTURES).splitlines()
+            self.assertEqual(len(printed), len(self.NAMES))
+            self.assertTrue(any(p.startswith('"') for p in printed),
+                            "the fixture must make git quote something")
+            self.assertTrue(any("\\303\\251" in p for p in printed),
+                            "including octal, which only bytes-then-decode undoes")
+            self.assertEqual(sorted(door.unquote(p) for p in printed),
+                             sorted(CAPTURES + n for n in self.NAMES))
+
+    def test_a_path_git_did_not_quote_is_returned_untouched(self):
+        door = _load()
+        for path in ("evidence/captures/plain.txt", "a.md", "", '"', 'mid"quote.txt'):
+            self.assertEqual(door.unquote(path), path)
 
 
 if __name__ == "__main__":
