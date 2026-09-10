@@ -55,18 +55,19 @@ WHY THESE FLAGS, AND NOT OTHERS. Each one closes a documented trap:
     `--no-session-persistence` leaves no transcript on the runner.
 
 It builds the door's brief the way §4.10 says a door must be briefed — the tip
-it was scoped against, the six checks of §4.7 read from the canon AT RUN TIME so
-the rubric cannot drift from the file that defines it, the whole diff, and an
-order to end with one line. THE ONE EXCEPTION TO "THE WHOLE DIFF" is
-MANIFEST_PREFIXES: a changed path under one of them is MANIFESTED — one line
-carrying its status, its byte size and the sha256 of its blob, and a deletion
-carries `deleted` and no size or digest — and its bytes never enter the brief,
-because a gate capture is test-runner output that a judge with no tools cannot
-verify against anything and 1.9 MB of them would only trip the cap. It writes the
-brief to `--out` BEFORE the call and the report AFTER, so a run that dies
-mid-stream leaves what it had (§4.10's checkpoint rule). The report alone —
-never the brief, never the diff — goes to `--report`, which is what the workflow
-posts as the review body.
+it was scoped against, the checks of §4.7 (seven from this landing) read from
+the canon AT RUN TIME so the rubric cannot drift from the file that defines it —
+and the brief tells the judge to run every check the mandate lists, never a
+fixed number — the whole diff, and an order to end with one line. THE ONE
+EXCEPTION TO "THE WHOLE DIFF" is MANIFEST_PREFIXES: a changed path under one of
+them is MANIFESTED — one line carrying its status, its byte size and the sha256
+of its blob, and a deletion carries `deleted` and no size or digest — and its
+bytes never enter the brief, because a gate capture is test-runner output that a
+judge with no tools cannot verify against anything and 1.9 MB of them would only
+trip the cap. It writes the brief to `--out` BEFORE the call and the report
+AFTER, so a run that dies mid-stream leaves what it had (§4.10's checkpoint
+rule). The report alone — never the brief, never the diff — goes to `--report`,
+which is what the workflow posts as the review body.
 
 THE EXIT CODE IS THE VERDICT, AND ONLY THE MODEL'S LAST LINE CAN SET 0 OR 1.
 `RECORDS SAFE` on the last line exits 0. `RECORDS REFUSED` on the last line
@@ -194,7 +195,7 @@ def rubric(root: str) -> str:
         raise CouldNotJudge("cannot read exchange/THE_HANDOFF.md: %s" % e)
     m = re.search(r"^### 4\.7 .*?$(.*?)(?=^### )", text, re.M | re.S)
     if not m or "1. **Shape**" not in m.group(1):
-        raise CouldNotJudge("could not find §4.7's six checks in exchange/THE_HANDOFF.md; "
+        raise CouldNotJudge("could not find §4.7's checks in exchange/THE_HANDOFF.md; "
                             "the door has no rubric")
     return m.group(1).strip()
 
@@ -273,7 +274,8 @@ def build_brief(root: str, base: str, head: str, pr_body: str = "") -> tuple[str
         f"`git diff {rng}` in full for every path outside the manifested prefixes "
         f"({prefixes}); if it is not, refuse.\n\n"
         f"YOUR MANDATE, read from exchange/THE_HANDOFF.md §4.7 at head:\n\n{rubric(root)}\n\n"
-        "Run all six. For check 6 (the capture) you have no capture in CI: say so and "
+        "Run every check the mandate above lists, numbered as it numbers them. For "
+        "check 6 (the capture) you have no capture in CI: say so and "
         "mark it NOT AVAILABLE, not failed. For check 2 (doored bytes), compare against "
         "any sha a carried door report states; if none is stated, say NOT ESTABLISHED.\n\n"
         f"PATHS CHANGED (git diff --name-status):\n{paths}\n"
@@ -396,9 +398,14 @@ def call_harness(system: str, user: str, model: str, effort: str,
     # subscription route nothing is billed per token at all, so the figure is
     # notional and the report says so in those words.
     head = "claude %s" % payload["version"] if payload.get("version") else "claude"
-    meta = ("_harness: %s; model served: %s; tokens in/out: %s/%s; notional API cost as "
-            "the harness reports it: $%s_"
-            % (head, served, tokens_in, usage.get("output_tokens", "?"),
+    # THE EFFORT IS WHAT WAS ASKED FOR, NOT WHAT SERVED. The harness's JSON names
+    # the model that served (`modelUsage`) and says nothing about reasoning effort,
+    # so this is the value passed to this call — the same one the transcript header
+    # prints. §4.7's seventh fact asks a records door for both, and the transcript
+    # is an Actions artifact a reader of the review may not have.
+    meta = ("_harness: %s; model served: %s; effort requested: %s; tokens in/out: %s/%s; "
+            "notional API cost as the harness reports it: $%s_"
+            % (head, served, effort, tokens_in, usage.get("output_tokens", "?"),
                payload.get("total_cost_usd", "?")))
     return text, meta
 

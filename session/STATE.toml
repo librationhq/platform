@@ -64,13 +64,20 @@ what = "Report, understand, route, fix, guide, prove — one campus, one doored 
 # `how_to_tell` is the operative key. The lineage question is retired; the
 # presence question replaced it, and it is the one every session must answer
 # about itself before its first write outside exchange/.
+#
+# AMENDED 2026-09-08, recorded 2026-09-09: exchange/RULINGS_2026-09-08.md ruling 4
+# adds ONE substitute for his presence and nothing else. A delegated, scheduled or
+# unattended session is the accountable hand only when its landing carries the
+# approving review of the door identity `libration-door`, which the maker cannot
+# wear. Absent that review the bar stands exactly as before. The presence question
+# below is unchanged; the amendment gives it a second way to be answered yes.
 [authority]
-rule_source = "CLAUDE.md decision D-074; AGENTS.md THE LAWS (sealed); the founder's ruling 5 of 2026-09-05"
+rule_source = "CLAUDE.md decision D-074; AGENTS.md THE LAWS (sealed); the founder's ruling 5 of 2026-09-05, as amended 2026-09-08 by exchange/RULINGS_2026-09-08.md ruling 4"
 keys_on = "his live command in this session — never the tool's lineage"
 generalises_to_any_harness = true
 accountable_hand = "a session the founder is personally driving, under his direct in-session command — may edit canon under his word, every edit disclosed in a work manifest, and land through the ceremony"
-report_only = "anything delegated, scheduled, spawned by another agent, or resumed unattended — write only under exchange/, and report"
-how_to_tell = "ask who is on the other end of the instruction in front of you. The founder himself, present in this session, and the instruction his: accountable hand. A brief written by another agent, a scheduled or unattended resume, a subagent's task, or nobody there to answer: report-only — and being a subagent of an accountable hand does not make you one."
+report_only = "anything delegated, scheduled, spawned by another agent, or resumed unattended, UNLESS its landing carries the approving review of the door identity libration-door (amendment of 2026-09-08) — write only under exchange/, and report"
+how_to_tell = "ask who is on the other end of the instruction in front of you. The founder himself, present in this session, and the instruction his: accountable hand. A brief written by another agent, a scheduled or unattended resume, a subagent's task, or nobody there to answer: report-only — and being a subagent of an accountable hand does not make you one. Since the amendment of 2026-09-08 there is one substitute for his presence: a landing that carries the approving review of the door identity libration-door. Absent that review the answer above is unchanged."
 in_doubt = "you are report-only — stop and ask"
 
 # --------------------------------------------------------------------------

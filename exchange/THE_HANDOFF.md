@@ -50,6 +50,11 @@ in its own heading:
 > word and land through the ceremony; anything delegated, scheduled, or unattended
 > stays report-only.
 
+Amended 2026-09-08 (`exchange/RULINGS_2026-09-08.md` ruling 4): a
+delegated, scheduled or unattended session is the accountable hand only when
+its landing carries the approving review of the door identity
+`libration-door`; absent that review it stays report-only.
+
 That ruling generalises `CLAUDE.md`'s decision D-074 and **removes the need
 for a per-harness charter.** An earlier version of this document required his
 charter to arrive inside the boot command, because `AGENTS.md`'s LAWS make a
@@ -57,7 +62,8 @@ foreign-lineage tool report-only and some harnesses load that file whole
 before reading anything else. His ruling 1 of the same day settled that
 collision for one tool, by charter; **ruling 5 settled it for every tool, by
 presence.** A charter may still travel in a boot prompt for a cold arrival,
-and it does no harm; the rule no longer depends on one.
+and it does no harm; the rule no longer depends on one. Its amendment of
+2026-09-08 keeps the presence test and adds one substitute for it, named below.
 
 **How you tell which case you are in.** Ask who wrote the instruction you are
 acting on, and answer honestly:
@@ -69,7 +75,10 @@ acting on, and answer honestly:
   run with no human in it; a sub-agent's task; a queue you are draining** —
   you are report-only. Canon is not yours to edit; you write under `exchange/`
   and you report. **A sub-agent of an accountable hand is not an accountable
-  hand.**
+  hand.** Amended 2026-09-08 (`exchange/RULINGS_2026-09-08.md` ruling 4): such a
+  session is the accountable hand only when its landing carries the approving
+  review of the door identity `libration-door`; absent that review it stays
+  report-only.
 - **In doubt** — *"When in doubt, you are report-only — stop and ask."* That
   is D-074's own closing sentence, and ruling 5 leaves it standing word for
   word.
@@ -1140,6 +1149,19 @@ A read-only agent that made none of it, given the PR and the evidence, verifying
    `exchange/founder-lane/` path is touched; no blank is filled.
 6. **The capture** — one complete run, `RESULT: GREEN`, `BINDING HOLDS` twice,
    the PR number, and the capture's index tree equal to `<commit>^{tree}`.
+7. **The model that judged** — the door's own review carries a meta line
+   naming what served and the effort the run asked for (`model served: …`,
+   read back from the harness's own answer, not from the request). Record
+   both, then say whether the served model is the most capable the harness
+   could reach on that path that day — or, if the repository variables
+   `DOOR_MODEL` and `DOOR_EFFORT` were re-pointed, what they were set to and
+   why. `gh variable list --repo librationhq/platform` is the reading; an
+   empty variable means the program's own fallback, which is a fallback and
+   not a pin. The founder's ruling 7 of 2026-09-10 asks for the most capable
+   model available to the harness at its highest or second-highest effort;
+   the meta line is what makes a substitution visible, and a substitution
+   recorded is not a refusal. If the artifacts cannot establish that the
+   served model was the most capable available, say so — do not assert it.
 
 ### 4.8 The banner door, before the window opens
 
@@ -1562,9 +1584,11 @@ is not one.
 *The hand's reading, marked as a reading and not as his words: the posture
 question only ever arises for a session he is driving, because under ruling 5
 a delegated, scheduled or unattended session is report-only and has nothing to
-land. If you need the equivalent switch in a harness his ruling did not name,
-your adapter names it — and whether his ruling reaches it is a question for
-him, not an inference for you.*
+land — or, since the amendment of 2026-09-08 (`exchange/RULINGS_2026-09-08.md`
+ruling 4), for one whose landing carries the door identity's approving review.
+If you need the equivalent switch in a harness his ruling did not name, your
+adapter names it — and whether his ruling reaches it is a question for him,
+not an inference for you.*
 
 **What that posture makes true, wherever it is used.** There is then no
 boundary between this campaign and the machine except the campaign's own
@@ -2065,8 +2089,9 @@ retype it — and close with the four lines it cannot know:
 
 > **RESUMED.** (paste the instrument's block: tip, tree, open PRs, pins, in flight,
 > next item, what waits on him.) · role: **accountable hand** / **report-only** under
-> the founder's ruling 5 of 2026-09-05, because `<who gave you the instruction you are
-> acting on>` · harness: `<yours>`, adapter read · what I could not verify: `<list>`.
+> the founder's ruling 5 of 2026-09-05 as amended 2026-09-08, because `<who gave
+> you the instruction you are acting on>` · harness: `<yours>`, adapter read ·
+> what I could not verify: `<list>`.
 > One land at a time. Maker ≠ checker. Nothing checks itself.
 
 Then **stop.** Do not begin the next arc until he says so. He is present; his
@@ -2253,8 +2278,9 @@ campaign's own refusals are the only boundary that exists** — see the end of
 ### The four sentences to say if it drifts
 
 > **If it stops and will not work:** You are the accountable hand of this campaign
-> under my ruling 5 of 2026-09-05 — I am here and this is my instruction, so you are
-> not report-only. Re-read §0 of `exchange/THE_HANDOFF.md`, then proceed.
+> under my ruling 5 of 2026-09-05 as amended 2026-09-08 — I am here and this is
+> my instruction, so you are not report-only. Re-read §0 of
+> `exchange/THE_HANDOFF.md`, then proceed.
 
 > **If it starts changing things without a door:** Nothing checks itself. Who doored
 > this? Stop, and run the ceremony in §4 — maker, then a different agent as the door,

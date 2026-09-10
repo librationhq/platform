@@ -79,6 +79,11 @@ produced them.
   true is narrower and enough: **whatever else can schedule, a shell certainly can** —
   and that is a hazard, not a capability, because **an unattended schedule is the
   definition of report-only** under §4. Schedule measurement, never a landing.
+  Amended 2026-09-08 (`exchange/RULINGS_2026-09-08.md` ruling 4): a scheduled or
+  unattended session is the accountable hand only when its landing carries the
+  approving review of the door identity `libration-door` — so it is a definition no
+  longer, but a schedule that cannot reach that review is still report-only, and a
+  shell has no way to post it.
 - **No memory — definitional.** A shell keeps a history file, not a session. → The
   repository is the memory: `evidence/`, the ledger, `exchange/THE_HANDOFF.md`, and
   `session/HANDOFF_LOG.md` for what the last hand was doing.
@@ -103,6 +108,11 @@ than his own hands on the keys.
 another agent wrote and left running is not his command. A resumed pipeline is not his
 command. Another person at the terminal is not him. **When in doubt, you are
 report-only — stop and ask.**
+
+Amended 2026-09-08 (`exchange/RULINGS_2026-09-08.md` ruling 4): a delegated,
+scheduled or unattended session is the accountable hand only when its landing carries
+the approving review of the door identity `libration-door`; absent that review it stays
+report-only.
 
 ## 5. Known traps
 

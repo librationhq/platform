@@ -70,7 +70,10 @@ the ceremony in `exchange/THE_HANDOFF.md` §4. **Anything delegated, scheduled, 
 unattended, or spawned by another agent is report-only** — canon is not yours to
 edit; you write under `exchange/` and you report. That is the founder's ruling 5
 of 2026-09-05, which generalises decision D-074 and removes the need for a
-per-harness charter.
+per-harness charter. Amended 2026-09-08 (`exchange/RULINGS_2026-09-08.md` ruling 4):
+a delegated, scheduled or unattended session is the accountable hand only when its
+landing carries the approving review of the door identity `libration-door`; absent
+that review it stays report-only.
 
 How you tell which case you are in: you are the accountable hand only if the
 founder himself is present in this session and the instruction you are acting on

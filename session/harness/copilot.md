@@ -61,8 +61,11 @@ copilot -p "Read START_HERE.md in this repository, whole, and follow it. You are
 - **Background jobs with completion notification: COULD NOT VERIFY.** There is a cloud
   mode (`copilot --cloud`) and a `/delegate` to the cloud coding agent — a different
   thing: work leaves this machine. → Run long work yourself with `nohup … > file 2>&1`
-  and poll. **Do not delegate campaign work to a cloud agent**: it cannot hold
-  the ceremony.
+  and poll. **Do not delegate campaign work to a cloud agent** unless its landing
+  will carry the door identity's approving review: until the amendment of 2026-09-08
+  (`exchange/RULINGS_2026-09-08.md` ruling 4) is satisfied on that landing, it cannot
+  hold the ceremony, and a cloud agent that cannot reach `libration-door`'s review is
+  report-only whatever it can see.
 - **A scheduler: COULD NOT VERIFY.** → No turn ends without the next action written
   into the ledger, or an explicit recorded stop.
 
@@ -84,6 +87,12 @@ Which case are you in: a brief from another agent is not his command; a `-p` run
 `--resume`, or anything running in the cloud with no human at the keyboard is not his
 command; a sub-agent is never the accountable hand. **When in doubt, you are
 report-only — stop and ask.**
+
+Amended 2026-09-08 (`exchange/RULINGS_2026-09-08.md` ruling 4): a delegated,
+scheduled or unattended session is the accountable hand only when its landing carries
+the approving review of the door identity `libration-door`; absent that review it stays
+report-only. That is the one way a cloud run reaches the accountable-hand
+role, and it is a property of the landing, not of the session.
 
 ## 5. Known traps
 

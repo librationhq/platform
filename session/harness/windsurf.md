@@ -94,6 +94,11 @@ unattended run is not his command; a sub-agent is never the accountable hand. Gi
 how much of §3 is unverified here, the honest default in this harness is stronger
 than elsewhere. **When in doubt, you are report-only — stop and ask.**
 
+Amended 2026-09-08 (`exchange/RULINGS_2026-09-08.md` ruling 4): a delegated,
+scheduled or unattended session is the accountable hand only when its landing carries
+the approving review of the door identity `libration-door`; absent that review it stays
+report-only.
+
 ## 5. Known traps
 
 1. **Two rule directories, one preferred and one legacy.** A rule installed only in
