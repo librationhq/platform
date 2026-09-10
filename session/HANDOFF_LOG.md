@@ -383,3 +383,44 @@ you are writing a plan, and a plan does not go in this file.
   the report backlog, and this landing's and the cure landing's door reports land
   under `evidence/`. Then the founder's word on the stamp, docket item 0, which is
   the next act and is his.
+
+---
+
+## 2026-09-11T05:05:05+0530 · claude-code · landing
+
+- **commit** `4133a2b` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at 4133a2b when this landing opened`
+- **what was done** The verification campaign's own records enter the repository
+  under the founder's ruling 3 of 2026-09-05, together with the report backlog that
+  had queued behind them. `evidence/verify/` is a new directory holding the register
+  of the canon's promises, the matrix that tried them at their edges, the enforcement
+  audit and the independent door that refused three of its six findings, the
+  continuity door, four executed runtime edge cases, a cold boarding exam, a resume
+  exam, and every raw artifact those documents were written against. Its own README
+  declares per file what each one says about its own hand and refuses to guess where
+  a file declares nothing. The backlog of door reports joins `evidence/doors/` and
+  one gate capture joins `evidence/captures/`; both directories re-derive their own
+  counts through the shared generators rather than being told what they hold. Two
+  landed files gain a dated append and neither loses a line:
+  `evidence/identity/harness/research/probe-best-after-ci.md` gains the addendum in
+  which the experiment its landed text left open was finally run, and
+  `evals/records/door-d132-2026-08-26.md` gains a correction naming the one
+  corroborating leg of its check C9 that was void on the day it was written, because
+  it took `today` on the local clock while the filename it predicted is minted on
+  UTC. Both appends are proven append-only by byte prefix rather than by a deletion
+  count, which is the only test a line rewritten and re-added in order cannot pass.
+- **what this entry corrects** Nothing landed before this is reverted and no landed
+  line is edited. The correction to the D-132 record strikes one leg of one check;
+  that check's verdict stands on its primary grounds, which the correction re-drove.
+  The appended addendum carries one marked redaction, a ten-digit review id dotted
+  after its fifth digit because the tree's own person-data guard reads a bare
+  ten-digit run as a telephone number, and it declares the redaction in its own text
+  rather than editing the note the file already carried.
+- **what is next** This landing re-verifies nothing: the documents are one
+  campaign's measurements on one day against one commit, and carrying them into the
+  repository makes them retrievable rather than true. Every promise standing NOT
+  VERIFIED still stands so — nothing here was driven on another machine, in Cursor
+  or Windsurf, or in any cloud harness. The door reports of the cure landing and of
+  the manifest landing are still being written and ride a later landing; each needs
+  a row in the shared provenance before its own window will run.

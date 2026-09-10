@@ -1,0 +1,16 @@
+# Records door — 2961a1f..57cce4d
+
+_model: best; effort: max; brief written before the call, per §4.10; manifested: 2_
+
+
+PATHS CHANGED (git diff --name-status):
+A	"evidence/captures/back\\751.txt"
+A	evidence/captures/land capture 751.txt
+A	evidence/captures/land-capture-é-751.txt
+A	"evidence/captures/quote\"751.txt"
+
+MANIFESTED EVIDENCE (2 path(s); their bytes are not in this brief — judge their names, count and digests against the banner, the README and the commit message):
+A	evidence/captures/land capture 751.txt	323 bytes	sha256 74db45e6f4290b6f0d578a748b4f2bb8568b46868a289b6a5a4082579694c38c
+A	evidence/captures/land-capture-é-751.txt	324 bytes	sha256 2240e07b16061511a913bf8421ff854f16f9acbbf7dc2ceb2a4d2997295b49f0
+
+COMMIT(S) IN THE RANGE (sha then full message):

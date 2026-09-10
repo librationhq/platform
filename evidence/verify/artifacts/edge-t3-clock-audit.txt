@@ -1,0 +1,26 @@
+SKIPPED unparseable stamp 0000-00-00T00:00:00Z at crucible/BOOK_0_MANIFEST.md:200
+SKIPPED unparseable stamp 0000-00-00T00:00:00Z at packages/spine/tests/test_crucible_boot.py:92
+SKIPPED unparseable stamp 2026-13-45T99:99:99Z at packages/spine/tests/test_workorder.py:808
+SKIPPED unparseable stamp ٢٠٢٦-٠٨-٠٤T٠٤:٠٠:٠٠Z at packages/spine/tests/test_workorder.py:822
+SKIPPED unparseable stamp 2026-13-45T99:99:99Z at packages/spine/workorder/contract.py:82
+timestamps with a disagreeing bare date within +/-3 lines: 19
+
+evals/records/door-d132-2026-08-26.md:38                               2026-08-25T21:16:22Z  utc=2026-08-25 ist=2026-08-26 [IST-ROLLOVER]  nearby=2026-08-04,2026-08-26  <-- matches the +05:30 date  discloses=True
+evidence/doors/banner-door-arch-round3.md:571                          2026-09-06T06:09:07Z  utc=2026-09-06 ist=2026-09-06 [same-day-in-both]  nearby=2026-09-05  discloses=True
+evidence/doors/banner-door-arch-round3.md:628                          2026-09-06T06:09:07Z  utc=2026-09-06 ist=2026-09-06 [same-day-in-both]  nearby=2026-09-03,2026-09-04,2026-09-05  discloses=True
+evidence/doors/banner-door-arch-round4.md:616                          2026-09-06T06:09:07Z  utc=2026-09-06 ist=2026-09-06 [same-day-in-both]  nearby=2026-09-05  discloses=True
+evidence/doors/banner-door-arch-round4.md:672                          2026-09-06T06:09:07Z  utc=2026-09-06 ist=2026-09-06 [same-day-in-both]  nearby=2026-07-31,2026-09-05  discloses=True
+evidence/doors/banner-door-arch-round4.md:722                          2026-09-05T14:12:38Z  utc=2026-09-05 ist=2026-09-05 [same-day-in-both]  nearby=2026-09-06  discloses=True
+evidence/doors/banner-door-arch-round5.md:567                          2026-09-06T06:09:07Z  utc=2026-09-06 ist=2026-09-06 [same-day-in-both]  nearby=2026-09-05  discloses=True
+evidence/doors/banner-door-arch-round5.md:624                          2026-09-06T06:09:07Z  utc=2026-09-06 ist=2026-09-06 [same-day-in-both]  nearby=2026-07-31,2026-09-05  discloses=True
+evidence/doors/banner-door-proof.md:276                                2026-09-09T22:55:27Z  utc=2026-09-09 ist=2026-09-10 [IST-ROLLOVER]  nearby=2026-09-10  <-- matches the +05:30 date  discloses=True
+evidence/doors/banner-door-proof.md:276                                2026-09-09T22:55:27Z  utc=2026-09-09 ist=2026-09-10 [IST-ROLLOVER]  nearby=2026-09-10  <-- matches the +05:30 date  discloses=True
+evidence/doors/scripts-door-proof.md:523                               2026-09-09T22:55:27Z  utc=2026-09-09 ist=2026-09-10 [IST-ROLLOVER]  nearby=2026-09-10  <-- matches the +05:30 date  discloses=True
+evidence/doors/scripts-door-proof.md:592                               2026-09-09T22:55:27Z  utc=2026-09-09 ist=2026-09-10 [IST-ROLLOVER]  nearby=2026-09-10  <-- matches the +05:30 date  discloses=True
+evidence/doors/scripts-door-proof.md:596                               2026-09-09T22:55:27Z  utc=2026-09-09 ist=2026-09-10 [IST-ROLLOVER]  nearby=2026-09-08,2026-09-10  <-- matches the +05:30 date  discloses=True
+evidence/identity/harness/research/api-cost.md:133                     2026-08-19T16:54:55Z  utc=2026-08-19 ist=2026-08-19 [same-day-in-both]  nearby=2026-08-11  discloses=True
+evidence/identity/harness/research/api-cost.md:133                     2026-09-09T22:58:05Z  utc=2026-09-09 ist=2026-09-10 [IST-ROLLOVER]  nearby=2026-08-11  discloses=True
+evidence/identity/harness/research/live-judgement.md:3                 2026-09-09T23:30:09Z  utc=2026-09-09 ist=2026-09-10 [IST-ROLLOVER]  nearby=2026-09-10  <-- matches the +05:30 date  discloses=True
+evidence/identity/harness/research/live-judgement.md:3                 2026-09-09T23:41:49Z  utc=2026-09-09 ist=2026-09-10 [IST-ROLLOVER]  nearby=2026-09-10  <-- matches the +05:30 date  discloses=True
+fix_plan.md:214                                                        2026-09-09T22:55:27Z  utc=2026-09-09 ist=2026-09-10 [IST-ROLLOVER]  nearby=2026-09-10  <-- matches the +05:30 date  discloses=True
+packages/spine/tests/test_fictional_register.py:786                    2026-08-02T07:45:00Z  utc=2026-08-02 ist=2026-08-02 [same-day-in-both]  nearby=2026-08-08  discloses=True

@@ -1,0 +1,14 @@
+184c184
+< U+0897	False	False	False	False	False	False	Cn	0	N	'\u0897'	'\u0897'	'\u0897'	None
+---
+> U+0897	False	False	False	False	True	False	Mn	230	N	'\u0897'	'\u0897'	'\u0897'	None
+209,210c209,210
+< U+1C89	False	False	False	False	False	False	Cn	0	N	'\u1c89'	'\u1c89'	'\u1c89'	None
+< U+1C8A	False	False	False	False	False	False	Cn	0	N	'\u1c8a'	'\u1c8a'	'\u1c8a'	None
+---
+> U+1C89	True	False	False	True	True	False	Lu	0	N	'\u1c8a'	'\u1c89'	'\u1c89'	None
+> U+1C8A	True	False	False	True	True	False	Ll	0	N	'\u1c8a'	'\u1c8a'	'\u1c8a'	None
+352c352
+< U+5146	True	False	True	True	True	False	Lo	0	W	'\u5146'	'\u5146'	'\u5146'	1000000000000.0
+---
+> U+5146	True	False	True	True	True	False	Lo	0	W	'\u5146'	'\u5146'	'\u5146'	1000000.0

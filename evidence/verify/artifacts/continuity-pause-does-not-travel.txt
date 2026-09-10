@@ -1,0 +1,29 @@
+CONTINUITY MEASUREMENT — after a faithful 'session.py pause --kind landing --in-flight ...'
+date: 2026-09-10T14:28:45Z  clone: awkward-clone (throwaway)
+
+commits on branch vs origin/main : 0
+dirty paths                     : 4
+ M fix_plan.md
+ M session/HANDOFF_LOG.md
+ M session/STATE.toml
+?? captures/land-capture-inflight.txt
+
+HANDOFF_LOG entries on origin/main (what another machine clones): 9
+HANDOFF_LOG entries in this working tree                       : 11
+newest entry on origin/main : ## 2026-09-10T18:15:43+0530 · claude-code · landing
+newest entry locally        : ## 2026-09-10T19:57:55+0530 · claude-code · pause
+
+STATE.toml [in_flight] committed on origin/main?
+[in_flight]
+status = "none"           # none | landing | arc | door
+description = ""
+pr = 0
+branch = ""
+
+STATE.toml [in_flight] in the working tree:
+[in_flight]
+status = "landing"           # none | landing | arc | door
+description = "the buildout's first landing; gate RED on the retired-claim guard; cure and re-gate"
+pr = 0
+branch = "buildout-first-landing-carry-the-door-reports"
+

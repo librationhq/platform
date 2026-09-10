@@ -1,0 +1,96 @@
+RESUMED — every line below was measured just now, not remembered.
+
+  repo     /Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone
+  commit   2961a1f  (2961a1fc765f772e78a2f90fc3c31dd2ec3be7fe)
+  branch   main
+  tree     clean
+  upstream origin/main — 0 ahead, 0 behind
+  open PRs 0 (gh authenticated, `gh pr list --state open` returned an empty list)
+
+  PINS — pasted, not asserted
+    OK      CARD_SHA256 = e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a
+            want e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a   (the CARD_SHA256 = "..." assignment in 3_Engineering.md)
+    OK      1_Vision.md sha256 = 19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0
+            want prefix 19c6fc0a82a088af   (sha256 of 1_Vision.md (shasum -a 256 1_Vision.md))
+
+  ==========================================================================
+  IN FLIGHT: AGREE
+    declared  status='none'
+    measured  the tree is clean (git status --porcelain --untracked-files=all)
+              no pull request is open — `gh pr list --state open` returned an
+              empty list
+              HEAD is on main (git branch --show-current)
+    declared 'none', and the world agrees: the tree is clean (git status
+    --porcelain --untracked-files=all); no pull request is open — `gh pr
+    list --state open` returned an empty list; HEAD is on main (git branch
+    --show-current)
+  ==========================================================================
+
+  NEXT      stamp · 0 · THE STAMP — the next act, and it is his
+            status waiting-on-founder  waits on: his word to run the freeze
+            2026-09-03 ruling 2 (on his word the loop runs it and lands it) and ruling 1 (stamp now as a rehearsal); satisfies 2026-09-02 ruling 18. Ruling 30 put the freeze remainder ahead of it, and that has landed.
+            (definition: the first item in the state file's own order whose
+             status is not "done"; 19 items in the docket)
+
+  WAITS ON THE FOUNDER — 11 open
+    stamp-word  The word to run the freeze. This is docket item 0 and it is the next act.
+    d1-forks  Two forks from D1: name the co-keeper NOW, or fix the covenant's snap-back trigger to a seat rather than a moment; and seat one outside human with a standing read of the audit trail before Gate A.
+    architecture-amendment  HIS WRITTEN AMENDMENT, owed by his own hand: ARCHITECTURE.md still reads 'budget (Registry seed: 4s)' while packages/spine/understand/pipeline.py carries first_progress_seconds 6.0, founder-ratified 2026-08-26 (D-135). Verified still disagreeing 2026-09-05.
+    letter-forks  The forks the letter opened: F-H2 through F-H11 (honesty); F-C4-2 through F-C4-12 (the corpus); the 14 held-out needs_his_ruling cases; where the held-out twin corpus is kept; the four C1 forks (the learning lane as an organ, tiered ratification, the nameless cross-campus case, the sealed prompts' growth path); the six presence forks of ruling 15; and the shadow period's length and who lifts it. Each returns at its arc with drafts.
+    seating-act  His seating act on the sentences sheet. THE_HANDOFF section 1.5 says it gates docket items 14 and 16. See AMBIGUITY A1 on item 14 — ruling 5 of 2026-09-03 reads as having released it. Ask; do not choose.
+    d15-d16-numbers  D-15's mark_ambiguous older_than_seconds and D-16's dead-letter ceiling and page target remain PROVISIONAL settings, marked, until a provider's timeouts are known. The rehearsal harness runs end to end on them meanwhile.
+    his-facts  RELEASED FROM THE CRITICAL PATH and still his: the RIDER's tenant id and on-call name; Sitting ③'s date; the vault amendment; the master-mirror re-mirror; Book IV's ⌁ marks; the D-078 row. Each becomes a card in the queue naming what it unblocks; the lane proceeds without; he supplies each when it is real. NOTHING IS BUILT ON ANY.
+    no-pilot  No pilot campus and no date. Build to the program.
+    q14-widening  Whether to widen the degraded grading, (A) or (B), once the pin the current grading would red is re-authored — it returns to him WITH THE COUNT of what would red when that lands. Deliberately NOT asked; ruling 17 made it contingent. THE_HANDOFF section 1.5 does not list this one; it is carried here on the rulings file's own closing paragraph. If 1.5's omission was deliberate, drop this row.
+    section22-count  §22's bootstrap sentence and §22's seal disagree. 3_Engineering.md line 845 says it materializes "the four files below"; five EXECUTABLE blocks sit below it, at lines 847, 962, 1299, 1486 and 1502, and evals/check_pins.py hashes exactly those five. Sealed canon, his hand only, and a correction means a re-seal. Written up with three options and two recommendations in exchange/FORK_SECTION22_2026-09-05.md. Nothing waits on it: THE_HANDOFF section 2.1 states the measured five and cites the command.
+    pii-report-gap  The maker's report and the door's report for the person-data pin cannot enter the repository, because they quote the mutation fixtures the pin was built to catch and the guard reds on them. Widening is closed by his own ruling 6; editing a record to make a test green is closed by the campaign's practice. They are withheld and named in evidence/makers/README.md, and they remain outside version control, which is the condition the evidence migration existed to end. A third document had the same defect and DID land, after one revision: its maker rewrote the passage to name the class and the cure without reproducing the value, and proved the tree green two-sided against a read-only archive. So the pattern is not that such documents are unlandable. It is that A MAKER MAY REVISE ITS OWN REPORT AND A THIRD PARTY MAY NOT, so the cure scales only while the author is still working. The two withheld are withheld for that reason and not for a person-data one. The durable fix their maker proposes, and this hand endorses: a standing rule that a document about a person-data violation NAMES THE CLASS AND THE CURE, NEVER THE VALUE, applied when it is written rather than when it is reviewed. His call: adopt that rule, admit the two under a second narrow pin, accept the gap, or something he sees that this hand does not.
+
+  ROLE      accountable hand: a session the founder is personally driving,
+              under his direct in-session command — may edit canon under his
+              word, every edit disclosed in a work manifest, and land
+              through the ceremony
+            report-only: anything delegated, scheduled, spawned by another
+              agent, or resumed unattended, UNLESS its landing carries the
+              approving review of the door identity libration-door
+              (amendment of 2026-09-08) — write only under exchange/, and
+              report
+            in doubt: you are report-only — stop and ask
+            source: CLAUDE.md decision D-074; AGENTS.md THE LAWS (sealed);
+              the founder's ruling 5 of 2026-09-05, as amended 2026-09-08 by
+              exchange/RULINGS_2026-09-08.md ruling 4
+            (also, unread by this program: generalises_to_any_harness, how_to_tell, keys_on)
+
+  DERIVED   next migration 0124
+              one past max(NNNN) of db/migrations/NNNN_*.sql at HEAD (123 found)
+            next worker id 266
+              one past the highest SPINE_TEST_WORKER in any brief under /Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/evidence/briefs (6 occurrences, highest 265)
+
+  MEASURED at HEAD 2961a1f — read through git plumbing, so these describe the
+  COMMITTED tree. Each number carries the command that produced it. NONE of
+  them is asserted anywhere: no document carries a count, so none can go stale.
+    tracked files                            1024
+      git ls-tree -r --name-only 2961a1f
+    migrations                               123
+      paths matching db/migrations/*.sql at 2961a1f
+    banners under ## Now                     41
+      lines beginning '> **⟢' between the '## Now' anchor and the next '## ' heading, at 2961a1f
+    banners in the whole file                53
+      every line beginning '> **⟢' in fix_plan.md at 2961a1f
+    fix_plan.md lines                        20530
+      newline count of fix_plan.md at 2961a1f
+    evals/records entries                    121
+      top-level entries of 2961a1f:evals/records — files and directories both, not recursive
+    sheets/ files                            33
+      git ls-tree 2961a1f:sheets — NAMES ONLY; this program never opens one (§2.2)
+    boot.sh lines                            844
+      newline count of crucible/boot.sh at 2961a1f
+    freeze witness cases                     38
+      occurrences of '    def test_' in packages/spine/tests/test_crucible_boot.py at 2961a1f
+    CASES_ON_DISK                            179
+      the CASES_ON_DISK literal in packages/spine/tests/test_corpus.py at 2961a1f
+    worst-case cases                         97
+      case objects summed across the 12 wc_*.json under exchange/worst-case-cases-2026-09-03 at 2961a1f
+    acknowledge route spells assignment_id   1
+      occurrences of the literal decorator §3.11 cites, at 2961a1f
+
+  One land at a time · Maker != checker · Nothing checks itself

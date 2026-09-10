@@ -1,0 +1,37 @@
+TEST 4 — placeholder guard: every occurrence of the fill-marker regex in the repo at 2961a1f
+
+exchange/THE_HANDOFF.md:933:grep -q '__[A-Z_]*__' "$BANNER" "$LANDMSG" && { echo "REFUSE: placeholder left"; exit 1; }
+tools/session.py:277:_FILL_MARKER = re.compile(r"__[A-Z][A-Z0-9_]*__")
+evidence/doors/banner-door-letter-records.md:383:- **Placeholder guard** works: `grep -q '__[A-Z_]*__' … && { echo REFUSE; exit 1; }` — verified against
+evidence/doors/banner-door-arch-cures.md:100:`HANDOFFDIFF_DEF`. `grep -oE '__[A-Z][A-Z0-9_]*__' banner-arch-draft.md | sort | uniq -c`
+evidence/doors/cold-exam-run2.md:319:   grep -q '__[A-Z_]*__' "$BANNER" "$LANDMSG" && { echo "REFUSE: placeholder left"; exit 1; }
+evidence/doors/banner-door-evidence.md:352:    placeholder scan  grep '__[A-Z_]*__'   none          OK
+evidence/doors/banner-door-evidence.md:392:    no placeholder             grep -q '__[A-Z_]*__' … && REFUSE
+evidence/doors/banner-door-door-identity.md:40:**No placeholder survives.** `grep -E '__[A-Z][A-Z0-9_]*__'` over `banner-door.txt`
+evidence/doors/banner-door-door-identity.md:984:- **No placeholder survives** (`grep -oE '__[A-Z][A-Z0-9_]*__'` → nothing).
+evidence/doors/cold-exam-run1.md:475:   grep -q '__[A-Z_]*__' "$BANNER" "$LANDMSG" && { echo "REFUSE: placeholder left"; exit 1; }
+evidence/doors/scripts-door-proof.md:272:| 10 | a `__PLACEHOLDER__` survives in either | read (regex `__[A-Z][A-Z0-9_]*__`, printed with `-on`) |
+evidence/briefs/free-tree-window-freeze-hardening.sh:16:grep -q '__[A-Z_]*__' "$S/banner-freeze-hardening.txt" "$S/land-msg-freeze-hardening.txt" && { echo "REFUSE: placeholder left in the banner or the landing message"; exit 1; }
+evidence/briefs/free-tree-window-handoff.sh:12:grep -q '__[A-Z_]*__' "$S/banner-handoff.txt" "$S/land-msg-handoff.txt" && { echo "REFUSE: placeholder left"; exit 1; }
+evidence/doors/banner-door-handoff.md:438:    $ grep -n '__[A-Z_]*__\|TODO\|TBD\|FIXME\|XXX\|PLACEHOLDER' THE_HANDOFF.md
+evidence/doors/banner-door-handoff.md:483:| refuses on a leftover placeholder | YES | `grep -q '__[A-Z_]*__' … && { echo "REFUSE: placeholder left"; exit 1; }` |
+evidence/doors/banner-door-handoff.md:587:| no placeholder | `grep '__[A-Z_]*__\|TODO\|TBD\|FIXME\|PLACEHOLDER'` → no match | PASS |
+evidence/doors/banner-door-handoff.md:1148:  `__[A-Z_]*__`. Nothing at risk. **Agree.**
+evidence/briefs/free-tree-window-handoff-cure.sh:12:grep -q '__[A-Z_]*__' "$S/banner-handoff-cure.txt" "$S/land-msg-handoff-cure.txt" && { echo "REFUSE: placeholder left"; exit 1; }
+evidence/briefs/free-tree-window-arch.sh:65:if grep -qE '__[A-Z][A-Z0-9_]*__' "$W/build/banner-arch.txt" "$W/build/land-msg-arch.txt"; then
+evidence/briefs/free-tree-window-arch.sh:67:  grep -onE '__[A-Z][A-Z0-9_]*__' "$W/build/banner-arch.txt" "$W/build/land-msg-arch.txt"; exit 1
+evidence/briefs/free-tree-window-arch.sh:76:  if grep -qE '__[A-Z][A-Z0-9_]*__' "$A/$rel" 2>/dev/null; then
+evidence/briefs/free-tree-window-arch.sh:78:    grep -noE '__[A-Z][A-Z0-9_]*__' "$A/$rel"; exit 1
+evidence/briefs/free-tree-window-arch.sh:730:if grep -qE '__[A-Z][A-Z0-9_]*__' "$HL"; then
+evidence/briefs/free-tree-window-arch.sh:732:  grep -noE '__[A-Z][A-Z0-9_]*__' "$HL"; exit 1
+evidence/briefs/free-tree-window-ruling2.sh:12:grep -q '__[A-Z_]*__' "$S/banner-ruling2.txt" "$S/land-msg-ruling2.txt" && { echo "REFUSE: placeholder left in the banner or the landing message"; exit 1; }
+evidence/briefs/free-tree-window-freeze-remainder.sh:19:grep -q '__[A-Z_]*__' "$S/banner-freeze-remainder.txt" "$S/land-msg-freeze-remainder.txt" && { echo "REFUSE: placeholder left"; exit 1; }
+evidence/briefs/free-tree-window-manifest-rows.sh:12:grep -q '__[A-Z_]*__' "$S/banner-manifest-rows.txt" "$S/land-msg-manifest-rows.txt" && { echo "REFUSE: placeholder left"; exit 1; }
+evidence/briefs/free-tree-window-letter-records.sh:12:grep -q '__[A-Z_]*__' "$S/banner-letter-records.txt" "$S/land-msg-letter-records.txt" && { echo "REFUSE: placeholder left"; exit 1; }
+evidence/briefs/free-tree-window-freeze.sh:25:grep -q '__[A-Z_]*__' "$S/banner-freeze.txt" "$S/land-msg-freeze.txt" && { echo "REFUSE: placeholder left in the banner or the landing message"; exit 1; }
+
+--- any evidence/doors/ exemption in any .py/.sh/.yml in the repo ---
+(NONE)
+
+--- landed files that walk a tree AND carry the token regex ---
+(NONE — tools/session.py and evidence/briefs/free-tree-window-arch.sh both have 0 os.walk/rglob/find/ls-files)

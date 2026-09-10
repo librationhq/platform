@@ -1,0 +1,15 @@
+suite                              py3.12 / Unicode 15.0.0      py3.14 / Unicode 16.0.0
+fictreg                            Ran 12 tests in 5.066s OK    Ran 12 tests in 5.096s OK 
+condesign                          Ran 20 tests in 0.112s OK    Ran 20 tests in 0.113s OK 
+pii                                Ran 14 tests in 15.344s OK   Ran 14 tests in 15.052s OK 
+stale                              Ran 1 test in 0.557s OK      Ran 1 test in 0.234s OK 
+corpus                             Ran 53 tests in 23.611s OK   Ran 53 tests in 23.778s OK 
+damper                             Ran 60 tests in 18.972s OK   Ran 60 tests in 18.885s OK 
+intake                             Ran 18 tests in 15.169s OK   Ran 18 tests in 14.993s OK 
+health                             Ran 31 tests in 15.966s OK   Ran 31 tests in 15.986s OK 
+reason                             Ran 22 tests in 32.433s OK   Ran 22 tests in 32.845s OK 
+api                                Ran 20 tests in 34.068s OK   Ran 20 tests in 33.882s OK 
+integ                              Ran 6 tests in 15.951s OK    Ran 6 tests in 16.980s OK 
+
+totals: 11 invocations per interpreter, 257 test executions each, 0 failures, 0 errors, counts identical.
+worker: SPINE_TEST_WORKER=751 (container spine-intake-test-pg-751, port 6252)

@@ -1,0 +1,6 @@
+< evals/records/door-the-unicode-table-round-2026-08-30.md:549	False	lep_low_confidence	0679ba5ca9c3	baf82b464fbf
+> evals/records/door-the-unicode-table-round-2026-08-30.md:549	False	lep_low_confidence	0679ba5ca9c3	9c5a117c6043
+< exchange/QUESTIONS_FOR_THE_FOUNDER_2026-08-30.md:152	False	lep_low_confidence	8d515ab5ad8f	98b49c211f79
+> exchange/QUESTIONS_FOR_THE_FOUNDER_2026-08-30.md:152	False	lep_low_confidence	8d515ab5ad8f	0f4c9987b713
+< packages/spine/intake/tripwire.py:215	True	tripwire_lexicon	edacbb1ff36c	c9fa16119319
+> packages/spine/intake/tripwire.py:215	False	lep_low_confidence	0a10a6394259	a24bc5ef36bc

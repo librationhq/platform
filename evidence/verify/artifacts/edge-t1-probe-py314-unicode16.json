@@ -1,0 +1,18 @@
+{
+  "python": "3.14.3",
+  "unidata": "16.0.0",
+  "files_read": 979,
+  "files_skipped_by_rule": 8874,
+  "files_undecodable": 2,
+  "distinct_chars": 446,
+  "lines_fed": 381562,
+  "corpus_strings": 5894,
+  "A_char_property_digest": "7372a3b6ebb8ee69e53f61e3b2e62e1e5fa0f10cae8d9211490951eb4dc88bec",
+  "B_tripwire_hit": "964f505e59f76a8b416d950f36fd4baf4d71be041fd10ae9f59474aefc655417",
+  "B_tripwire_fold": "3f153d8c99975bbf307f2d5d5396cf00044381287141369f938229d8466b161e",
+  "B_damper_priority_of": "c18a435494c5e72a897d98634fe2ad43f465f4820feaf4c27d3287da47c5ecaf",
+  "B_damper_content_key": "b5c761533ddb5645b6689051654fef42ca4f3737e7d30ef3ccba7378c7820c7e",
+  "B_damper_script_evidence": "1c3f41ade6b42fb8edf274d943efef67cb9358664ca1920e84e38e92ef7e9f9b",
+  "B_damper_looks_lep": "51b2c5dc1b7b15716e524e29b259db303ba5c9b36096200aa313df595a55364c",
+  "B_reasons_has_visible_character": "450cb7d23831672295127abc0ff7ec96e708cf311d097b6879016866963396bf"
+}
