@@ -623,3 +623,58 @@ you are writing a plan, and a plan does not go in this file.
   the next one's. The figures are in the banner, measured there; this entry states the
   rule without them, so nothing here goes stale as those reports grow. Each needs a row
   in the shared provenance before the landing that carries it will run.
+
+---
+
+## 2026-09-12T00:16:03+0530 · claude-code · landing
+
+- **commit** `0f931f8` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at 0f931f8 when this landing opened`
+- **what was done** The records of the earlier landings enter the repository under the
+  founder's ruling 3 of 2026-09-05, which put the campaign's evidence here because a
+  harness on another machine or a fresh clone had none of it: 7 door reports into
+  `evidence/doors/` and 1 maker report into `evidence/makers/`. What that ruling covers
+  is not door reports alone — it is the record of how the work was done, which is the
+  doors' judgements, the gate runs that produced them and the makers' own accounts of
+  what they built and what they got wrong. The backlog was split across landings because
+  the records door reads the whole diff inlined and refuses above its own cap. Each
+  carried file is placed under the convention its own directory states, and every door
+  report is declared in the shared provenance the doors README generator reads — that
+  generator refuses any file in that directory whose provenance is undeclared, so a
+  carried report cannot arrive anonymously. No landed line is edited by any of them:
+  every path in the package is an addition, and a staged path that already existed on
+  `main` refuses the window before a byte is copied. The three paths the window writes
+  besides the package are the landing's own paperwork rather than additions, and which
+  they are is derived from the kinds the package carries rather than listed by hand —
+  `fix_plan.md`, the banner inserted at the top of its `## Now`, where nothing is
+  removed; `session/HANDOFF_LOG.md`, one entry appended to this file; and
+  `evidence/doors/README.md`, rewritten in place by the shared generator from the
+  directory as it then stands. `evidence/makers/README.md` is not among them and is
+  written by no landing: it is hand-written and deliberately carries no table and no
+  count.
+- **what this entry corrects** Nothing landed before this is reverted and no landed line
+  is edited by any of them. The tree's own person-data guard was driven over every one
+  of the eight staged files and reds none of them, so this landing carries no dotted run
+  and no redaction of any other kind, and every carried file is its source byte for
+  byte.
+- **what is next** This landing re-adjudicates nothing. Each record is what its author
+  wrote on the day it was written, against the commit it names; carrying it into the
+  repository makes it retrievable rather than correct. A door report is a verification,
+  a maker report is a claim by the party with the strongest interest in the work being
+  sound, and a gate capture is the machine's own stdout — three different weights,
+  carried on the same footing and read for what each is. Each carried door report
+  concluded what its own last line says, read from the staged bytes rather than
+  remembered: `banner-door-evidence4` closes `BANNER SAFE`, `banner-door-evidence5`
+  closes `BANNER SAFE`, `code-door-evidence4` closes `CODE SAFE`, `records-door-151`
+  closes `RECORDS SAFE`, `records-door-152` closes `RECORDS SAFE`,
+  `scripts-door-evidence4` closes `SCRIPTS SAFE` and `scripts-door-evidence5` closes
+  `SCRIPTS SAFE`. Where a door refused in one round and cured and re-signed in a later
+  one, both rounds are in the file and the later line is the verdict, and this landing
+  settles, re-opens and re-adjudicates neither. The door reports of this landing are
+  written after it and ride the first later landing whose MEASURED headroom under the
+  records door's cap admits them — the buildout's first unless a measurement shows an
+  earlier one has room, and no landing promises to carry the next one's. The figures are
+  in the banner, measured there; this entry states the rule without them, so nothing
+  here goes stale as those reports grow. Each needs a row in the shared provenance
+  before the landing that carries it will run.
