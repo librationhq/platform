@@ -678,3 +678,55 @@ you are writing a plan, and a plan does not go in this file.
   in the banner, measured there; this entry states the rule without them, so nothing
   here goes stale as those reports grow. Each needs a row in the shared provenance
   before the landing that carries it will run.
+
+---
+
+## 2026-09-12T02:57:58+0530 · claude-code · landing
+
+- **commit** `a2d8983` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at a2d8983 when this landing opened`
+- **what was done** The records of the earlier landings enter the repository under the
+  founder's ruling 3 of 2026-09-05, which put the campaign's evidence here because a
+  harness on another machine or a fresh clone had none of it: 6 maker reports into
+  `evidence/makers/`. What that ruling covers is not door reports alone — it is the
+  record of how the work was done, which is the doors' judgements, the gate runs that
+  produced them and the makers' own accounts of what they built and what they got wrong.
+  The backlog was split across landings because the records door reads the whole diff
+  inlined and refuses above its own cap. Each carried file is placed under the
+  convention its own directory states, and every door report is declared in the shared
+  provenance the doors README generator reads — that generator refuses any file in that
+  directory whose provenance is undeclared, so a carried report cannot arrive
+  anonymously. No landed line is edited by any of them: every path in the package is an
+  addition, and a staged path that already existed on `main` refuses the window before a
+  byte is copied. The two paths the window writes besides the package are the landing's
+  own paperwork rather than additions, and which they are is derived from the kinds the
+  package carries rather than listed by hand — `fix_plan.md`, the banner inserted at the
+  top of its `## Now`, where nothing is removed and `session/HANDOFF_LOG.md`, one entry
+  appended to this file. `evidence/makers/README.md` is not among them and is written by
+  no landing: it is hand-written and deliberately carries no table and no count.
+- **what this entry corrects** Nothing landed before this is reverted and no landed line
+  is edited by any of them. The tree's own person-data guard was driven over every one
+  of the six staged files and reds none of them as they are carried, and three copies
+  carry a ten-digit run the guard reads as a telephone number written with a middle dot
+  after its fifth digit — `evidence2-report.md`, `evidence3-report.md` and
+  `manifest2-report.md` — each disclosed at line 3 of its own copy in the wording `main`
+  already carries, and each proved to differ from its source by that disclosure and
+  those runs and by nothing else. That is the whole of what differs between any carried
+  file and the file it was copied from.
+- **what is next** This landing re-adjudicates nothing. Each record is what its author
+  wrote on the day it was written, against the commit it names; carrying it into the
+  repository makes it retrievable rather than correct. A door report is a verification,
+  a maker report is a claim by the party with the strongest interest in the work being
+  sound, and a gate capture is the machine's own stdout — three different weights,
+  carried on the same footing and read for what each is. No door report is carried here,
+  so there is no verdict line to read: a maker's report ends on no verdict because it is
+  a claim and not a verification, which is the standing rule `evidence/makers/README.md`
+  states over that whole directory, and a gate capture ends on the machine's own
+  `RESULT:` line. The door reports of this landing are written after it and ride the
+  first later landing whose MEASURED headroom under the records door's cap admits them —
+  the buildout's first unless a measurement shows an earlier one has room, and no
+  landing promises to carry the next one's. The figures are in the banner, measured
+  there; this entry states the rule without them, so nothing here goes stale as those
+  reports grow. Each needs a row in the shared provenance before the landing that
+  carries it will run.
