@@ -60,7 +60,7 @@ measured on 2026-09-05, not a description of the directory today.** Count the
 directory if you want today's answer; the counts here are right about the day
 they name. Every disclosure is also an insertion, and so is every landing.*
 
-**This directory holds 92 files: this README, and 91 others** — 51 when the migration landed, and every count in the rest of this paragraph is over that day's 50; the section at the end of this file, re-derived by each landing that adds here, counts what came after. Of those 50, **43
+**This directory holds 99 files: this README, and 98 others** — 51 when the migration landed, and every count in the rest of this paragraph is over that day's 50; the section at the end of this file, re-derived by each landing that adds here, counts what came after. Of those 50, **43
 are `land-capture-*.txt`** — the gate runs — and the other seven are not runs:
 `README-captures.md`, the four `ci-raw-*.txt` and the two `ci-watch-*.txt`.
 **Every count below is over the 43 unless its own definition says otherwise**,
@@ -221,7 +221,7 @@ this directory. The banner in `fix_plan.md` carries the same correction.*
 
 *Written by the window script of the landing that last added a capture here, measured 2026-09-11. Every number in this section is over the `land-capture-*.txt` files that are NOT among the 43 the migration moved — the moved set read from `manifest.tsv`, subtracted from the directory — and is re-derived, never typed. It is CUMULATIVE: this table names every capture taken since the migration, not only the ones the newest landing carried. An earlier version of this generator subtracted the tracked tree instead of the moved set; the two agree only on a landing that carries the whole backlog at once, and on any later one it silently dropped every row a previous landing had added. Two captures were already missing under that rule and are restored here. The paragraphs above this section are the migration's record and are not edited.*
 
-**37 added captures: 25 GREEN, 7 RED, 5 with no `RESULT:` line.** A RED here is a gate that refused and committed nothing; the run that followed it is the next file of the same name with a higher number. The captures README's killed-gate rule applies to the third kind unchanged: check the pull request before counting a kill.
+**44 added captures: 32 GREEN, 7 RED, 5 with no `RESULT:` line.** A RED here is a gate that refused and committed nothing; the run that followed it is the next file of the same name with a higher number. The captures README's killed-gate rule applies to the third kind unchanged: check the pull request before counting a kill.
 
 | capture | verdict | pull request(s) named |
 |---|---|---|
@@ -243,6 +243,7 @@ this directory. The banner in `fix_plan.md` carries the same correction.*
 | `land-capture-arch.txt` | RED | — |
 | `land-capture-ceremony-2.txt` | GREEN | #142 |
 | `land-capture-ceremony.txt` | RED | — |
+| `land-capture-cure.txt` | GREEN | #147 |
 | `land-capture-cursor.txt` | GREEN | #138 |
 | `land-capture-door.txt` | GREEN | #140 |
 | `land-capture-evidence-10.txt` | GREEN | #124 |
@@ -256,8 +257,14 @@ this directory. The banner in `fix_plan.md` carries the same correction.*
 | `land-capture-evidence-8.txt` | GREEN | #123 |
 | `land-capture-evidence-9.txt` | no RESULT line | — |
 | `land-capture-evidence.txt` | RED | — |
+| `land-capture-evidence2.txt` | GREEN | #149 |
+| `land-capture-evidence3.txt` | GREEN | #150 |
+| `land-capture-evidence4.txt` | GREEN | #151 |
+| `land-capture-evidence5.txt` | GREEN | #152 |
 | `land-capture-manifest.txt` | GREEN | #144 |
+| `land-capture-manifest2.txt` | GREEN | #148 |
 | `land-capture-model.txt` | GREEN | #143 |
+| `land-capture-proof.txt` | GREEN | #145 |
 | `land-capture-ruling.txt` | GREEN | #146 |
 | `land-capture-vault-2.txt` | RED | — |
 | `land-capture-vault-3.txt` | GREEN | #141 |

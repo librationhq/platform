@@ -16,6 +16,227 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-11 · THE DOOR REPORTS, GATE CAPTURES AND MAKER REPORTS OF THE
+> EARLIER LANDINGS ENTER THE RECORD, AND NO LANDED LINE IS EDITED BY ANY OF
+> THEM.** 15 files are added — **4** into `evidence/doors/`, **7** into
+> `evidence/captures/` and **4** into `evidence/makers/` — and **no landed
+> line is edited by any of them**: **19 paths in all**, counting
+> `fix_plan.md`, `session/HANDOFF_LOG.md`, `evidence/doors/README.md` and
+> `evidence/captures/README.md`. 850363 bytes of records. **Of the 15 staged
+> paths there is no append and no edit**: every one is an addition, and a
+> staged path that already exists on `main` refuses the window before a byte
+> is copied, which is a stronger law than the byte-prefix proof an append
+> needs because it has nothing to prove. The other 4 paths are the landing's
+> own paperwork rather than additions: `fix_plan.md`, where the banner is
+> **inserted** at the top of its `## Now`, append-only, and the window refuses
+> if a line is removed; `session/HANDOFF_LOG.md`, to which one entry is
+> **appended**; `evidence/doors/README.md`, **rewritten in place** by the
+> shared generator from the directory as it then stands; and
+> `evidence/captures/README.md`, whose whole-directory sentence and whose `##
+> Added after the migration` section are **re-derived in place** — the **13111
+> bytes** above that heading are the migration's own record and this landing
+> rewrites **exactly 1 line** of them, the whole-directory sentence the
+> generator re-derives, leaving every other paragraph as the migration wrote
+> it. Measured on `main` at `9ea044a`; the land message is `8de8f8d715642495`
+> and the pins digest is `ea56b288a6bd7c9a`. The window re-derives all three
+> and refuses unless this text carries each one in its own binding sentence.
+>
+> **WHY THESE FILES ARE HERE.** The founder's ruling 3 of 2026-09-05 put the
+> campaign's evidence in the repository, because a harness on another machine
+> or a fresh clone had none of it. What that ruling covers is not door reports
+> alone: it is the record of how the work was done, which is the doors'
+> judgements, the gate runs that produced them, and the makers' own accounts
+> of what they built and what they got wrong. No single landing could carry
+> the backlog — the records door reads the whole diff inlined and refuses
+> above its own 800,000-byte cap — so it is split by what fits under that cap,
+> **not** by a rule that keeps one landing's records together, which this
+> split does not honour and does not claim to. 29 records, 2048935 bytes,
+> staged across 3 packages and not yet landed. This is the first of them and
+> carries 41.5 % of those bytes.
+>
+> **THE DOOR REPORTS.** **4 door reports**, 315118 bytes —
+> `banner-door-evidence2` (banner doors), `banner-door-evidence3` (banner
+> doors), `records-door-149` (records doors), `scripts-door-evidence3`
+> (scripts doors), which is 1 records door, 2 banner doors and 1 scripts door
+> — each placed by the shared generator's own prefix rules rather than by
+> hand. `evidence/doors/` holds **65** before this landing and **69** after,
+> and its README re-derives its own count, its kind table and its per-file
+> provenance split — **42** written by the door itself, **10** the
+> coordinator's record of a door that reported by message, **17** whose typing
+> this landing does not claim to know — from the directory as it then stands
+> rather than being told what it holds. Every report carried here is declared
+> `PROV_DOOR`: each was dispatched with its own output path and each door
+> wrote its own report. `build/doors-provenance.py` carries 79 rows, and the
+> generator refuses any file in that directory whose provenance is undeclared,
+> so a carried report cannot arrive anonymously.
+>
+> **THE GATE CAPTURES.** **7 gate captures**, 377173 bytes —
+> `land-capture-cure.txt` (GREEN, #147), `land-capture-evidence2.txt` (GREEN,
+> #149), `land-capture-evidence3.txt` (GREEN, #150),
+> `land-capture-evidence4.txt` (GREEN, #151), `land-capture-evidence5.txt`
+> (GREEN, #152), `land-capture-manifest2.txt` (GREEN, #148),
+> `land-capture-proof.txt` (GREEN, #145) — are the full stdout of
+> `scripts/land.sh` for a landing that has none on `main`. Every one of the 7
+> carries the line `== RESULT: GREEN ✅ ==`, 25 to 84 lines before the end of
+> its own file — near the end, which is where `evidence/captures/README.md`
+> says a verdict prints, and not at the close: every one of these files ends
+> on the same three-line next-steps block. They are carried verbatim and the
+> captures README's `## Added after the migration` section is re-derived over
+> the whole directory afterwards, from the migration's own `manifest.tsv`
+> rather than from the tracked tree — the derivation that dropped 34 landed
+> rows when it was taken from `git ls-tree` instead. **4 added names differ
+> from a file already on `main` by punctuation alone**, which is said here
+> rather than left for a reader to trip over: `land-capture-evidence2.txt`
+> added beside `land-capture-evidence-2.txt`, `land-capture-evidence3.txt`
+> added beside `land-capture-evidence-3.txt`, `land-capture-evidence4.txt`
+> added beside `land-capture-evidence-4.txt` and `land-capture-evidence5.txt`
+> added beside `land-capture-evidence-5.txt`. They are different records —
+> each hyphenated name is the 2026-09-05 migration's own numbered retry of one
+> gate, and each added one is a single landing's single run — and neither of
+> any pair is a version of the other. Measured by normalising every added name
+> against every name in the same directory on `main`, not noticed by hand.
+>
+> **THE MAKER REPORTS.** **4 maker reports** — `ceremony-report`,
+> `manifest-report`, `proof-report` and `ruling-report`, 158072 bytes — one
+> file per artifact built, named for the artifact, which is the convention
+> `evidence/makers/README.md` states. That README is **not edited by this
+> landing and not by any landing**: it is hand-written, it carries no table
+> and no count on purpose — *"to see what is here now, and how many, run
+> `ls`"* — and a directory that grows makes a stated count a lie in a document
+> nobody reopens. A maker's report is a CLAIM and not a verification; the
+> check for each artifact named here is in `../doors/`, written by an agent
+> that built none of it. **No carried name needed disambiguating**: every one
+> is absent from `evidence/makers/` on `main` and shares no prefix with a file
+> already there.
+>
+> **EVERY FILE'S `sha256`, FIRST 16.** `land-capture-cure.txt`
+> `709d242d76e6a4a4`, `land-capture-evidence2.txt` `a5372bdd5a94d10d`,
+> `land-capture-evidence3.txt` `a2e7b7975a3681fa`,
+> `land-capture-evidence4.txt` `445940cc6a90b15a`,
+> `land-capture-evidence5.txt` `32433ac78c0baecf`,
+> `land-capture-manifest2.txt` `588113200c410cdb`, `land-capture-proof.txt`
+> `b4321c0a58a0c953`, `banner-door-evidence2.md` `d3480dfc231acf12`,
+> `banner-door-evidence3.md` `bd69d8fe6534d777`, `records-door-149.md`
+> `7b1f3456c56a1c95`, `scripts-door-evidence3.md` `f9e93fac9c52a179`,
+> `ceremony-report.md` `0b297ef9c01c5d14`, `manifest-report.md`
+> `af00446625c87148`, `proof-report.md` `70787e98fa26f043`, `ruling-report.md`
+> `64de47b2b042ecaa`. The window re-hashes every one against its pins **and**
+> against this banner's own text — name and digest together, so one file's
+> digest cannot stand in for another's — and a byte that moved between the
+> fill and the window refuses twice.
+>
+> **EVERY NUMBER A NAME CLAIMS IS PROVED.** **Every pull request this
+> package's own files name has merged, and `main` at `9ea044a` carries each of
+> them** — #145 as `27454de`, #147 as `68f5d7a`, #148 as `4133a2b`, #149 as
+> `3e16142`, #150 as `6d87a05`, #151 as `1ee4b42` and #152 as `9ea044a` —
+> located by `git log --grep '(#N)' --format=%h main` and each proved an
+> ancestor of `main`, so none of these is a claim that goes stale as `main`
+> moves.
+>
+> **THE GUARDS ARE THE ORACLE, NOT A READING.** Every staged file was driven
+> against `main`'s own `packages/spine/pii.py` patterns when this package was
+> staged, and the window drives them again before it copies a byte: 0
+> telephone hits over the package, and 5 occurrences of the one address the
+> guard already pins under `evidence/`. 0 occurrences of either retired claim
+> string, read from the guard's own tuple rather than typed here. 23
+> occurrences of the 6 spellings of the never-open wall — `tools/session.py`'s
+> 4 `NEVER_OPEN` names and its 2 `NEVER_OPEN_SUBSTR` name substrings, the set
+> that file's own line 591 enforces — appear inside 5 of these files. Every
+> one is inside a record whose subject is the wall: a quotation of those two
+> tuples, a list of what a door declares it did not open, a decoy path under a
+> scratch directory built to test the wall, a row of a probe table, or one of
+> the substring rule's own deliberate near-misses. **None is a reference to a
+> real walled file, and no staged path is behind a wall** — which the window
+> proves separately, over the same 6 walls, and refuses on. The count is of
+> the 6 wall spellings as strings, so 2 of those occurrences — all in
+> `banner-door-evidence3` — are the `.env` inside `os.environ` in reviewed
+> Python, which names no wall. **6** staged files quote the fill-marker token
+> shape — `banner-door-evidence2.md`, `banner-door-evidence3.md`,
+> `records-door-149.md`, `scripts-door-evidence3.md`, `proof-report.md` and
+> `ruling-report.md` — and each is a verbatim record whose subject is that
+> shape, counted and reported, never filled.
+>
+> **NOTHING IN THE COPIES WAS EDITED.** 15 of the 15 carried files are
+> byte-identical to their source in the campaign directory, driven per file
+> against the shared manifest's own source path rather than asserted; runs
+> dotted in copy: 0. **No run in any copy was dotted by this landing.** The
+> repository's own person-data guard was driven over every staged file and
+> reds none of them, so no redaction of any kind was made and every carried
+> file is its source byte for byte. Middle dots that appear inside these files
+> are the reports' own bytes, identical in their sources. The copies are
+> byte-for-byte, which is the whole of what makes them evidence rather than a
+> retelling.
+>
+> **WHAT THIS LANDING DOES NOT CLAIM.** It re-adjudicates nothing. Each record
+> is what its author wrote on the day it was written, against the commit it
+> names; carrying it into the repository makes it retrievable, not correct. A
+> door report is a verification, a maker report is a **claim** by the party
+> with the strongest interest in the work being sound, and a gate capture is
+> the machine's own stdout — three different weights, carried on the same
+> footing and read for what each is. What each carried door report concluded
+> is read from the file rather than remembered: `banner-door-evidence2` closes
+> `BANNER SAFE`, `banner-door-evidence3` closes `BANNER SAFE`,
+> `records-door-149` closes `RECORDS SAFE`, `scripts-door-evidence3` closes
+> `SCRIPTS SAFE` — the last non-blank line of each staged copy. Where a door
+> refused in one round and cured and re-signed in a later one, **both rounds
+> are in the file and the later line is the verdict**; this landing does not
+> settle, re-open or re-adjudicate either.
+>
+> **WHAT IS STILL OUTSIDE.** **14 records are staged under 2 other evidence
+> landings' packages and absent from `main`** — `banner-door-evidence4.md`,
+> `banner-door-evidence5.md`, `code-door-evidence4.md`, `records-door-151.md`,
+> `records-door-152.md`, `scripts-door-evidence4.md`,
+> `scripts-door-evidence5.md`, `cure-147-report.md`, `evidence2-report.md`,
+> `evidence3-report.md`, `evidence4-report.md`, `evidence5-report.md`,
+> `manifest2-report.md`, `model-report.md`, 1198572 bytes between them —
+> because the records door reads the whole diff inlined and refuses above its
+> own cap; each stays declared meanwhile. Of every OTHER door report the
+> campaign has written, **3** are on no landing's package at all:
+> `code-door-evidence3`, `code-door-evidence5` and `records-door-150` — and
+> they are WITHHELD rather than pending, for **two different reasons that this
+> banner does not merge**. `code-door-evidence5` carries the person-data
+> mutation fixtures both halves of `test_fictional_register` red, and on THAT
+> question the founder ruled, in `evidence/makers/README.md`: *“Three cures
+> were available and two are closed. **Widening the pin** is closed: he ruled
+> the narrowest of three cures on this question and refused two wider ones the
+> same day. **Editing the reports** is closed: a record altered to make a test
+> green stops being a record, which is why the campaign annotates a door's
+> mistake beside it rather than correcting the text. **Withholding them** is
+> what happened, and it is a real cost.”* So for it widening the pin is closed
+> and editing the report is closed, and withholding it is what happened.
+> `code-door-evidence3` and `records-door-150` carry spans of the two retired
+> claim strings — 2 in `code-door-evidence3` and 2 in `records-door-150` —
+> which is a DIFFERENT guard and carries no ruling:
+> `test_the_STALE_REFUSAL_IS_GONE_FROM_THE_WHOLE_TREE` walks every file of the
+> tree, and the test's own docstring says its exemption is the two lines of
+> `packages/spine/tests/test_corpus.py` that declare them. That is a pin
+> inside a test, not a decision of his. With the pin unwidenable and the
+> report unalterable, the only cure that edits no record is to withhold — by
+> the same logic as his ruling and not by the same ruling — and withholding
+> was what happened. A row for each stands in `build/doors-provenance.py`, so
+> whichever way that question is ruled, no later hand has to type a row for a
+> hand it did not watch. **11 maker reports the campaign has written are
+> absent from `evidence/makers/` on `main` by content**: this landing carries
+> **4**, **7** are staged under another evidence package, and **0 are on no
+> package at all**. The maker report of a landing still in flight is in no
+> count here, for the reason its door reports are not: it is written while the
+> ceremony runs, and a number for it is stale before it is doored. **7 gate
+> captures the campaign has written are absent from `evidence/captures/` on
+> `main` by content**: this landing carries **7**, **0** are staged under
+> another evidence package, and **0 are on no package at all**. **The doors of
+> the evidence landings still in flight are in no count here**: `evidence6`,
+> `evidence7` and `evidence8` are the landings whose own packages still hold
+> an unlanded path, and their door reports are written while the ceremony runs
+> — one appeared forty seconds after a fill — so any number for them is stale
+> before it is doored. **They ride the first later landing whose MEASURED
+> headroom under the records door's cap admits them** — the buildout's first
+> unless a measurement shows an earlier one has room, and **no landing here
+> promises to carry the next one's**: a four-report set of this family has
+> measured 239844 to 309796 bytes and no package now staged has that much
+> headroom left. Each needs a row in the shared provenance first, which is the
+> same rule every report carried here met.
+
+
 > **⟢ 2026-09-11 · THE MANIFEST2 LANDING'S REMAINING DOOR REPORTS ENTER THE
 > RECORD, AND NO LANDED LINE IS EDITED BY ANY OF THEM.** 2 files are added
 > under `evidence/doors/` and **no landed line is edited by any of them** —
