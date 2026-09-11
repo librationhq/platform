@@ -516,3 +516,53 @@ you are writing a plan, and a plan does not go in this file.
   landing's banner door and its records door are not here and ride a later landing.
   The door reports of this landing are written after it and ride a later one; each
   needs a row in the shared provenance before its own window will run.
+
+---
+
+## 2026-09-11T10:07:18+0530 · claude-code · landing
+
+- **commit** `1ee4b42` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at 1ee4b42 when this landing opened`
+- **what was done** The manifest2 landing's remaining door reports enter
+  `evidence/doors/` under the founder's ruling 3 of 2026-09-05, which put the
+  campaign's evidence in the repository because a harness on another machine or a
+  fresh clone had none of it. They are that landing's banner door and the records
+  door of the pull request that merged it. The door-report backlog was split across
+  evidence landings because the records door reads the whole diff inlined and refuses
+  above its own cap; these bytes were still being written when the earlier packages
+  were staged, which is why they ride here and not there. They are final now and they
+  are carried unedited. Each is declared in the shared provenance the doors README
+  generator reads — that generator refuses any file in the directory whose provenance
+  is undeclared, so a carried report cannot arrive anonymously — and the README
+  re-derives its own counts, its kind table and its door/coordinator/unestablished
+  split from the directory as it stands after the copy, rather than being told what it
+  holds. No landed line is edited by any of this: every path in the package is an
+  addition, and a staged path that already existed on `main` refuses the window
+  before a byte is copied. The three paths the window writes besides the package are
+  the landing's own paperwork rather than additions — the banner is inserted at the
+  top of `fix_plan.md`'s `## Now` and nothing there is removed, one entry is appended
+  to this file, and `evidence/doors/README.md` is rewritten in place by the shared
+  generator from the directory as it then stands.
+- **what this entry corrects** Nothing landed before this is reverted, no landed
+  line is edited by any of them, and no byte of either carried report was changed. The
+  tree's own
+  person-data guard was driven over every one of the two reports and reds none of
+  them, so this landing carries no dotted id and no redaction of any other kind.
+- **what is next** This landing re-adjudicates nothing. Each report is a record of
+  what its door measured on the day it was written, against the commit it names;
+  carrying it into the repository makes it retrievable rather than correct. Each of
+  them concluded what its own last line says, read from the staged bytes rather than
+  remembered: `banner-door-manifest2` closes `BANNER SAFE`, `records-door-148` closes `RECORDS SAFE`. Where a door refused in one round and cured and re-signed in a
+  later one, both rounds are in the file and the later line is the verdict, and this
+  landing settles, re-opens and re-adjudicates neither. THE ROOM THIS LANDING HELD IS
+  NOW FILLED: it was staged
+  holding room for a report that did not exist yet — the records door of the manifest2
+  landing, written only after that landing's pull request merged — and that room was
+  held by a refusal rather than by a comment, in a declared set checked both ways: a
+  declared report absent from the package refuses, and a staged report absent from the
+  declaration refuses. The pull request has merged and `main` carries that merge, the
+  door has
+  written, and the file is carried here. No number was invented while the room was
+  open. The door reports of this landing are written after it and ride a later one, on
+  the same rule.
