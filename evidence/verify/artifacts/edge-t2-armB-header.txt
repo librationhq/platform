@@ -1,0 +1,7 @@
+# Records door — 2961a1f..ee05061
+
+_model: best; effort: max; brief written before the call, per §4.10; manifested: 1_
+
+53:MANIFESTED EVIDENCE (1 path(s); their bytes are not in this brief — judge their names, count and digests against the banner, the README and the commit message):
+54-R	evidence/captures/test_confession.py	189531 bytes	sha256 19d15c263539f2025ef36aecfc1c808482f0ca35fe3d14a7d57aa446898376eb
+55-

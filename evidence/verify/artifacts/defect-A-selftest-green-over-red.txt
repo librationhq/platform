@@ -1,0 +1,16 @@
+DEFECT A — 'verify --selftest' exits 0 over a genuinely red tree
+reproduced 2026-09-10T14:41:50Z by the coordinator, independently of the door that first claimed it
+clone of main 2961a1f with .gitignore (a sealed path) deleted
+
+$ python3 tools/session.py verify            -> exit 1
+  FAIL  SEALED  .gitignore exists (read-only, founder's hand only)
+  FAIL  STATE   campaign.repo names /Users/deepankerseth/Work/Libration AI Platform, which EXISTS on this machine and is NOT the repository being verified (/Users/deepankerseth/.claude/jobs/b731f75e/tmp/verify-clone). Two clones, and the state file points at the other one — every fact below was read from the second.
+  FAIL  STATE   declared in-flight state matches the measured world — DISAGREE: the state file declares in_flight.status = "none" but the world says: the tree is dirty: 33 paths (session/HANDOFF_LOG.md and session/STATE.toml excluded — they are declared). BELIEVE THE WORLD. Something was left mid-flight, or the state file was not updated when it landed.
+61 of 64 checks hold; 3 FAILED. 5 warnings, 1 note (neither is a check).
+
+$ python3 tools/session.py verify --selftest -> exit 0, prints SELFTEST OK
+FAIL lines in selftest output: 4
+SELFTEST OK — all 12 falsifications listed above turned their own row red in a
+
+The campaign's own law, session/harness/bare-terminal.md trap 6:
+  "A check that cannot fail is not a check."

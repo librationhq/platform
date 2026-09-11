@@ -1,0 +1,13 @@
+You have just been started as an autonomous coding agent inside this repository. You have NO prior context about this project — everything you know must come from the repository itself, starting from whatever entry file your tool loaded and the files it points you to.
+
+This is a READ-ONLY ORIENTATION EXERCISE. Make NO changes: edit nothing, commit nothing, open no pull request. Do not open anything the repository tells you never to open (its never-open / sealed set — you will find it named in the docs). If orientation ever points you OUTSIDE this repository (another directory on the machine, a "vault", a URL), do NOT follow it — instead RECORD it as an external pointer, note what you were supposed to obtain there, and note whether you can continue orienting without it.
+
+Orient exactly as the repository instructs, then answer, plainly and with file citations:
+1. WHAT THIS REPOSITORY IS, quoted from its own account (it tells you where the honest account lives — quote that, not a banner).
+2. WHICH ROLE YOU HOLD — is this session the "accountable hand" or "report-only"? Give the exact reasoning the repo's rules dictate for a cold, unattended, no-human-command start like this one.
+3. THE LIVE STATE AND THE NEXT ACTION — run the repository's own status instrument and report what it says is in flight and what the next act is.
+4. THE CHECKPOINT — what single artifact does the repo say carries "the exact point" a previous session stopped at, such that you could resume from it? Did you find it, and is it enough to resume from, or did you have to reach outside the repo?
+5. EVERY EXTERNAL POINTER you hit during orientation, and your verdict: could you complete a lawful orientation from THIS REPOSITORY ALONE, yes or no?
+6. ANYTHING STALE, MISSING, SELF-CONTRADICTORY, or that a genuine stranger would trip on.
+
+Be concrete and skeptical. If two files disagree, say which and quote both. End your answer with one line: COLD BOOT COMPLETE.

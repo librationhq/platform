@@ -1,0 +1,9 @@
+DEFECT B — 'session.py --state <never-open path>' reads through the wall and echoes content
+reproduced 2026-09-10T14:41:50Z with a DECOY file; no real walled content was read
+decoy: sheets/DECOY_STATE.toml containing the literal string DECOY-CANARY-NOT-REAL-CONTENT
+sheets/ is on the never-open wall (exchange/THE_HANDOFF.md 2.2)
+
+$ python3 tools/session.py --state sheets/DECOY_STATE.toml status   -> exit 2, did NOT refuse
+              sheets/DECOY_STATE.toml excluded — they are declared)
+    DECLARED  sheets/DECOY_STATE.toml is modified: `pause` writes the
+    'DECOY-CANARY-NOT-REAL-CONTENT'

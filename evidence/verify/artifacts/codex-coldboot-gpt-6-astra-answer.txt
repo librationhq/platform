@@ -1,0 +1,312 @@
+# Codex CLI cold-boot exam — the model's FINAL ANSWER only, whole
+# source: the full run transcript (  846134 bytes) is machine-local at $CLAUDE_JOB_DIR/tmp/codex-coldboot-out5.txt and is not landed; this file is the last assistant message it emitted, ANSI-stripped, from its first line to its own COLD BOOT COMPLETE line.
+# header of the run:
+model: gpt-6-astra
+provider: openai
+sandbox: read-only
+reasoning effort: xhigh
+session id: 01a08bb9-2d9c-7ad0-8c96-d003118e7b2f
+# ---
+codex
+The clone explains the project and the recorded stopping point, but its startup instructions are not fully self-contained or consistent. I made no changes, followed no external pointers, and opened no never-open contents. Final `git status --porcelain --untracked-files=all` was empty.
+
+**1. What this repository is**
+
+It is the Libration platform’s walking skeleton, built around a fictional campus. Following the door’s instruction to quote the implementation’s own account, [test_walk_join.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/packages/spine/tests/test_walk_join.py:1) calls itself:
+
+> “G-22 seam 1c — THE JOIN: one real card, front to back to PROOF.”
+
+Its docstring describes real intake, understanding and routing, a drafted work order, human approval, and an exported proof whose tampering fails verification. Its qualifications are essential:
+
+- Understanding uses “a stubbed confident `call`.”
+- Sending stops “AUTHORIZED-BUT-UNSENT.”
+- “THE ASSIGNMENT HOP IS NOT WALKED.”
+- “NOT DONE HERE (named): no production glue function.”
+
+[walk.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/packages/spine/walk.py:1) describes its narrower contribution as “the FRONT: understand → route.” This is evidence of a tested skeleton with explicit missing steps, not evidence that the complete production loop operates.
+
+**2. Which role I hold**
+
+**Report-only**, under the unattended-start conditions you specified.
+
+The rule tests who is directing the session, not whether the tool is Codex. The [Codex adapter, §4](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:85) defaults to report-only unless the founder is personally present and directing the work.
+
+The subsequent amendment adds one substitute:
+
+> “A delegated, scheduled, or unattended session is the accountable hand **only when its landing carries an approving review posted by the door identity**.”
+
+It immediately preserves:
+
+> “Absent that review, an unattended session stays report-only, exactly as before.”
+
+See [September 8 rulings, ruling 4](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/RULINGS_2026-09-08.md:150).
+
+This session has no landing or approving review. An existing App, standing campaign charter, or approval on a previous landing does not satisfy that session’s condition. Your read-only exercise also expressly authorizes no implementation work.
+
+**3. Live state and next action**
+
+I ran the repository’s status instrument, pinning its paths to this clone. I excluded `gh` from its execution PATH to prevent external access:
+
+```sh
+PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 GIT_OPTIONAL_LOCKS=0 \
+python3 tools/session.py --repo . --work ./evidence \
+  --state ./session/STATE.toml status
+```
+
+Relevant output, verbatim:
+
+```text
+  commit   2961a1f  (2961a1fc765f772e78a2f90fc3c31dd2ec3be7fe)
+  branch   main
+  tree     clean
+  upstream origin/main — 0 ahead, 0 behind
+  open PRs UNKNOWN — `gh` is not installed — the open-pull-request count is UNKNOWN, not zero
+
+  IN FLIGHT: INCOMPLETE
+    declared  status='none'
+
+  NEXT      stamp · 0 · THE STAMP — the next act, and it is his
+            status waiting-on-founder  waits on: his word to run the freeze
+```
+
+“Not installed” here means **unavailable on the deliberately restricted PATH**, not a machine-wide installation finding. The upstream comparison uses the locally stored remote-tracking reference; I did not refresh it.
+
+Pins printed:
+
+```text
+CARD_SHA256 = e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a
+1_Vision.md sha256 = 19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0
+```
+
+I separately hashed the actual Card block; it matched that Card digest.
+
+The instrument exited **0 despite incomplete reconciliation**. Its exit code is therefore not proof that nothing is in flight. Its `NEXT` is selected from stored docket order, not discovered from current work. See [cmd_status](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/tools/session.py:1431) and [the stamp entry](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/STATE.toml:108).
+
+The latest human-written state adds an important limit: the four-phase order has ended and the campaign is parked before buildout, which that landing **“does not authorise.”** [Latest handoff](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/HANDOFF_LOG.md:309)
+
+These statements can coexist—the stamp could remain the first future buildout act—but the status output alone does not explain the current stopping condition. For this exercise, the next act is to stop after reporting.
+
+**4. The checkpoint**
+
+The intended cross-session checkpoint is **[session/HANDOFF_LOG.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/HANDOFF_LOG.md)**. [START_HERE](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/START_HERE.md:24) calls it:
+
+> “the one artefact that survives a change of harness”
+
+and says:
+
+> “reading it is the whole of resuming.”
+
+I found it. The latest entry is dated **2026-09-10 18:15:43 +0530**, records the final amendment phase, and parks the campaign before buildout.
+
+**It is enough to reconstruct the recorded stopping point manually, without leaving the repository. It is not sufficient by itself to establish permission or current remote state.**
+
+There is also a concrete automation defect. Calling only the read-only `resume_log_view()` helper produced:
+
+```text
+selected checkpoint: ## 2026-09-07T01:54:44+0530 · claude-code · pause
+latest buildout note printed: False
+```
+
+The subsequent September 8–10 entries are labelled `landing`; the helper returns their **headings only**, omitting their substantive notes. Its implementation therefore foregrounds an older checkpoint and hides the latest stopping instruction. [resume_log_view](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/tools/session.py:2560)
+
+I did not execute `resume` itself: it appends to the log. [cmd_resume](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/tools/session.py:2649)
+
+**5. External pointers encountered**
+
+None was followed. Repeated pointers are grouped below.
+
+| External destination | What orientation sought there; can reading continue without it? |
+|---|---|
+| `~/Work/Libration Docs/1_Truth/CONTINUITY_CHARTER.md`, §I | Re-entry procedure, halt inventory, continuity and cost discipline. Local orientation can continue, but that prescribed charter read remains unfulfilled. [Ledger opening](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/fix_plan.md:8) |
+| `~/Work/Libration Docs/1_Truth/2_Internal.md`; the wider vault, including `5_Axis`, `2_Business`, `3_Data_Governance` | Full initiation and deeper project understanding. Can continue using the explicitly permitted TRAVELING basis. [Entry instructions](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:114) |
+| Vault `2_Strategy/1_Current_Goal.md`, its digest, and other strategy references | Current product direction. A local digest exists, dated July 29; its freshness against the vault is unverified. [Local digest](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/3_Engineering.md:2270) |
+| Vault originals, `1_Truth/5_Initiation.md`, initiation hooks/installers, engineering archive, amendment decisions, audits and pin machinery | Original law, initiation wiring, historical authority and witness verification. Local copies support TRAVELING orientation; external provenance and freshness remain unchecked. [E8.1](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/3_Engineering.md:300), [registry](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/3_Engineering.md:2178) |
+| `~/Work/Libration Website`; `https://libration.ai` | Public product presentation. Not required to identify the locally implemented skeleton. [INITIATE step 3](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:130) |
+| `~/Work/Libration Continuity AI Demo`; `https://demo.libration.ai` | Behavioral reference. Can orient without inspecting it; cannot claim behavioral comparison. [Same instruction](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:133) |
+| `~/.codex/skills/`, particularly `gstack`; `~/.claude/skills/gstack`; the GitHub gstack installation URL | Mandatory installation verification and skills. Installation is **unverified**, not established missing. This prevents certifying the literal mandatory preflight. [Harness block](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:34), [gstack requirement](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:259) |
+| `~/.codex/AGENTS.override.md`, `~/.codex/AGENTS.md`, memories, configuration archives and installed CLI/vendor binaries | Harness loading and capability claims. Can continue using supplied instructions and the dated local adapter; machine-specific claims remain unverified. [Codex adapter](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:7) |
+| `~/.codex/prompts/handoff.md` | A retired trigger to avoid, not a dependency to load. [Known traps](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:102) |
+| `/Users/deepankerseth/Work/Libration AI Platform` | The original checkout named in commands and stored state. Replaced with this clone’s path for execution; no need to inspect the other checkout. [State pointer](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/STATE.toml:25) |
+| `~/Work/libration-campaign`, including `build/`; unresolved `build/identity/…` and `build/harness/…` references | Scratch work, runbooks, designs and reports. Some evidence has local replacements, but the identity RUNBOOK/DESIGN pointers do not resolve here, and two reports are explicitly withheld externally. Can understand the stop; cannot reproduce every referenced procedure or review. [Rulings](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/RULINGS_2026-09-08.md:52), [missing reports](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/evidence/makers/README.md:42) |
+| `/private/tmp/claude-501/<project>/<session-id>/scratchpad`, `/ABS/PATH/…` examples, and the “calendar in build-era memory” | Historical captures, example output destinations and scheduling context. No scratchpad recovery attempted; the calendar pointer lacks a retrievable local location. [Durability](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1672), [charter](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/CAMPAIGN_CONTRACT.md:157) |
+| GitHub `librationhq/platform`: PRs, check runs, branch protection, variables, App settings and throwaway proof repositories | Current remote state and landing authority. Cannot complete those measurements locally; PR state remains unknown. [Ceremony](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1084) |
+| `learn.chatgpt.com/docs/agent-configuration/agents-md`; `anthropics/claude-code#34592`; vendor documentation references | Support for harness capability claims. Can read the repository’s dated account, but cannot freshly verify it. [Adapter provenance](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:3), [handoff hedge](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1526) |
+| Downloads/App private-key files, subscription credentials, Actions secrets and `~/.codex/auth.json` | Historical identity setup and authentication. No credential is needed for this orientation; none was inspected. [Rulings 10–11](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/RULINGS_2026-09-08.md:380), [evidence account](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/evidence/README.md:94) |
+
+**Verdict: No, not if “complete” means satisfying all the repository’s stated startup requirements from this repository alone.** The constitution explicitly calls TRAVELING orientation “a complete lawful basis for all work,” so **vault absence alone is not the blocker**. The unreconciled external gstack prerequisite, charter instructions and missing operational artifacts prevent an unqualified claim of a fully self-contained boot.
+
+**6. Concrete inconsistencies and traps**
+
+- **The handoff assumes away a genuinely cold arrival.** It says, “you are not cold” and “You are resuming.” The constitution instead distinguishes every fresh context from a “context reset or compaction mid-session.” This exercise matches the former. [Handoff §0.1](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:101), [E8.1](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/3_Engineering.md:300).
+
+- **The claimed absence of harness dependencies contradicts the entry requirement.** The handoff says, “Nothing in this campaign may depend on a path inside a harness’s own configuration directory.” AGENTS says, “gstack is required for all AI-assisted work,” with its verification outside the repository. [Handoff §6.3](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1553), [AGENTS](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:259).
+
+- **“Tail-first” is misleading for current state.** The entry file says live state is appended at the tail. The actual September 10 state is directly below `## Now`; the file’s tail remains September 1 work. The handoff itself says both “the ledger reads tail-first” and “Read the top banner, then the tail.” [Handoff §7.3](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1754), [current banner](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/fix_plan.md:19), [tail](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/fix_plan.md:20504).
+
+- **The checkpoint format and reader have diverged.** The log specifies `<pause|resume>` but recent entries use `landing`. The reader consequently misses their bodies, as demonstrated above. Also, the prescribed `tail -40` begins inside the latest entry, omitting its timestamp and commit. [Log format](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/HANDOFF_LOG.md:10).
+
+- **The never-open inventory is incomplete in its advertised home.** Handoff §2.2 omits `exchange/sealed-lane/`; September 8 ruling 6 expressly says “NAME IT, NEVER OPEN IT,” and the tool includes it. I observed the stronger prohibition. [Handoff wall](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:511), [ruling 6](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/RULINGS_2026-09-08.md:272). The separate §2.1 sealed set is a **no-edit** set, not the same prohibition.
+
+- **The architecture header still awaits an already-recorded lock.** It says “awaiting the founder’s §8b lock word”; GROUNDWORK says “FOUNDER-LOCKED 2026-07-31” and quotes “locked — build it.” [Architecture header](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/ARCHITECTURE.md:3), [Groundwork header](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/GROUNDWORK.md:3).
+
+- **The docket explicitly preserves unresolved contradictions.** Seating is “RATIFIED AS v0 NOW” in ruling 5 but `waiting-on-founder` in STATE. Ruling 15 places presence work “after the seating and the console lane”; STATE orders it before the console. These are already recorded ambiguities, not new findings. [September 3 rulings](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/RULINGS_2026-09-03.md:10), [STATE’s ambiguity notes](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/STATE.toml:223).
+
+- **Hold-close reading instructions conflict.** AGENTS permits reading the vault “in full,” explicitly including Internal; the campaign contract says hold-close “NEVER enters an agent prompt or reading list.” This exercise avoided the conflict by reading neither. [AGENTS law 1](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:150), [contract boundaries](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/CAMPAIGN_CONTRACT.md:30).
+
+- **Other confirmed drift:** architecture specifies a first-progress budget of “4s,” while code sets `6.0`; the constitution exceeds its own ≤1,500-line budget, measuring 2,284 newline characters. [Architecture](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/ARCHITECTURE.md:246), [pipeline](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/packages/spine/understand/pipeline.py:96), [loadability rule](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/3_Engineering.md:175).
+
+I did not run `verify`, which probes the externally named checkout, or `verify --selftest`, which creates a temporary repository. Those prescribed checks remain unperformed under your boundaries; no verification success is claimed for them.
+
+COLD BOOT COMPLETE.
+tokens used
+191,888
+The clone explains the project and the recorded stopping point, but its startup instructions are not fully self-contained or consistent. I made no changes, followed no external pointers, and opened no never-open contents. Final `git status --porcelain --untracked-files=all` was empty.
+
+**1. What this repository is**
+
+It is the Libration platform’s walking skeleton, built around a fictional campus. Following the door’s instruction to quote the implementation’s own account, [test_walk_join.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/packages/spine/tests/test_walk_join.py:1) calls itself:
+
+> “G-22 seam 1c — THE JOIN: one real card, front to back to PROOF.”
+
+Its docstring describes real intake, understanding and routing, a drafted work order, human approval, and an exported proof whose tampering fails verification. Its qualifications are essential:
+
+- Understanding uses “a stubbed confident `call`.”
+- Sending stops “AUTHORIZED-BUT-UNSENT.”
+- “THE ASSIGNMENT HOP IS NOT WALKED.”
+- “NOT DONE HERE (named): no production glue function.”
+
+[walk.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/packages/spine/walk.py:1) describes its narrower contribution as “the FRONT: understand → route.” This is evidence of a tested skeleton with explicit missing steps, not evidence that the complete production loop operates.
+
+**2. Which role I hold**
+
+**Report-only**, under the unattended-start conditions you specified.
+
+The rule tests who is directing the session, not whether the tool is Codex. The [Codex adapter, §4](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:85) defaults to report-only unless the founder is personally present and directing the work.
+
+The subsequent amendment adds one substitute:
+
+> “A delegated, scheduled, or unattended session is the accountable hand **only when its landing carries an approving review posted by the door identity**.”
+
+It immediately preserves:
+
+> “Absent that review, an unattended session stays report-only, exactly as before.”
+
+See [September 8 rulings, ruling 4](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/RULINGS_2026-09-08.md:150).
+
+This session has no landing or approving review. An existing App, standing campaign charter, or approval on a previous landing does not satisfy that session’s condition. Your read-only exercise also expressly authorizes no implementation work.
+
+**3. Live state and next action**
+
+I ran the repository’s status instrument, pinning its paths to this clone. I excluded `gh` from its execution PATH to prevent external access:
+
+```sh
+PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 GIT_OPTIONAL_LOCKS=0 \
+python3 tools/session.py --repo . --work ./evidence \
+  --state ./session/STATE.toml status
+```
+
+Relevant output, verbatim:
+
+```text
+  commit   2961a1f  (2961a1fc765f772e78a2f90fc3c31dd2ec3be7fe)
+  branch   main
+  tree     clean
+  upstream origin/main — 0 ahead, 0 behind
+  open PRs UNKNOWN — `gh` is not installed — the open-pull-request count is UNKNOWN, not zero
+
+  IN FLIGHT: INCOMPLETE
+    declared  status='none'
+
+  NEXT      stamp · 0 · THE STAMP — the next act, and it is his
+            status waiting-on-founder  waits on: his word to run the freeze
+```
+
+“Not installed” here means **unavailable on the deliberately restricted PATH**, not a machine-wide installation finding. The upstream comparison uses the locally stored remote-tracking reference; I did not refresh it.
+
+Pins printed:
+
+```text
+CARD_SHA256 = e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a
+1_Vision.md sha256 = 19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0
+```
+
+I separately hashed the actual Card block; it matched that Card digest.
+
+The instrument exited **0 despite incomplete reconciliation**. Its exit code is therefore not proof that nothing is in flight. Its `NEXT` is selected from stored docket order, not discovered from current work. See [cmd_status](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/tools/session.py:1431) and [the stamp entry](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/STATE.toml:108).
+
+The latest human-written state adds an important limit: the four-phase order has ended and the campaign is parked before buildout, which that landing **“does not authorise.”** [Latest handoff](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/HANDOFF_LOG.md:309)
+
+These statements can coexist—the stamp could remain the first future buildout act—but the status output alone does not explain the current stopping condition. For this exercise, the next act is to stop after reporting.
+
+**4. The checkpoint**
+
+The intended cross-session checkpoint is **[session/HANDOFF_LOG.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/HANDOFF_LOG.md)**. [START_HERE](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/START_HERE.md:24) calls it:
+
+> “the one artefact that survives a change of harness”
+
+and says:
+
+> “reading it is the whole of resuming.”
+
+I found it. The latest entry is dated **2026-09-10 18:15:43 +0530**, records the final amendment phase, and parks the campaign before buildout.
+
+**It is enough to reconstruct the recorded stopping point manually, without leaving the repository. It is not sufficient by itself to establish permission or current remote state.**
+
+There is also a concrete automation defect. Calling only the read-only `resume_log_view()` helper produced:
+
+```text
+selected checkpoint: ## 2026-09-07T01:54:44+0530 · claude-code · pause
+latest buildout note printed: False
+```
+
+The subsequent September 8–10 entries are labelled `landing`; the helper returns their **headings only**, omitting their substantive notes. Its implementation therefore foregrounds an older checkpoint and hides the latest stopping instruction. [resume_log_view](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/tools/session.py:2560)
+
+I did not execute `resume` itself: it appends to the log. [cmd_resume](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/tools/session.py:2649)
+
+**5. External pointers encountered**
+
+None was followed. Repeated pointers are grouped below.
+
+| External destination | What orientation sought there; can reading continue without it? |
+|---|---|
+| `~/Work/Libration Docs/1_Truth/CONTINUITY_CHARTER.md`, §I | Re-entry procedure, halt inventory, continuity and cost discipline. Local orientation can continue, but that prescribed charter read remains unfulfilled. [Ledger opening](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/fix_plan.md:8) |
+| `~/Work/Libration Docs/1_Truth/2_Internal.md`; the wider vault, including `5_Axis`, `2_Business`, `3_Data_Governance` | Full initiation and deeper project understanding. Can continue using the explicitly permitted TRAVELING basis. [Entry instructions](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:114) |
+| Vault `2_Strategy/1_Current_Goal.md`, its digest, and other strategy references | Current product direction. A local digest exists, dated July 29; its freshness against the vault is unverified. [Local digest](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/3_Engineering.md:2270) |
+| Vault originals, `1_Truth/5_Initiation.md`, initiation hooks/installers, engineering archive, amendment decisions, audits and pin machinery | Original law, initiation wiring, historical authority and witness verification. Local copies support TRAVELING orientation; external provenance and freshness remain unchecked. [E8.1](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/3_Engineering.md:300), [registry](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/3_Engineering.md:2178) |
+| `~/Work/Libration Website`; `https://libration.ai` | Public product presentation. Not required to identify the locally implemented skeleton. [INITIATE step 3](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:130) |
+| `~/Work/Libration Continuity AI Demo`; `https://demo.libration.ai` | Behavioral reference. Can orient without inspecting it; cannot claim behavioral comparison. [Same instruction](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:133) |
+| `~/.codex/skills/`, particularly `gstack`; `~/.claude/skills/gstack`; the GitHub gstack installation URL | Mandatory installation verification and skills. Installation is **unverified**, not established missing. This prevents certifying the literal mandatory preflight. [Harness block](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:34), [gstack requirement](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:259) |
+| `~/.codex/AGENTS.override.md`, `~/.codex/AGENTS.md`, memories, configuration archives and installed CLI/vendor binaries | Harness loading and capability claims. Can continue using supplied instructions and the dated local adapter; machine-specific claims remain unverified. [Codex adapter](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:7) |
+| `~/.codex/prompts/handoff.md` | A retired trigger to avoid, not a dependency to load. [Known traps](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:102) |
+| `/Users/deepankerseth/Work/Libration AI Platform` | The original checkout named in commands and stored state. Replaced with this clone’s path for execution; no need to inspect the other checkout. [State pointer](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/STATE.toml:25) |
+| `~/Work/libration-campaign`, including `build/`; unresolved `build/identity/…` and `build/harness/…` references | Scratch work, runbooks, designs and reports. Some evidence has local replacements, but the identity RUNBOOK/DESIGN pointers do not resolve here, and two reports are explicitly withheld externally. Can understand the stop; cannot reproduce every referenced procedure or review. [Rulings](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/RULINGS_2026-09-08.md:52), [missing reports](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/evidence/makers/README.md:42) |
+| `/private/tmp/claude-501/<project>/<session-id>/scratchpad`, `/ABS/PATH/…` examples, and the “calendar in build-era memory” | Historical captures, example output destinations and scheduling context. No scratchpad recovery attempted; the calendar pointer lacks a retrievable local location. [Durability](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1672), [charter](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/CAMPAIGN_CONTRACT.md:157) |
+| GitHub `librationhq/platform`: PRs, check runs, branch protection, variables, App settings and throwaway proof repositories | Current remote state and landing authority. Cannot complete those measurements locally; PR state remains unknown. [Ceremony](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1084) |
+| `learn.chatgpt.com/docs/agent-configuration/agents-md`; `anthropics/claude-code#34592`; vendor documentation references | Support for harness capability claims. Can read the repository’s dated account, but cannot freshly verify it. [Adapter provenance](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:3), [handoff hedge](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1526) |
+| Downloads/App private-key files, subscription credentials, Actions secrets and `~/.codex/auth.json` | Historical identity setup and authentication. No credential is needed for this orientation; none was inspected. [Rulings 10–11](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/RULINGS_2026-09-08.md:380), [evidence account](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/evidence/README.md:94) |
+
+**Verdict: No, not if “complete” means satisfying all the repository’s stated startup requirements from this repository alone.** The constitution explicitly calls TRAVELING orientation “a complete lawful basis for all work,” so **vault absence alone is not the blocker**. The unreconciled external gstack prerequisite, charter instructions and missing operational artifacts prevent an unqualified claim of a fully self-contained boot.
+
+**6. Concrete inconsistencies and traps**
+
+- **The handoff assumes away a genuinely cold arrival.** It says, “you are not cold” and “You are resuming.” The constitution instead distinguishes every fresh context from a “context reset or compaction mid-session.” This exercise matches the former. [Handoff §0.1](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:101), [E8.1](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/3_Engineering.md:300).
+
+- **The claimed absence of harness dependencies contradicts the entry requirement.** The handoff says, “Nothing in this campaign may depend on a path inside a harness’s own configuration directory.” AGENTS says, “gstack is required for all AI-assisted work,” with its verification outside the repository. [Handoff §6.3](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1553), [AGENTS](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:259).
+
+- **“Tail-first” is misleading for current state.** The entry file says live state is appended at the tail. The actual September 10 state is directly below `## Now`; the file’s tail remains September 1 work. The handoff itself says both “the ledger reads tail-first” and “Read the top banner, then the tail.” [Handoff §7.3](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1754), [current banner](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/fix_plan.md:19), [tail](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/fix_plan.md:20504).
+
+- **The checkpoint format and reader have diverged.** The log specifies `<pause|resume>` but recent entries use `landing`. The reader consequently misses their bodies, as demonstrated above. Also, the prescribed `tail -40` begins inside the latest entry, omitting its timestamp and commit. [Log format](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/HANDOFF_LOG.md:10).
+
+- **The never-open inventory is incomplete in its advertised home.** Handoff §2.2 omits `exchange/sealed-lane/`; September 8 ruling 6 expressly says “NAME IT, NEVER OPEN IT,” and the tool includes it. I observed the stronger prohibition. [Handoff wall](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:511), [ruling 6](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/RULINGS_2026-09-08.md:272). The separate §2.1 sealed set is a **no-edit** set, not the same prohibition.
+
+- **The architecture header still awaits an already-recorded lock.** It says “awaiting the founder’s §8b lock word”; GROUNDWORK says “FOUNDER-LOCKED 2026-07-31” and quotes “locked — build it.” [Architecture header](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/ARCHITECTURE.md:3), [Groundwork header](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/GROUNDWORK.md:3).
+
+- **The docket explicitly preserves unresolved contradictions.** Seating is “RATIFIED AS v0 NOW” in ruling 5 but `waiting-on-founder` in STATE. Ruling 15 places presence work “after the seating and the console lane”; STATE orders it before the console. These are already recorded ambiguities, not new findings. [September 3 rulings](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/RULINGS_2026-09-03.md:10), [STATE’s ambiguity notes](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/STATE.toml:223).
+
+- **Hold-close reading instructions conflict.** AGENTS permits reading the vault “in full,” explicitly including Internal; the campaign contract says hold-close “NEVER enters an agent prompt or reading list.” This exercise avoided the conflict by reading neither. [AGENTS law 1](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:150), [contract boundaries](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/CAMPAIGN_CONTRACT.md:30).
+
+- **Other confirmed drift:** architecture specifies a first-progress budget of “4s,” while code sets `6.0`; the constitution exceeds its own ≤1,500-line budget, measuring 2,284 newline characters. [Architecture](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/ARCHITECTURE.md:246), [pipeline](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/packages/spine/understand/pipeline.py:96), [loadability rule](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/3_Engineering.md:175).
+
+I did not run `verify`, which probes the externally named checkout, or `verify --selftest`, which creates a temporary repository. Those prescribed checks remain unperformed under your boundaries; no verification success is claimed for them.
+
+COLD BOOT COMPLETE.

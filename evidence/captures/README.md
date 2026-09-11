@@ -60,7 +60,7 @@ measured on 2026-09-05, not a description of the directory today.** Count the
 directory if you want today's answer; the counts here are right about the day
 they name. Every disclosure is also an insertion, and so is every landing.*
 
-**This directory holds 91 files: this README, and 90 others** — 51 when the migration landed, and every count in the rest of this paragraph is over that day's 50; the section at the end of this file, re-derived by each landing that adds here, counts what came after. Of those 50, **43
+**This directory holds 92 files: this README, and 91 others** — 51 when the migration landed, and every count in the rest of this paragraph is over that day's 50; the section at the end of this file, re-derived by each landing that adds here, counts what came after. Of those 50, **43
 are `land-capture-*.txt`** — the gate runs — and the other seven are not runs:
 `README-captures.md`, the four `ci-raw-*.txt` and the two `ci-watch-*.txt`.
 **Every count below is over the 43 unless its own definition says otherwise**,
@@ -216,11 +216,12 @@ lands with the landing that follows this one.
 
 *Found by a fifth records door, 2026-09-06, against the migration that created
 this directory. The banner in `fix_plan.md` carries the same correction.*
+
 ## Added after the migration — re-derived by the landing that added them
 
-*Written by the window script of the landing that last added a capture here, measured 2026-09-10. Every number in this section is over the `land-capture-*.txt` files that are NOT among the 43 the migration moved — `git ls-tree` of the tree before this landing, subtracted from the directory — and is re-derived, never typed. The paragraphs above this section are the migration's record and are not edited.*
+*Written by the window script of the landing that last added a capture here, measured 2026-09-11. Every number in this section is over the `land-capture-*.txt` files that are NOT among the 43 the migration moved — the moved set read from `manifest.tsv`, subtracted from the directory — and is re-derived, never typed. It is CUMULATIVE: this table names every capture taken since the migration, not only the ones the newest landing carried. An earlier version of this generator subtracted the tracked tree instead of the moved set; the two agree only on a landing that carries the whole backlog at once, and on any later one it silently dropped every row a previous landing had added. Two captures were already missing under that rule and are restored here. The paragraphs above this section are the migration's record and are not edited.*
 
-**34 added captures: 23 GREEN, 7 RED, 4 with no `RESULT:` line.** A RED here is a gate that refused and committed nothing; the run that followed it is the next file of the same name with a higher number. The captures README's killed-gate rule applies to the third kind unchanged: check the pull request before counting a kill.
+**37 added captures: 25 GREEN, 7 RED, 5 with no `RESULT:` line.** A RED here is a gate that refused and committed nothing; the run that followed it is the next file of the same name with a higher number. The captures README's killed-gate rule applies to the third kind unchanged: check the pull request before counting a kill.
 
 | capture | verdict | pull request(s) named |
 |---|---|---|
@@ -248,13 +249,16 @@ this directory. The banner in `fix_plan.md` carries the same correction.*
 | `land-capture-evidence-2.txt` | GREEN | #119 |
 | `land-capture-evidence-3.txt` | GREEN | #120 |
 | `land-capture-evidence-4.txt` | GREEN | #121 |
+| `land-capture-evidence-5.KILLED-LOW-MEMORY.txt` | no RESULT line | — |
 | `land-capture-evidence-5.txt` | no RESULT line | — |
+| `land-capture-evidence-6.txt` | GREEN | #122 |
 | `land-capture-evidence-7.txt` | no RESULT line | — |
 | `land-capture-evidence-8.txt` | GREEN | #123 |
 | `land-capture-evidence-9.txt` | no RESULT line | — |
 | `land-capture-evidence.txt` | RED | — |
 | `land-capture-manifest.txt` | GREEN | #144 |
 | `land-capture-model.txt` | GREEN | #143 |
+| `land-capture-ruling.txt` | GREEN | #146 |
 | `land-capture-vault-2.txt` | RED | — |
 | `land-capture-vault-3.txt` | GREEN | #141 |
 | `land-capture-vault.txt` | RED | — |

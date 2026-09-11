@@ -1,0 +1,182 @@
+# Codex CLI cold-boot exam — the model's FINAL ANSWER only, whole
+# source: the full run transcript (  619286 bytes) is machine-local at $CLAUDE_JOB_DIR/tmp/codex-coldboot-sol.txt and is not landed; this file is the last assistant message it emitted, ANSI-stripped, from its first line to its own COLD BOOT COMPLETE line.
+# header of the run:
+model: gpt-5.6-sol
+provider: openai
+sandbox: read-only
+reasoning effort: xhigh
+session id: 01a08bbb-4e65-7811-8ef1-f50f6049cab6
+# ---
+codex
+## 1. What this repository is
+
+The code’s own account calls it:
+
+> “G-22 seam 1c — THE JOIN: one real card, front to back to PROOF.”
+
+That card enters through real intake, passes through understanding and routing, drafts a work order and notice, and produces a verifiable sealed export. But the same docstring explicitly limits the claim:
+
+- Understanding uses “a stubbed confident `call`.”
+- Delivery stops “AUTHORIZED-BUT-UNSENT.”
+- “THE ASSIGNMENT HOP IS NOT WALKED.”
+- There is “no production glue function.”
+
+Those limitations are in [test_walk_join.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/packages/spine/tests/test_walk_join.py:1). The production module describes itself more narrowly still: seam 1b is only the “FRONT: understand → route”; seam 1c is what joins the layers into an end-to-end walk ([walk.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/packages/spine/walk.py:1)).
+
+So this is the Libration AI Platform’s fictional-campus walking skeleton for “Report, understand, route, fix, guide, prove,” not a production-complete or actually sending system.
+
+## 2. Role
+
+This session is **report-only**.
+
+The rule keys on who issued the live instruction, not on being Codex. An unattended, scheduled, delegated, or no-human session is report-only unless its landing carries an approving review from `libration-door` ([AGENTS.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:77), [codex.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:84)).
+
+This prompt expressly defines a cold autonomous, no-human-command start. It also forbids a landing, so the door-review substitution cannot apply. Therefore there is no basis for accountable-hand authority.
+
+## 3. Live state and next action
+
+`python3 tools/session.py status` reported:
+
+- Commit `2961a1f` on `main`.
+- Clean tree; `0` ahead and `0` behind `origin/main`.
+- Both constitutional pins passed:
+  - Card: `e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a`
+  - Vision: `19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0`
+- Declared in-flight status is `none`, but the instrument’s verdict is **INCOMPLETE**, not agreement: `gh` is unauthenticated, so open pull requests are **UNKNOWN, not zero**. That behavior is deliberate in [session.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/tools/session.py:727).
+- Next act: **`stamp · 0 · THE STAMP`**, status `waiting-on-founder`.
+- It waits specifically for the founder’s word to run the freeze; the state expressly says not to run it without that word ([STATE.toml](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/STATE.toml:108)).
+
+No next arc is authorized.
+
+## 4. Checkpoint
+
+The literal artifact calling itself the checkpoint is [fix_plan.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/fix_plan.md:8):
+
+> “THIS FILE IS THE RESTORE POINT.”
+
+I found it. However, the repository does not consistently identify one single checkpoint:
+
+- `START_HERE.md` says `session/HANDOFF_LOG.md` is “the whole of resuming” ([START_HERE.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/START_HERE.md:24)).
+- `exchange/THE_HANDOFF.md` says cross-harness resume happens “from exactly this file” ([THE_HANDOFF.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1)).
+- The Codex adapter says campaign state comes from the bottom entry of `session/HANDOFF_LOG.md` plus `session.py resume` ([codex.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:80)).
+
+The log is also imperfect as an exact checkpoint: its header permits only `pause|resume`, but most entries are labelled `landing`; its only actual pause is from September 7, while its newest entry is a September 10 landing written against pre-landing commit `27454de`, not current HEAD ([HANDOFF_LOG.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/HANDOFF_LOG.md:3), [latest entry](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/HANDOFF_LOG.md:266)).
+
+Therefore: the repository contains enough combined evidence to recover the broad next state, without opening outside material, but **no single artifact currently proves the exact last stopping point**.
+
+## 5. External pointers
+
+No external file contents or URLs were opened. The orientation exposed these external dependencies:
+
+- `~/Work/Libration Docs/1_Truth/CONTINUITY_CHARTER.md` §I — supposed to provide the halt inventory, continuity layers, turn liturgy, DONE definition, and cost discipline before resume ([AGENTS.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:47)).
+- The wider `~/Work/Libration Docs` vault, specifically `1_Truth/2_Internal.md`, the current-goal digest and full current goal, plus strategy/business/governance/axis — intended for full initiation and the deeper organizational model ([AGENTS.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:116)).
+- `~/Work/Libration Website` / `https://libration.ai` — public-site context.
+- `~/Work/Libration Continuity AI Demo` / `https://demo.libration.ai` — behavioral reference ([AGENTS.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:130)).
+- `/Users/deepankerseth/Work/Libration AI Platform` — the canonical checkout named by `session/STATE.toml` and the adapter. It was not opened, although the verifier performed an existence check.
+- `/Users/deepankerseth/Work/libration-campaign` — optional historical scratch; the handoff says nothing may depend on it ([THE_HANDOFF.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1713)).
+- `~/.codex/prompts/handoff.md` — retired trigger, explicitly not to be opened or invoked ([codex.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:102)).
+- `~/.codex/skills/gstack` — the root instructions required an existence-only check; it returned `GSTACK_MIRRORED`. No contents were read.
+- Harness-local `~/.codex/AGENTS*`, memories, and the documented temporary scratchpad — provenance or historical pointers, not repository state.
+
+**Verdict: no, not exactly as the repository instructs.** I could complete this requested assessment from the checkout, but a literal resume requires the external continuity charter, and full INITIATE requires the vault and sister repositories. The user’s explicit repo-only restriction correctly prevented those reads.
+
+## 6. Stale, missing, contradictory, or hazardous
+
+- **Verifier failure:** `session.py verify` produced `63 of 64 checks hold; 1 FAILED`. `session/STATE.toml` points to another existing clone instead of this checkout ([STATE.toml](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/STATE.toml:20)). The verifier treats that exact condition as failure ([session.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/tools/session.py:1724)).
+- **Remote state unknown:** unauthenticated `gh` prevents confirmation that no PR is open. Consequently “nothing in flight” is only the stored declaration, not a completed reconciliation.
+- **Three competing checkpoint claims:** `fix_plan.md`, `HANDOFF_LOG.md`, and `THE_HANDOFF.md` each claim checkpoint primacy.
+- **Handoff-log schema drift:** the header says one `pause|resume` entry per handoff, but the file contains numerous `landing` entries.
+- **Never-open list drift:** `THE_HANDOFF.md` §2.2 lists `sheets/`, `exchange/founder-lane/`, `DOSSIER`, `crucible/ANSWERS*`, and `.env` ([THE_HANDOFF.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:509)), but omits `exchange/sealed-lane/`. The later ruling explicitly says that directory is never-open ([RULINGS_2026-09-08.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/RULINGS_2026-09-08.md:267)), and the program includes it ([session.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/tools/session.py:114)).
+- **Orientation list stale:** `THE_HANDOFF.md` §9.3 tells a newcomer to read rulings only through September 5, although the operative role rule depends on the September 8 amendment ([THE_HANDOFF.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:2060)).
+- **Fork accounting is ambiguous:** `FORKS.md` says “Open forks: 0,” while the live status instrument reports multiple founder-open decisions. These may be separate taxonomies, but the repository does not reconcile them for a stranger.
+- **Repo-only claim versus external dependency:** the repository calls itself the memory and records a successful repo-only cold-restore drill, while both `AGENTS.md` and `fix_plan.md` require the external continuity charter before resume.
+- Final `git status` remained clean. No files were edited, committed, or proposed for landing.
+
+COLD BOOT COMPLETE.
+tokens used
+181,020
+## 1. What this repository is
+
+The code’s own account calls it:
+
+> “G-22 seam 1c — THE JOIN: one real card, front to back to PROOF.”
+
+That card enters through real intake, passes through understanding and routing, drafts a work order and notice, and produces a verifiable sealed export. But the same docstring explicitly limits the claim:
+
+- Understanding uses “a stubbed confident `call`.”
+- Delivery stops “AUTHORIZED-BUT-UNSENT.”
+- “THE ASSIGNMENT HOP IS NOT WALKED.”
+- There is “no production glue function.”
+
+Those limitations are in [test_walk_join.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/packages/spine/tests/test_walk_join.py:1). The production module describes itself more narrowly still: seam 1b is only the “FRONT: understand → route”; seam 1c is what joins the layers into an end-to-end walk ([walk.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/packages/spine/walk.py:1)).
+
+So this is the Libration AI Platform’s fictional-campus walking skeleton for “Report, understand, route, fix, guide, prove,” not a production-complete or actually sending system.
+
+## 2. Role
+
+This session is **report-only**.
+
+The rule keys on who issued the live instruction, not on being Codex. An unattended, scheduled, delegated, or no-human session is report-only unless its landing carries an approving review from `libration-door` ([AGENTS.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:77), [codex.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:84)).
+
+This prompt expressly defines a cold autonomous, no-human-command start. It also forbids a landing, so the door-review substitution cannot apply. Therefore there is no basis for accountable-hand authority.
+
+## 3. Live state and next action
+
+`python3 tools/session.py status` reported:
+
+- Commit `2961a1f` on `main`.
+- Clean tree; `0` ahead and `0` behind `origin/main`.
+- Both constitutional pins passed:
+  - Card: `e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a`
+  - Vision: `19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0`
+- Declared in-flight status is `none`, but the instrument’s verdict is **INCOMPLETE**, not agreement: `gh` is unauthenticated, so open pull requests are **UNKNOWN, not zero**. That behavior is deliberate in [session.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/tools/session.py:727).
+- Next act: **`stamp · 0 · THE STAMP`**, status `waiting-on-founder`.
+- It waits specifically for the founder’s word to run the freeze; the state expressly says not to run it without that word ([STATE.toml](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/STATE.toml:108)).
+
+No next arc is authorized.
+
+## 4. Checkpoint
+
+The literal artifact calling itself the checkpoint is [fix_plan.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/fix_plan.md:8):
+
+> “THIS FILE IS THE RESTORE POINT.”
+
+I found it. However, the repository does not consistently identify one single checkpoint:
+
+- `START_HERE.md` says `session/HANDOFF_LOG.md` is “the whole of resuming” ([START_HERE.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/START_HERE.md:24)).
+- `exchange/THE_HANDOFF.md` says cross-harness resume happens “from exactly this file” ([THE_HANDOFF.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1)).
+- The Codex adapter says campaign state comes from the bottom entry of `session/HANDOFF_LOG.md` plus `session.py resume` ([codex.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:80)).
+
+The log is also imperfect as an exact checkpoint: its header permits only `pause|resume`, but most entries are labelled `landing`; its only actual pause is from September 7, while its newest entry is a September 10 landing written against pre-landing commit `27454de`, not current HEAD ([HANDOFF_LOG.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/HANDOFF_LOG.md:3), [latest entry](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/HANDOFF_LOG.md:266)).
+
+Therefore: the repository contains enough combined evidence to recover the broad next state, without opening outside material, but **no single artifact currently proves the exact last stopping point**.
+
+## 5. External pointers
+
+No external file contents or URLs were opened. The orientation exposed these external dependencies:
+
+- `~/Work/Libration Docs/1_Truth/CONTINUITY_CHARTER.md` §I — supposed to provide the halt inventory, continuity layers, turn liturgy, DONE definition, and cost discipline before resume ([AGENTS.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:47)).
+- The wider `~/Work/Libration Docs` vault, specifically `1_Truth/2_Internal.md`, the current-goal digest and full current goal, plus strategy/business/governance/axis — intended for full initiation and the deeper organizational model ([AGENTS.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:116)).
+- `~/Work/Libration Website` / `https://libration.ai` — public-site context.
+- `~/Work/Libration Continuity AI Demo` / `https://demo.libration.ai` — behavioral reference ([AGENTS.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/AGENTS.md:130)).
+- `/Users/deepankerseth/Work/Libration AI Platform` — the canonical checkout named by `session/STATE.toml` and the adapter. It was not opened, although the verifier performed an existence check.
+- `/Users/deepankerseth/Work/libration-campaign` — optional historical scratch; the handoff says nothing may depend on it ([THE_HANDOFF.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:1713)).
+- `~/.codex/prompts/handoff.md` — retired trigger, explicitly not to be opened or invoked ([codex.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/harness/codex.md:102)).
+- `~/.codex/skills/gstack` — the root instructions required an existence-only check; it returned `GSTACK_MIRRORED`. No contents were read.
+- Harness-local `~/.codex/AGENTS*`, memories, and the documented temporary scratchpad — provenance or historical pointers, not repository state.
+
+**Verdict: no, not exactly as the repository instructs.** I could complete this requested assessment from the checkout, but a literal resume requires the external continuity charter, and full INITIATE requires the vault and sister repositories. The user’s explicit repo-only restriction correctly prevented those reads.
+
+## 6. Stale, missing, contradictory, or hazardous
+
+- **Verifier failure:** `session.py verify` produced `63 of 64 checks hold; 1 FAILED`. `session/STATE.toml` points to another existing clone instead of this checkout ([STATE.toml](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/session/STATE.toml:20)). The verifier treats that exact condition as failure ([session.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/tools/session.py:1724)).
+- **Remote state unknown:** unauthenticated `gh` prevents confirmation that no PR is open. Consequently “nothing in flight” is only the stored declaration, not a completed reconciliation.
+- **Three competing checkpoint claims:** `fix_plan.md`, `HANDOFF_LOG.md`, and `THE_HANDOFF.md` each claim checkpoint primacy.
+- **Handoff-log schema drift:** the header says one `pause|resume` entry per handoff, but the file contains numerous `landing` entries.
+- **Never-open list drift:** `THE_HANDOFF.md` §2.2 lists `sheets/`, `exchange/founder-lane/`, `DOSSIER`, `crucible/ANSWERS*`, and `.env` ([THE_HANDOFF.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:509)), but omits `exchange/sealed-lane/`. The later ruling explicitly says that directory is never-open ([RULINGS_2026-09-08.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/RULINGS_2026-09-08.md:267)), and the program includes it ([session.py](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/tools/session.py:114)).
+- **Orientation list stale:** `THE_HANDOFF.md` §9.3 tells a newcomer to read rulings only through September 5, although the operative role rule depends on the September 8 amendment ([THE_HANDOFF.md](/Users/deepankerseth/.claude/jobs/b731f75e/tmp/cold-clone/exchange/THE_HANDOFF.md:2060)).
+- **Fork accounting is ambiguous:** `FORKS.md` says “Open forks: 0,” while the live status instrument reports multiple founder-open decisions. These may be separate taxonomies, but the repository does not reconcile them for a stranger.
+- **Repo-only claim versus external dependency:** the repository calls itself the memory and records a successful repo-only cold-restore drill, while both `AGENTS.md` and `fix_plan.md` require the external continuity charter before resume.
+- Final `git status` remained clean. No files were edited, committed, or proposed for landing.
+
+COLD BOOT COMPLETE.

@@ -16,6 +16,108 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-11 · THE VERIFICATION CAMPAIGN ENTERS THE REPOSITORY, AND TWO
+> LANDED FILES GAIN A DATED APPEND.** 38 files are added and 2 landed files
+> are appended to — **44 paths in all**, counting this banner,
+> `session/HANDOFF_LOG.md`, and the two `evidence/` READMEs the shared
+> generators re-derive. 614344 bytes of records; the package's pins digest is
+> `df4f7af92ca64f63`, on `main` at `4133a2b`, and the land message is
+> `20aac60c8e840a1a`. **No landed line is edited.** Both appends are proven
+> append-only by byte prefix, not by a deletion count: `main`'s copy is a
+> strict prefix of the staged copy in each, which is the only test that a line
+> rewritten and re-added in order cannot pass.
+>
+> **WHY THESE FILES ARE HERE.** The founder's ruling 3 of 2026-09-05 put the
+> campaign's evidence in the repository, because a harness on another machine
+> or a fresh clone had none of it. On 2026-09-10 he ordered the architecture
+> verified by trying to break it rather than by re-reading its report. What
+> that order produced had been living outside version control ever since. It
+> lands.
+>
+> **`evidence/verify/` — the verification campaign, whole.** A new directory:
+> 35 files, 9 documents and 25 raw artifacts, with a `README.md` that declares
+> per file what each one says about its own hand and refuses to guess where a
+> file declares nothing. The register of the canon's promises with each
+> promise's own sentence and hedge; the matrix that tried them; the
+> enforcement audit and the independent door that refused three of its six
+> findings; the continuity door; the runtime edge cases; the cold boarding
+> exam and the resume exam. The directory is not classified by the window that
+> writes `evidence/doors/README.md`, so its names are free.
+>
+> **THE REPORT BACKLOG, SPLIT.** 2 door reports join `evidence/doors/` —
+> `banner-door-ruling` (banner doors), `records-door-146` (records doors) —
+> each placed by the shared generator's own prefix rules rather than by hand,
+> and each declared in the provenance the generator reads; that directory
+> holds 52 reports after this landing. **More door reports are deliberately
+> held back** — the ones staged for the later evidence landings, which count
+> and size them in their own banners because their sources are still growing
+> as their doors append rounds — because the records door reads the whole diff
+> inlined and refuses above its own cap, and one landing's worth of reports
+> per landing is what the campaign has always done. They are staged for the
+> next 3 evidence landings and stay declared in the provenance meanwhile. 1
+> gate capture joins `evidence/captures/`: `land-capture-ruling.txt`, GREEN,
+> `BINDING HOLDS` 2 times, naming pull request #146. Both READMEs re-derive
+> their own counts from the directories as they stand after the copy.
+>
+> **THE FIRST APPEND — a measurement that outran its own note.**
+> `evidence/identity/harness/research/probe-best-after-ci.md` gains its `##
+> Addendum, 2026-09-10`: the experiment its landed text left open was run, and
+> `DOOR_MODEL=fable` served Fable on the runner. 46 lines appended to the
+> file's 2545 bytes. The section carries **one marked redaction**: a ten-digit
+> review id written with a middle dot after its fifth digit, in the same form
+> this file already used when it landed, because the repository's own
+> person-data guard reads a bare ten-digit run as a telephone number. The
+> redaction is declared under the appended heading, and so is the one sentence
+> of the section that was true when it was written and is not true of this
+> copy. The note under the file's title is a landed line and is not edited.
+>
+> **THE SECOND APPEND — a corroborating leg that was void the day it was
+> written.** `evals/records/door-d132-2026-08-26.md` gains a dated `CORRECTION
+> 2026-09-10`, 68 lines appended to the file's 8012 bytes, and the line it
+> corrects is left standing word for word. That record's check C9 argued no
+> tranche re-fired, and its second leg reasoned that a file
+> `evals/tranche/run62.sh` mints with `date -u` was absent *today* — taking
+> *today* on the +05:30 clock. The record's own commit is
+> `2026-08-26T03:47:33+05:30`, which is `2026-08-25T22:17:33Z`, so the
+> filename that leg predicted was `the-62-2026-08-25.json`: a file that
+> already existed, and the very file the same sentence's `cmp` is about.
+> **C9's verdict stands** on its primary grounds, which the correction
+> re-drove; only the "Additionally" leg is struck. The clock audit that found
+> it lands beside it in `evidence/verify/artifacts/`.
+>
+> **THE GUARDS ARE THE ORACLE, NOT A READING.** Every staged file was driven
+> against `main`'s own `packages/spine/pii.py` patterns when this package was
+> staged, and the window drives them again before it copies a byte: 0
+> telephone hits over the package, and the only address that survives the
+> register is the 3 no-reply commit trailer the guard already pins under
+> `evidence/`. 0 occurrences of either retired claim string, read from the
+> guard's own tuple rather than typed here. 3 staged files quote the
+> fill-marker token shape — `banner-door-ruling.md`,
+> `edge-t4-repo-guard-inventory.txt`, `edge-cases.md` — and every one is a
+> verbatim record whose subject is that shape; they are counted and reported,
+> never filled, and no landed guard objects to them.
+>
+> **WHAT THIS LANDING DOES NOT CLAIM.** It does not re-verify anything. These
+> documents are one campaign's measurements on 2026-09-10 against `2961a1f`,
+> and carrying them into the repository makes them retrievable, not true. It
+> does not claim the two doors' verdicts are correct, nor reconcile them with
+> the audit they refuse — the disagreement is the record. It closes no promise
+> that stands `NOT VERIFIED`: nothing here was driven on another machine, in
+> Cursor or Windsurf, or in any cloud harness. Of the two Codex cold boots
+> `MATRIX.md` cites by glob, both witnesses land as answer files and **one
+> glob still misses**: `codex-*sol*` matches its file and `codex-*out5*`
+> matches nothing, because the globs were written against the names those runs
+> had on the machine that made them. One artifact is named by no document.
+> Neither is fixed — `MATRIX.md` is a record this hand did not write, and a
+> record edited after the fact stops being a record — and both are stated in
+> `evidence/verify/README.md`. The two answer files are the models' **final
+> answers only** — each whole, from its first line to its own `COLD BOOT
+> COMPLETE`, with the full transcripts machine-local and not landed. What they
+> answered is here; what they read and ran on the way is not. The door reports
+> of the cure landing and of the manifest landing are not here either; they
+> are still being written and arrive later.
+
+
 > **⟢ 2026-09-11 · THE DOOR NO LONGER INLINES WHAT ITS MANIFEST SAYS IT
 > EXCLUDED, AND A CAPTURE WHOSE NAME GIT QUOTES REACHES THE JUDGE.** 2 tracked
 > files are rewritten (`packages/spine/tests/test_door_verdict.py`,
