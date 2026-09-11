@@ -4,7 +4,7 @@
 
 Nothing in this campaign checks itself. Every artifact is made by one agent and
 verified by a **different** agent that made none of it. That second agent is
-called a *door*. **Who typed the bytes here is declared per file, not inferred**: of the 52 files, **25 were written by the door itself** — each dispatched with its output path and each having written its own report; **10 are the coordinator's record** of a door that reported by message, or an assembly around a read-only session that could not write here (`arch-cold-exam-codex-run1`, `arch-cold-exam-codex-run2`, `arch-door-pair-and-handoff`, `arch-door-round-trip`, `banner-door-cursor-rounds`, `banner-door-evidence-cures`, `records-door-119`, `records-door-120`, `records-door-121`, `records-door-137`); and **17 were landed by earlier landings, and this landing does not claim to know whose hand typed them**. **The coordinator is the hand that makes the landings**, so nothing in the second group is independent bytes, and nothing in the third is vouched for. The window refuses to run if any file here is undeclared, so the split is exhaustive by construction — but **each entry is the coordinator's claim about its own hand, and a door may check any of them by opening the file**. Three earlier drafts inferred this split instead — from a universal, then a line-one marker, then a list of phrases — and a records door refused each one, because every inference was drawn from what the coordinator remembered writing rather than from the directory.
+called a *door*. **Who typed the bytes here is declared per file, not inferred**: of the 58 files, **31 were written by the door itself** — each dispatched with its output path and each having written its own report; **10 are the coordinator's record** of a door that reported by message, or an assembly around a read-only session that could not write here (`arch-cold-exam-codex-run1`, `arch-cold-exam-codex-run2`, `arch-door-pair-and-handoff`, `arch-door-round-trip`, `banner-door-cursor-rounds`, `banner-door-evidence-cures`, `records-door-119`, `records-door-120`, `records-door-121`, `records-door-137`); and **17 were landed by earlier landings, and this landing does not claim to know whose hand typed them**. **The coordinator is the hand that makes the landings**, so nothing in the second group is independent bytes, and nothing in the third is vouched for. The window refuses to run if any file here is undeclared, so the split is exhaustive by construction — but **each entry is the coordinator's claim about its own hand, and a door may check any of them by opening the file**. Three earlier drafts inferred this split instead — from a universal, then a line-one marker, then a list of phrases — and a records door refused each one, because every inference was drawn from what the coordinator remembered writing rather than from the directory.
 
 A door is dispatched with a brief (its brief is in `../briefs/`), given only the
 landing and the repository, and told to drive every claim against the tree rather
@@ -122,7 +122,7 @@ two relays.
 
 ## Counted here, with the definitions
 
-**52 files, measured 2026-09-11.** *Definition: every `.md` in this directory except
+**58 files, measured 2026-09-11.** *Definition: every `.md` in this directory except
 this README; one file per door run.* **Re-derive rather than believe this line** —
 `ls evidence/doors/*.md | grep -vc README` — because a count of a directory that
 grows is a lie waiting for the next landing. The kinds below are assigned by
@@ -133,12 +133,12 @@ it meets a name it cannot place, so the table cannot silently omit a file.
 |---|---|---|
 | records doors | 18 | `door-manifest-rows-report`, `freeze-remainder-records-door-114`, `records-door-115`, `records-door-116`, `records-door-117`, `records-door-118`, `records-door-119`, `records-door-120`, `records-door-121`, `records-door-137`, `records-door-139`, `records-door-140`, `records-door-141`, `records-door-142`, `records-door-143`, `records-door-144`, `records-door-145`, `records-door-146` |
 | banner doors | 20 | `banner-door-arch-cures`, `banner-door-arch-round3`, `banner-door-arch-round4`, `banner-door-arch-round5`, `banner-door-arch`, `banner-door-ceremony`, `banner-door-cursor-rounds`, `banner-door-cursor`, `banner-door-door-identity`, `banner-door-evidence-cures`, `banner-door-evidence`, `banner-door-handoff-cure`, `banner-door-handoff`, `banner-door-letter-records`, `banner-door-manifest`, `banner-door-model`, `banner-door-proof`, `banner-door-ruling`, `banner-door-vault`, `freeze-remainder-banner-door-report` |
-| code doors | 6 | `code-door-cursor-adapter`, `code-door-door-identity`, `code-door-harness`, `code-door-manifest`, `freeze-remainder-door-report-round2`, `freeze-remainder-door-report` |
-| scripts doors | 1 | `scripts-door-proof` |
+| code doors | 9 | `code-door-cursor-adapter`, `code-door-door-identity`, `code-door-evidence2`, `code-door-harness`, `code-door-manifest`, `code-door-manifest2`, `code-door-ruling`, `freeze-remainder-door-report-round2`, `freeze-remainder-door-report` |
+| scripts doors | 4 | `scripts-door-evidence2`, `scripts-door-manifest2`, `scripts-door-phase2`, `scripts-door-proof` |
 | cold exams | 4 | `arch-cold-exam-codex-run1`, `arch-cold-exam-codex-run2`, `cold-exam-run1`, `cold-exam-run2` |
 | architecture doors | 3 | `arch-door-cures`, `arch-door-pair-and-handoff`, `arch-door-round-trip` |
 
-**18 + 20 + 6 + 1 + 4 + 3 = 52.**
+**18 + 20 + 9 + 4 + 4 + 3 = 58.**
 
 **A split that sums is not a check.** The misfiling recorded below was read by
 every door that came near this file and by the hand that wrote it, and none of us
@@ -155,7 +155,7 @@ examines, which was two records files and no code:
 for f in *.md; do [ "$f" = README.md ] || printf '%-40s %s\n' "$f" "$(head -1 "$f")"; done
 ```
 
-**52** lines, one per door file — the same 52 the table above names across
+**58** lines, one per door file — the same 58 the table above names across
 its 6 kinds, and a number that grows every time a door writes, so count the
 table rather than trust this sentence; excluding this README is the
 point, since a recipe that counts itself is how the population errors on this

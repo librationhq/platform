@@ -424,3 +424,48 @@ you are writing a plan, and a plan does not go in this file.
   or Windsurf, or in any cloud harness. The door reports of the cure landing and of
   the manifest landing are still being written and ride a later landing; each needs
   a row in the shared provenance before its own window will run.
+
+---
+
+## 2026-09-11T06:57:59+0530 · claude-code · landing
+
+- **commit** `3e16142` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at 3e16142 when this landing opened`
+- **what was done** The door reports of four landings enter `evidence/doors/` under
+  the founder's ruling 3 of 2026-09-05, which put the campaign's evidence in the
+  repository because a harness on another machine or a fresh clone had none of it.
+  The ruling landing's code door and the identity landing's phase-2 scripts door had
+  been staged and held back once already, because the records door reads the whole
+  diff inlined and refuses above its own cap; they are joined here by the evidence
+  landing's own code and scripts doors and by the manifest2 landing's. Each report
+  is the bytes its door wrote, carried unedited except where this entry says
+  otherwise — two copies carry one dotted id and, at line 3, the landed disclosure
+  note that declares it — and each is declared in the shared
+  provenance the doors README generator reads — that generator refuses any file in
+  the directory whose provenance is undeclared, so a carried report cannot arrive
+  anonymously. The README re-derives its own counts, its kind table and its
+  door/coordinator/unestablished split from the directory as it stands after the
+  copy, rather than being told what it holds. No landed line is edited by any of
+  this: every path in the package is an addition, and a staged path that already
+  existed on `main` refuses the window before a byte is copied. The three paths the
+  window writes besides the package are the landing's own paperwork rather than
+  additions — the banner is inserted at the top of `fix_plan.md`'s `## Now` and
+  nothing there is removed, one entry is appended to this file, and
+  `evidence/doors/README.md` is rewritten in place by the shared generator from the
+  directory as it then stands.
+- **what this entry corrects** Nothing landed before this is reverted; the one
+  rewritten file, `evidence/doors/README.md`, is `main`'s own copy with the shared
+  generator's re-derivation applied, and no other landed line is edited. Two carried
+  reports each have one bare ten-digit run dotted after its fifth digit in the copy,
+  because the tree's own person-data guard reads a bare ten-digit run as a telephone
+  number; both are declared in the banner by file and by line. Apart from that dot
+  and, at line 3 of each of those two, the landed disclosure note that declares it,
+  no byte of any carried report was changed.
+- **what is next** This landing re-adjudicates nothing. Every report here is a
+  record of what its door measured on the day it was written, against the commit it
+  names; carrying it into the repository makes it retrievable rather than correct,
+  and where two reports disagree the disagreement is the record. 7 door reports are staged under 2 other evidence landings' packages and absent from `main` — `banner-door-cure`, `banner-door-manifest2`, `code-door-cure`, `code-door-model`, `records-door-147`, `records-door-148`, `scripts-door-cure`, 791,667 bytes between them, for the same
+  cap that split this backlog in the first place. The door reports of this
+  landing are written after it and ride a later one; each needs a row in the shared
+  provenance before its own window will run.

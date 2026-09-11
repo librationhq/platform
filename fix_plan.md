@@ -16,6 +16,131 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-11 · THE DOOR REPORTS OF FOUR LANDINGS ENTER THE RECORD, AND NO
+> LANDED LINE IS EDITED BY ANY OF THEM.** 6 files are added under
+> `evidence/doors/` and **no landed line is edited by any of them** — **9
+> paths in all**, counting this banner, `session/HANDOFF_LOG.md`, and the
+> doors README the shared generator re-derives. 726921 bytes of records. **Of
+> the 6 staged paths there is no append and no edit**: every one is an
+> addition, and a staged path that already exists on `main` refuses the window
+> before a byte is copied, which is a stronger law than the byte-prefix proof
+> an append needs because it has nothing to prove. The other three paths are
+> the landing's own paperwork and are not additions: the banner is inserted at
+> the top of `fix_plan.md`'s `## Now` (append-only, and the window refuses if
+> a line is removed), one entry is **appended** to `session/HANDOFF_LOG.md`,
+> and `evidence/doors/README.md` is **rewritten in place** by the shared
+> generator from the directory as it then stands. Measured on `main` at
+> `3e16142`; the land message is `a818d2ee19dc41e7` and the pins digest is
+> `89918a5740191428`. The window re-derives all three and refuses unless this
+> text carries each one in its own binding sentence.
+>
+> **WHY THESE FILES ARE HERE.** The founder's ruling 3 of 2026-09-05 put the
+> campaign's evidence in the repository, because a harness on another machine
+> or a fresh clone had none of it. The door reports have been queuing behind
+> that ruling ever since. No single landing can carry them: the records door
+> reads the whole diff inlined and refuses above its own 800,000-byte cap. The
+> backlog is split across evidence landings by what was final when each
+> package was staged and by what fits under that cap — **not** by a rule that
+> keeps one landing's own door reports together, which this split does not
+> honour and does not claim to: the ruling landing's reports and the manifest2
+> landing's each ride two different evidence landings. 13 reports, 1518588
+> bytes, staged across 3 packages and not yet landed. This is the first of
+> them and carries 47.9 % of those bytes.
+>
+> **THE REPORTS.** `code-door-evidence2` (code doors), `code-door-manifest2`
+> (code doors), `code-door-ruling` (code doors), `scripts-door-evidence2`
+> (scripts doors), `scripts-door-manifest2` (scripts doors),
+> `scripts-door-phase2` (scripts doors) — 3 code doors and 3 scripts doors,
+> each placed by the shared generator's own prefix rules rather than by hand.
+> They are the ruling landing's code door, the identity landing's phase-2
+> scripts door, the evidence landing's own two, and the manifest2 landing's
+> own two; the first two were staged and held back once already, by the same
+> cap that splits this one. Each file's `sha256`, first 16:
+> `code-door-evidence2` `5347bef3ff357f34`, `code-door-manifest2`
+> `f4a41b2bb481bdb4`, `code-door-ruling` `052c61336d35b2b6`,
+> `scripts-door-evidence2` `9a4a92b3891a7016`, `scripts-door-manifest2`
+> `0ef1be098a692a53`, `scripts-door-phase2` `c1a4a15349060710`. The window
+> re-hashes every one against its pins **and** against this banner's own text,
+> so a byte that moved between the fill and the window refuses twice.
+>
+> **THE DIRECTORY COUNTS ITSELF.** `evidence/doors/` holds 52 reports before
+> this landing and 58 after. Its README re-derives its own count, its kind
+> table and its per-file provenance split — **31** written by the door itself,
+> **10** the coordinator's record of a door that reported by message, **17**
+> whose typing this landing does not claim to know — from the directory as it
+> stands after the copy, rather than being told what it holds. Every report
+> carried here is declared `PROV_DOOR`: each was dispatched with its own
+> output path and each wrote its own report. The generator refuses any file in
+> that directory whose provenance is undeclared, so a carried report cannot
+> arrive anonymously.
+>
+> **THE GUARDS ARE THE ORACLE, NOT A READING.** Every staged file was driven
+> against `main`'s own `packages/spine/pii.py` patterns when this package was
+> staged, and the window drives them again before it copies a byte: 0
+> telephone hits over the package, and 0 occurrences of the one address the
+> guard already pins under `evidence/`. 0 occurrences of either retired claim
+> string, read from the guard's own tuple rather than typed here. 35
+> occurrences of the 6 spellings of the never-open wall — `tools/session.py`'s
+> 4 `NEVER_OPEN` names and its 2 `NEVER_OPEN_SUBSTR` name substrings, the set
+> that file's own line 591 enforces — appear inside 5 of these reports. Every
+> one is inside a report whose subject is the wall: a quotation of those two
+> tuples, a list of what a door declares it did not open, a decoy path under a
+> scratch directory built to test the wall, a row of a probe table, or one of
+> the substring rule's own deliberate near-misses. **None is a reference to a
+> real walled file, and no staged path is behind a wall** — which the window
+> proves separately, over the same 6 walls, and refuses on. The count is of
+> the 6 wall spellings as strings; none of these falls inside a longer word
+> such as `os.environ`. 3 staged files quote the fill-marker token shape —
+> `code-door-ruling`, `scripts-door-evidence2`, `scripts-door-manifest2` — and
+> each is a verbatim record whose subject is that shape, counted and reported,
+> never filled.
+>
+> **THE TWO COPIES THAT ARE NOT BYTE-FOR-BYTE, AND EXACTLY HOW THEY DIFFER.**
+> 4 of the 6 carried reports are byte-identical to the door's own file under
+> `build/*/doors/` — driven per file at fill time, not asserted. **Two are
+> not**, and each differs from its source by exactly two things: ids dotted in
+> copy: 2 — `code-door-evidence2.md` line 73 (a review id, quoted by the door
+> that checked B1's own redaction); `code-door-manifest2.md` line 1462 (a
+> ten-hex-digit blob sha that happens to be all decimal digits) — and, at line
+> 3 of each, the `> *Landed copy, marked redaction: …*` note that
+> `origin/main` already carries at line 3 of `records-door-143` and
+> `evidence/identity/harness/research/probe-best-after-ci.md` — measured over
+> `main`, and that is the whole precedent. 3 further landed files carry the
+> phrase `Landed copy, marked redaction` somewhere else in their prose, which
+> is a door quoting the convention and not the convention itself; they are
+> counted by the phrase alone and are named here as a different thing, because
+> a banner that counted them as precedent would be citing four where `main`
+> has one. Each dotted span is a bare ten-digit run that the repository's own
+> person-data guard reads as a telephone number; each is written with a middle
+> dot after its fifth digit. **Strip those two inserted lines and undo the one
+> dot and each copy is its source, byte for byte** — driven, not asserted, and
+> the fill refuses if a dotted copy arrives without its note.
+>
+> **WHAT THIS LANDING DOES NOT CLAIM.** It re-adjudicates nothing. Every
+> report here is a record of what its door measured on the day it was written,
+> against the commit it names; carrying it into the repository makes it
+> retrievable, not correct. Where two of these reports disagree, the
+> disagreement is the record and is left standing. **7 door reports are staged
+> under 2 other evidence landings' packages and absent from `main`** —
+> `banner-door-cure`, `banner-door-manifest2`, `code-door-cure`,
+> `code-door-model`, `records-door-147`, `records-door-148`,
+> `scripts-door-cure`, 791667 bytes between them — because the records door
+> reads the whole diff inlined and refuses above its own cap; each stays
+> declared in the shared provenance meanwhile. Of every OTHER door report the
+> campaign has written, **0** are on no landing's package — none — counted
+> over `build/*/doors/` against every evidence package rather than against
+> this landing's neighbours — the walk that once found a report two landings
+> had missed, and that now finds none. **The doors of these evidence landings
+> themselves are not in that count and are not counted anywhere**: they are
+> written while the ceremony runs — one appeared forty seconds after a fill —
+> so any number for them is stale before it is doored. **By rule they ride the
+> first landing of the buildout that follows**, each needing a row in the
+> shared provenance first, which is the same rule every report carried here
+> met. The door reports of this landing are written after it and ride a later
+> one too, and each needs a row in the shared provenance before the landing
+> that carries it will run.
+
+
 > **⟢ 2026-09-11 · THE VERIFICATION CAMPAIGN ENTERS THE REPOSITORY, AND TWO
 > LANDED FILES GAIN A DATED APPEND.** 38 files are added and 2 landed files
 > are appended to — **44 paths in all**, counting this banner,
