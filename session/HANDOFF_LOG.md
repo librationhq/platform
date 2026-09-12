@@ -784,3 +784,46 @@ you are writing a plan, and a plan does not go in this file.
   `START_HERE.md`, and the mirror instrument proves the two halves agree, but no run in
   either harness was made against this tree, and the pair's agreement is not a claim that
   either says anything true.
+
+---
+
+## 2026-09-12T14:25:49+0530 · claude-code · landing
+
+- **commit** `6bcfb75` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at 6bcfb75 when this landing opened`
+- **what was done** The freeze's own witness stopped assuming the real `crucible/boot.sh`
+  is unstamped. `packages/spine/tests/test_crucible_boot.py` builds every throwaway
+  repository it drives from a copy of the REAL boot, and one case —
+  `test_an_unstamped_boot_refuses_NOT_STAMPED`, line 454 — reads that copy's
+  `CRUCIBLE_TIP=` line as the placeholder a repository carries before its freeze. The
+  founder's stamp writes a real sha into that line, so the copy then names a commit no
+  throwaway has and the case reads `TIP UNKNOWN` where it asks for `NOT STAMPED`. That is
+  what took the stamp landing's gate RED on 2026-09-12, one failure in 1174 tests of the
+  statespec shard with everything else green. The fixture now writes the real file's bytes
+  with its one `CRUCIBLE_TIP=` line put back to the placeholder, so a fixture is a
+  repository before its freeze whatever the real file carries, and the module refuses to
+  import if that line is not found exactly once — a witness that cannot build its fixture
+  fails rather than skips, which is the rule the three-tool check above it already states.
+  The case now asserts the placeholder in its own copy before driving the refusal, so it
+  is a live witness on a stamped tree and an unstamped one alike. One file, 29 lines added
+  and 3 removed, 38 `def test_` before and after, no assertion weakened and no test
+  skipped.
+- **what this entry corrects** One test's MEANING changes, and the change is the point
+  rather than a side effect. It read `the REAL crucible/boot.sh is unstamped`, which was
+  true of every tree this repository has had and becomes false the moment the founder
+  commits the stamp; it now reads `the FIXTURE's copy is unstamped`, which is what the
+  module's own first paragraph has always said the fixtures are — never the real repo,
+  whose stamp is the founder's act. Nothing else in the suite changes and nothing landed
+  before this is reverted. `crucible/boot.sh` is not touched by this landing,
+  `crucible/BOOK_0_MANIFEST.md` is not touched, and the stamp's design is not touched: the
+  stamp commit may carry only those two files, which is why this cure lands before it
+  rather than with it.
+- **what is next** The stamp. This landing moves the tip, so the freeze re-runs at the new
+  tip and the stamp commit is taken there — `bash crucible/boot.sh --freeze` at a clean
+  HEAD, then a commit of exactly `crucible/boot.sh` and `crucible/BOOK_0_MANIFEST.md`. The
+  cure was driven on two throwaway clones of `eb40ec9` and on no other tree: unstamped and
+  cured, 38 tests OK; stamped at its own HEAD with the two stamp files committed there,
+  uncured it reproduces the same one failure and cured it is 38 tests OK. The real
+  repository was never frozen to prove this and the founder's checkout was never written
+  to.

@@ -16,6 +16,37 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-12 · THE FREEZE WITNESS BUILDS ITS FIXTURES FROM AN UNSTAMPED
+> COPY OF `crucible/boot.sh`, SO THE STAMP CAN LAND.**
+> `packages/spine/tests/test_crucible_boot.py` copies the REAL
+> `crucible/boot.sh` into every throwaway repository it drives, and
+> `test_an_unstamped_boot_refuses_NOT_STAMPED` — `:454`, measured on `main` at
+> `eb40ec9` — reads that copy's `CRUCIBLE_TIP=` line as the pre-freeze
+> placeholder. Once `bash crucible/boot.sh --freeze` writes the real sha into
+> that line, the copy carries a commit no throwaway has, and the witness reads
+> `TIP UNKNOWN` where it asks for `NOT STAMPED`: measured RED on 2026-09-12 at
+> `:458`, `failures=1` of 1174 in the statespec shard and every other test
+> green. The cure is in the witness and nowhere else. `Scratch` now writes the
+> real file's bytes with its ONE `CRUCIBLE_TIP=` line put back to `<40-char
+> sha, written at freeze>`, so a fixture is a repository BEFORE its freeze
+> whatever the real file carries, and the module refuses to import at all if
+> that line is not found exactly once — a witness that cannot build its
+> fixture FAILS, as the three-tool check above it already does. **That test's
+> meaning changes and the change is deliberate**: it read "the REAL file is
+> unstamped", which the founder's stamp makes false; it now reads "the
+> FIXTURE's copy is unstamped", and asserts the placeholder in the copy before
+> driving the refusal, so it is a live witness on a stamped tree and an
+> unstamped one alike. 1 file, **+29 −3**, **38** `def test_` before and
+> after, **no assertion weakened and no test skipped**. `crucible/boot.sh` is
+> not touched, `crucible/BOOK_0_MANIFEST.md` is not touched, and the stamp's
+> design is not touched — the stamp commit may still carry ONLY those two
+> files, which is exactly why this lands BEFORE it and the freeze re-runs at
+> the new tip. Driven on two throwaway clones of `eb40ec9`: **unstamped, cured
+> — 38 tests OK**; **stamped** at its own HEAD with the two stamp files
+> committed there, **uncured — the same `failures=1`**, **cured — 38 tests
+> OK**. Everything above was measured on `main` at `eb40ec9`; this landing's
+> own parent is `6bcfb75`.
+
 > **⟢ 2026-09-12 · gstack LEAVES THE REPOSITORY, AND `START_HERE.md` BECOMES
 > THE FIRST INSTRUCTION.** His two rulings of 2026-09-12. **R2, the boot
 > path:** in the shared body of `CLAUDE.md` and `AGENTS.md` the

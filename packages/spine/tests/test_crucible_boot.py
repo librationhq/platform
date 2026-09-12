@@ -6,7 +6,11 @@ that a tree IS the frozen record. A verifier that cannot go RED is a
 formality, so every refusal it can make is DRIVEN here, in a throwaway git
 repo built from a COPY of the real `crucible/boot.sh` and a minimal manifest
 of the real one's shape — never the real repo, whose stamp is the founder's
-act.
+act.  The copy's one CRUCIBLE_TIP= line is put back to the placeholder
+(`UNSTAMPED` below), so a fixture is a repo BEFORE its freeze whatever the
+real file carries: the founder's stamp names a commit of THIS repo, which
+no throwaway has, and a fixture copied verbatim from a STAMPED boot would
+refuse TIP UNKNOWN where the pre-freeze refusal is NOT STAMPED.
 
 WHY THE ACT-2 WITNESSES CALL ACT 2 BY NAME: act 1 asks git whether anything
 moved (ancestry, `diff --quiet`, no index flag, a clean tree), and a plain
@@ -32,6 +36,7 @@ is removed at the end of its case.
 import hashlib
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -47,6 +52,23 @@ for _tool in ("bash", "git", "shasum"):
         raise RuntimeError(
             f"`{_tool}` is not on PATH — this witness cannot run, so it FAILS "
             "rather than skips (a guard that cannot run fails closed).")
+
+# The COPY every fixture is built from: the real boot.sh with its one
+# CRUCIBLE_TIP= line put back to the placeholder.  A fixture is a repo that
+# has never been frozen — the state `--freeze` is driven from, and the state
+# the NOT STAMPED witness reads — while the real file's literal is written by
+# the founder's freeze at the tip of THIS repo, a commit no throwaway has.
+# Copied verbatim from a stamped file, that witness would read TIP UNKNOWN
+# and every fixture's tip commit would seat a foreign sha.  A lambda
+# replacement, so the placeholder's own bytes are never read as escapes; and
+# exactly one line, or this witness cannot run — it FAILS, as above.
+UNSTAMPED = 'CRUCIBLE_TIP="<40-char sha, written at freeze>"'
+BOOT_TEXT, _seen = re.subn(r"(?m)^CRUCIBLE_TIP=.*$", lambda _m: UNSTAMPED,
+                           BOOT.read_text(encoding="utf-8"))
+if _seen != 1:
+    raise RuntimeError(
+        f"{BOOT} carries {_seen} `CRUCIBLE_TIP=` lines, not 1 — the boot itself "
+        "refuses that shape, and this witness cannot build a fixture from it.")
 
 # The real manifest's shape, reduced: §2 tables (one multi-name cell, one
 # row marked not yet written, the manifest's own row, boot.sh's row), a §3,
@@ -121,8 +143,7 @@ class Scratch:
         self.write("docs/b.md", "b\n")
         self.write("loose.md", "tracked but not bound\n")
         self.write(MANIFEST_REL, MANIFEST)
-        (self.root / "crucible").mkdir(exist_ok=True)
-        shutil.copy(BOOT, self.root / "crucible" / "boot.sh")
+        self.write("crucible/boot.sh", BOOT_TEXT)
         self.git("-c", "init.defaultBranch=main", "init", "-q")
         self.tip = self.commit("the tip")
 
@@ -452,7 +473,12 @@ class FreezeCase(unittest.TestCase):
         self.assertIn("MOVED OUTSIDE ITS §4 BLOCK", r.stderr)
 
     def test_an_unstamped_boot_refuses_NOT_STAMPED(self):
+        """The FIXTURE's copy is unstamped — never a claim about the real
+        file, whose stamp is the founder's act.  `Scratch` puts the copy's
+        CRUCIBLE_TIP= line back to the placeholder, so this refusal is the
+        same on a stamped real tree as on an unstamped one."""
         s = self.scratch()                                     # no freeze
+        self.assertIn(UNSTAMPED, s.read("crucible/boot.sh"))   # the copy, pre-freeze
         r = s.boot("--verify")
         self.assertEqual(r.returncode, 1)
         self.assertIn("NOT STAMPED", r.stderr)
