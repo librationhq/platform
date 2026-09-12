@@ -91,10 +91,10 @@ in_doubt = "you are report-only — stop and ask"
 # PR — consistent. LAW (3.10): ONE LAND AT A TIME; never edit the tree while a
 # gate runs. UPDATE THIS ROW when you dispatch a maker or open a window.
 [in_flight]
-status = "none"           # none | landing | arc | door
-description = ""
+status = "arc"           # none | landing | arc | door
+description = "F-010 (A) routing seals the leaf: read route/apply.py, sketched where route.resolved would carry the sealed leaf; nothing written to the spine yet"
 pr = 0
-branch = ""
+branch = "probe/f010a-seam"
 
 # --------------------------------------------------------------------------
 # THE DOCKET — the founder's order, preserved exactly. Source: THE_HANDOFF

@@ -952,3 +952,16 @@ you are writing a plan, and a plan does not go in this file.
   pull request 156, `build/freeze-test-cure/doors/` for 159,
   `build/pause-travels/doors/` for 162, `build/stamp/doors/` for 163, and
   `build/rulings/doors/` for this one.
+
+## 2026-09-13T01:37:06+0530 · claude-code · pause
+
+- commit: `0358020` (0358020e0652b2d277a8bc298c7b99795cd57dcd) on `probe/f010a-seam`
+- tree: 2 paths
+  - ` M ARCHITECTURE.md`
+  - `?? probe-scratch.txt`
+- open pull requests: 0 (gh authenticated, `gh pr list --state open` returned an empty list)
+- **IN FLIGHT (arc):** F-010 (A) routing seals the leaf: read route/apply.py, sketched where route.resolved would carry the sealed leaf; nothing written to the spine yet
+- note: Stopped mid-arc on purpose, to test whether another harness on another machine can pick this up at exactly this point. The next hand should read route/apply.py::route_card and decide where the seal belongs before writing anything.
+- next docket item: f010a · 1 · F-010 (A) — routing seals the leaf (ready)
+- waits on the founder: d1-forks, architecture-amendment, letter-forks, seating-act, d15-d16-numbers, his-facts, no-pilot, q14-widening, section22-count, pii-report-gap
+- unfinished: F-010 (A) routing seals the leaf: read route/apply.py, sketched where route.resolved would carry the sealed leaf; nothing written to the spine yet
