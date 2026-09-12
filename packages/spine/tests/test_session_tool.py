@@ -2518,6 +2518,518 @@ class TestTheSelfTestDoesNotHideALiveFailure(RepoCase):
         self.assertIn("SELFTEST BROKEN", unwrap(buf.getvalue()))
 
 
+# ── 8. THE PAUSE DID NOT TRAVEL (P21, cured by founder ruling 6 of 2026-09-12)
+
+#: THE REPOSITORY'S OWN PERSON-DATA GUARD, at the path `pause` loads it from.
+#: Copied into every throwaway repository below so these cases drive THE REAL
+#: REGISTER — the one `test_fictional_register.py` scans the tree with and
+#: `assert_no_person_data` screens prompts with. A stub here would prove only
+#: that a stub agrees with itself, and the whole point of the ruling's last
+#: clause is that the guard is the repository's and not the instrument's.
+REAL_PII = os.path.join(_REPO, "packages", "spine", "pii.py")
+
+
+def asm(*parts):
+    """Join fragments so THIS source file carries no literal person-data. It is
+    scanned by the repo-wide register guard like every other file in the tree;
+    the value below is real-looking at run time and the source text is clean.
+    The pattern is `test_pii.py`'s `_asm`, and it is here for its reason."""
+    return "".join(parts)
+
+
+#: A bare ten-digit run, outside the 555-01xx fiction band, starting [2-9] as the
+#: founder's Q-39 ruling requires of a bare run. Assembled, never written.
+PLANTED_RUN = asm("415", "867", "5309")
+
+
+@unittest.skipUnless(HAVE_GIT, "git is not installed")
+@unittest.skipUnless(os.path.isfile(REAL_PII), "packages/spine/pii.py is not in this tree")
+class CheckpointCase(unittest.TestCase):
+    """A throwaway repository WITH A LOCAL BARE REMOTE. Nothing here reaches the
+    network: `origin` is a bare repository in the same temp directory, and `gh`
+    is hidden so the tool takes its own documented escape (`--no-open-pr`) rather
+    than shelling out — the same arrangement `TestPauseWithGhUnreachable` uses,
+    and for the same reason.
+
+    The repository carries `fix_plan.md`, a committed state file and the real
+    `packages/spine/pii.py`, and it has `user.email` CONFIGURED: `git commit-tree`
+    needs a committer identity like any commit, and this program will not invent
+    one."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.repo = make_repo(self.tmp)
+        self.statefile = os.path.join(self.repo, "session", "STATE.toml")
+        self.put("fix_plan.md", "# fix_plan\n\n## Now (top unchecked item = next pass's work)\n\n")
+        self.put("packages/spine/pii.py", read(REAL_PII))
+        git(self.repo, "config", "user.email", "t@example.edu")
+        git(self.repo, "config", "user.name", "t")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "two")
+        self.bare = os.path.join(self.tmp, "origin.git")
+        subprocess.run(["git", "init", "-q", "--bare", self.bare],
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        # THE BARE REMOTE'S HEAD, SET EXPLICITLY, AND THIS COST A CI RUN. `git init
+        # --bare` points HEAD at `init.defaultBranch`, which is UNSET on a fresh CI
+        # runner and therefore `master`. The branch pushed here is `main`, so the
+        # remote's HEAD named a ref that does not exist — and `git clone` of such a
+        # remote checks NOTHING out. `second_clone()` then handed every case a clone
+        # with an empty working tree. Green on a laptop whose git config says `main`,
+        # RED on CI: `failures=2, errors=1` in shard 2 of 6, reproduced here exactly
+        # with `GIT_CONFIG_KEY_0=init.defaultBranch GIT_CONFIG_VALUE_0=master`.
+        # `symbolic-ref` rather than `init -b main`: it needs no git 2.28.
+        subprocess.run(["git", "symbolic-ref", "HEAD", "refs/heads/main"], cwd=self.bare,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        git(self.repo, "remote", "add", "origin", self.bare)
+        git(self.repo, "push", "-q", "origin", "main")
+        self.restore = hide({"gh"})
+
+    def tearDown(self):
+        self.restore()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def put(self, rel, text):
+        fp = os.path.join(self.repo, rel)
+        d = os.path.dirname(fp)
+        if d and not os.path.isdir(d):
+            os.makedirs(d)
+        write(fp, text)
+        return fp
+
+    def world(self, repo=None):
+        repo = repo or self.repo
+        return session.World(repo, os.path.join(self.tmp, "work"),
+                             os.path.join(repo, "session", "STATE.toml"))
+
+    def pause(self, **kw):
+        kw.setdefault("no_open_pr", True)
+        kw.setdefault("harness", "codex")
+        with quiet() as buf:
+            rc = session.cmd_pause(self.world(), Args(**kw))
+        return rc, unwrap(buf.getvalue())
+
+    def dirty_pause(self, **kw):
+        """A pause over all three files dirty — the state of a tree that actually
+        needs to travel. `fix_plan.md` is an UNDECLARED dirty path, so this is the
+        `--in-flight` shape the tool requires over one."""
+        write(os.path.join(self.repo, "fix_plan.md"), "# fix_plan\n\nhalf a banner\n")
+        kw.setdefault("in_flight", "a door is half-written")
+        kw.setdefault("kind", "door")
+        return self.pause(**kw)
+
+    def refs(self, repo=None, where=None):
+        rc = subprocess.run(["git", "for-each-ref", "--format=%(refname)",
+                             session.CHECKPOINT_PREFIX],
+                            cwd=where or repo or self.repo,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        return [r for r in rc.stdout.decode().split("\n") if r.strip()]
+
+    def show(self, ref, path, where=None):
+        rc = subprocess.run(["git", "show", "%s:%s" % (ref, path)], cwd=where or self.repo,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        return rc.returncode, rc.stdout.decode()
+
+    def second_clone(self):
+        """A clone of the SAME bare remote — the other machine, modelled by the
+        only thing a test can model it with: a second working tree that shares
+        nothing with the first but the remote."""
+        other = os.path.join(self.tmp, "other")
+        subprocess.run(["git", "clone", "-q", self.bare, other],
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        subprocess.run(["git", "-c", "user.email=t@example.edu", "-c", "user.name=t",
+                        "config", "user.email", "t@example.edu"], cwd=other,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        return other
+
+
+class TestThePauseTravels(CheckpointCase):
+    """WITNESS for the whole landing. Measured before it:
+    `evidence/verify/artifacts/continuity-pause-does-not-travel.txt` — after a
+    faithful pause, `origin/main` carried 9 handoff entries and
+    `[in_flight] status = "none"`, the working tree carried 11 and
+    `status = "landing"`, and nothing had left the disk."""
+
+    def test_the_pause_reaches_the_remote_on_a_checkpoint_ref(self):
+        rc, _ = self.dirty_pause(note="what was done")
+        self.assertEqual(rc, 0)
+        name = session.checkpoint_name("codex")
+        ref = session.CHECKPOINT_PREFIX + name
+        self.assertEqual(self.refs(), [ref], "the local ref is the one the name derives")
+        self.assertEqual(self.refs(where=self.bare), [ref], "and it is ON THE REMOTE")
+        rc2, body = self.show(ref, session.HANDOFF_LOG, where=self.bare)
+        self.assertEqual(rc2, 0)
+        self.assertIn("what was done", body, "the note travelled, on the remote's own copy")
+
+    def test_the_working_tree_copy_travels_and_not_HEADs(self):
+        """The point of a checkpoint is the UNCOMMITTED state. A commit built from
+        `HEAD`'s tree alone would push what already travelled."""
+        before = read(os.path.join(self.repo, "fix_plan.md"))
+        rc, _ = self.dirty_pause()
+        self.assertEqual(rc, 0)
+        ref = session.CHECKPOINT_PREFIX + session.checkpoint_name("codex")
+        _, carried = self.show(ref, "fix_plan.md", where=self.bare)
+        self.assertEqual(carried, read(os.path.join(self.repo, "fix_plan.md")))
+        self.assertNotEqual(carried, before, "it carried HEAD's copy, not the dirty one")
+
+    def test_HEAD_and_the_index_are_untouched_and_the_three_stay_dirty(self):
+        """A pause must stay CHEAP. If it moved HEAD or staged anything, the next
+        landing would gate a tree nobody meant to land, and the design comment
+        above HANDOFF_LOG — every commit here costs a ten-minute gate — would be
+        false in the file that carries it."""
+        head = git(self.repo, "rev-parse", "HEAD").stdout.decode().strip()
+        branch = git(self.repo, "branch", "--show-current").stdout.decode().strip()
+        rc, _ = self.dirty_pause()
+        self.assertEqual(rc, 0)
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD").stdout.decode().strip(), head)
+        self.assertEqual(git(self.repo, "branch", "--show-current").stdout.decode().strip(),
+                         branch)
+        self.assertEqual(git(self.repo, "diff", "--cached", "--name-only").stdout.decode().strip(),
+                         "", "nothing may be staged: the checkpoint uses a TEMPORARY index")
+        porcelain = git(self.repo, "status", "--porcelain").stdout.decode()
+        for path in session.checkpoint_paths(self.world()):
+            self.assertIn(path, porcelain,
+                          "%s must stay dirty so scripts/land.sh stages it into the next "
+                          "landing exactly as it does today" % path)
+
+    def test_the_ref_name_binds_one_harness_to_one_machine(self):
+        """Two machines must never race on one ref, and the name is the only
+        thing that can stop them."""
+        a, b = session.checkpoint_name("codex"), session.checkpoint_name("claude-code")
+        self.assertNotEqual(a, b)
+        self.assertTrue(a.startswith("codex-") and b.startswith("claude-code-"))
+        tail = session.checkpoint_slug(session.machine_name())
+        self.assertTrue(a.endswith("-" + tail) and b.endswith("-" + tail),
+                        "both end in this machine's own slug")
+        self.assertEqual(session.checkpoint_slug("Claude Code / v2.1"), "claude-code-v2-1")
+        self.assertEqual(session.checkpoint_slug(""), "unknown",
+                         "a ref named for nothing is still a ref somebody has to read")
+        for bad in ("..", "@{", "~", "^", ":", "?", "*", "[", "\\", " "):
+            self.assertNotIn(bad, session.checkpoint_slug("a%sb" % bad))
+
+    def test_a_second_pause_after_a_landing_still_travels(self):
+        """MEASURED, and it is why the push is forced. A checkpoint is parented on
+        HEAD, so the moment a landing moves HEAD the next checkpoint is not a
+        descendant of the last and a plain push is refused non-fast-forward:
+        `! [rejected] ... (non-fast-forward)`. Unforced, a checkpoint would travel
+        until the first landing and then stop — the cured defect, in a costume."""
+        rc, _ = self.dirty_pause(note="before the landing")
+        self.assertEqual(rc, 0)
+        first = self.show(session.CHECKPOINT_PREFIX + session.checkpoint_name("codex"),
+                          session.HANDOFF_LOG, where=self.bare)[1]
+        write(os.path.join(self.repo, "a.txt"), "a landing happened\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "a landing")
+        rc, body = self.dirty_pause(note="after the landing")
+        self.assertEqual(rc, 0)
+        self.assertNotIn("THE PUSH FAILED", body)
+        carried = self.show(session.CHECKPOINT_PREFIX + session.checkpoint_name("codex"),
+                            session.HANDOFF_LOG, where=self.bare)[1]
+        self.assertIn("after the landing", carried)
+        self.assertNotEqual(carried, first)
+
+
+class TestThePersonDataGuardRunsOnTheEntryFirst(CheckpointCase):
+    """The ruling's last clause: *"the person-data guard runs on the entry
+    first."* A pause is free prose written by a hand in a hurry, and this landing
+    is the first thing in this campaign that takes such prose OFF the machine
+    without a gate in between."""
+
+    # WITNESS — drive the register itself, so the case below is not resting on
+    # this hand's belief about what the shared pattern matches.
+    def test_the_repositorys_own_guard_reds_the_planted_run(self):
+        kinds, why = session.person_data_kinds(self.repo, "call me on " + PLANTED_RUN)
+        self.assertIsNone(why)
+        self.assertEqual(kinds, ["phone"])
+        clean, why = session.person_data_kinds(self.repo, "reach the RA at ra@example.edu")
+        self.assertIsNone(why)
+        self.assertEqual(clean, [], "the fictional register is not person-data")
+
+    def test_a_planted_run_in_the_note_refuses_the_pause_and_pushes_nothing(self):
+        rc, body = self.dirty_pause(note="reach the maker on " + PLANTED_RUN)
+        self.assertEqual(rc, 1, "a refusal is exit 1, as every other pause refusal is")
+        self.assertIn("CARRIES PERSON-DATA (phone)", body)
+        self.assertIn("NOTHING WAS COMMITTED AND NOTHING WAS PUSHED", body)
+        # DRIVEN, AND IT FAILED THE FIRST TIME. `pause` echoes back the entry it
+        # wrote, so the refused value went to stdout four lines above a sentence
+        # promising it would not — into a terminal, a nohup capture, or a gate log
+        # that must itself pass the repo-wide register scan before it can land.
+        self.assertNotIn(PLANTED_RUN, body,
+                         "the kinds are named and the VALUE is not, ANYWHERE in the output: "
+                         "printing it would commit the leak the refusal exists to prevent")
+        self.assertEqual(self.refs(), [], "no local ref")
+        self.assertEqual(self.refs(where=self.bare), [], "and nothing on the remote")
+
+    def test_the_refused_entry_is_still_in_the_log_because_the_log_is_append_only(self):
+        """The files are left on disk deliberately. `session/HANDOFF_LOG.md` is
+        append-only — *"a log you may edit is a log you may not trust"* — so this
+        program does not take a line back out of it. What is refused is the
+        TRAVEL, and the refusal says to edit the entry by hand."""
+        rc, body = self.dirty_pause(note="reach the maker on " + PLANTED_RUN)
+        self.assertEqual(rc, 1)
+        self.assertIn(PLANTED_RUN, read(os.path.join(self.repo, session.HANDOFF_LOG)))
+        self.assertIn("EDIT THAT ENTRY BY HAND", body)
+
+    def test_running_the_guard_leaves_no_trace_in_the_tree_it_screens(self):
+        """DRIVEN, AND IT FAILED. Executing a module writes `__pycache__/*.pyc`
+        beside it — inside the repository being measured — and the FIRST run of
+        this suite refused the very next pause with
+        `the tree is dirty: 1 path ... packages/spine/__pycache__/pii.cpython-314.pyc`.
+        `.gitignore` hides that artefact in the real repository and would have
+        hidden the defect with it; an instrument that dirties the tree it reads
+        is not excused by a line in another file."""
+        before = git(self.repo, "status", "--porcelain", "--untracked-files=all").stdout
+        kinds, why = session.person_data_kinds(self.repo, "ordinary prose")
+        self.assertEqual((kinds, why), ([], None))
+        self.assertEqual(git(self.repo, "status", "--porcelain",
+                             "--untracked-files=all").stdout, before)
+        self.assertFalse(os.path.isdir(os.path.join(self.repo, "packages", "spine",
+                                                    "__pycache__")))
+        self.assertNotIn("_session_person_data_guard", sys.modules,
+                         "and nothing else in this process sees a module under that name")
+        rc, _ = self.pause(note="a second pause must not be refused by the first one's litter")
+        self.assertEqual(rc, 0)
+
+    def test_the_refused_value_is_absent_from_EVERY_path_including_json(self):
+        """DRIVEN BY A CODE DOOR, AND IT FOUND THE SECOND HALF. The prose path was
+        cured to withhold the entry and `--json` returned ABOVE that cure, printing
+        `"entry": text` — so the value the guard had just reddened was withheld
+        from a terminal and handed to every machine caller, in the one field a
+        caller logs. Both paths are now one branch, and this case asserts the
+        value by MEMBERSHIP on each: it is never printed, here or anywhere."""
+        note = "reach the maker on " + PLANTED_RUN
+        for as_json in (True, False):
+            with quiet() as buf:
+                rc = session.cmd_pause(self.world(), Args(no_open_pr=True, harness="codex",
+                                                          in_flight="a door is half-written",
+                                                          kind="door", note=note, json=as_json))
+            out = buf.getvalue()
+            self.assertEqual(rc, 1, "--json=%s must refuse" % as_json)
+            # `assertFalse` ON A MEMBERSHIP, NOT `assertNotIn`: unittest echoes the
+            # whole HAYSTACK in an assertNotIn failure, so the one case whose
+            # subject is "this value must never be printed" would print it in its
+            # own failure message — into a gate log that must itself pass the
+            # repo-wide register scan. Driven: the first draft did exactly that.
+            self.assertFalse(PLANTED_RUN in out,
+                             "--json=%s emitted the refused value" % as_json)
+            self.assertFalse(note in out,
+                             "--json=%s emitted the note that carries it" % as_json)
+        # and the JSON payload says the text was WITHHELD rather than leaving a null
+        # for a caller to read as "there was no entry".
+        with quiet() as buf:
+            session.cmd_pause(self.world(), Args(no_open_pr=True, harness="codex",
+                                                 in_flight="a door is half-written",
+                                                 kind="door", note=note, json=True))
+        payload = json.loads(buf.getvalue())
+        self.assertIsNone(payload["entry"])
+        self.assertIn("NOT emitted on any path", payload["entry_withheld"])
+        self.assertEqual(payload["checkpoint"]["screened"], ["phone"])
+        self.assertTrue(payload["recorded"], "the entry IS on disk; only the travel is refused")
+        self.assertEqual(self.refs(where=self.bare), [], "and nothing reached the remote")
+
+    def test_a_guard_that_cannot_be_run_pushes_nothing_and_is_not_a_refusal(self):
+        """A MISSING TOOL MUST NEVER READ AS A CLEAN ANSWER — this file's own
+        second law, the one the open-pull-request row cost a landing to learn. An
+        unscreened entry is not pushed on an unknown. But the pause itself is
+        unchanged from the day before this ref existed, so it is not a refusal."""
+        os.remove(os.path.join(self.repo, session.PII_GUARD))
+        rc, body = self.dirty_pause(note="ordinary prose")
+        self.assertEqual(rc, 0, "the pause stands: the three files are on the tree")
+        self.assertIn("THE PERSON-DATA GUARD COULD NOT BE RUN", body)
+        self.assertIn("NOTHING WAS COMMITTED AND NOTHING WAS PUSHED", body)
+        self.assertEqual(self.refs(), [])
+        self.assertEqual(self.refs(where=self.bare), [])
+
+
+class TestAFailedPushIsReportedAndTheLocalRefStands(CheckpointCase):
+    def test_the_push_fails_loudly_and_the_pause_is_not_refused(self):
+        """A remote that cannot be reached is a fact about the machine, not a
+        finding about the repository — the same call `resume` makes about a clone
+        it cannot write to. Reddening on it would be finding 5 in a new costume."""
+        git(self.repo, "remote", "set-url", "origin",
+            os.path.join(self.tmp, "no-such-remote.git"))
+        rc, body = self.dirty_pause(note="the remote is gone")
+        self.assertEqual(rc, 0)
+        self.assertIn("THE PUSH FAILED", body)
+        self.assertIn("This is NOT a refusal", body)
+        self.assertIn("git push --force origin " + session.CHECKPOINT_PREFIX, body)
+        self.assertEqual(self.refs(), [session.CHECKPOINT_PREFIX
+                                       + session.checkpoint_name("codex")],
+                         "the local ref stands, so the hand can push it by hand")
+
+
+class TestTheOtherMachineIsWarnedAndNothingIsApplied(CheckpointCase):
+    """The second half of the ruling: *"resume fetches those refs and warns when a
+    newer checkpoint exists."*"""
+
+    def paused_then_cloned(self, note="the pen went down here"):
+        rc, _ = self.dirty_pause(note=note)
+        self.assertEqual(rc, 0)
+        return self.second_clone()
+
+    def test_resume_on_a_second_clone_warns_with_the_entry_and_the_apply_command(self):
+        other = self.paused_then_cloned()
+        with quiet() as buf:
+            rc = session.cmd_resume(self.world(other), Args(harness="claude-code"))
+        body = unwrap(buf.getvalue())
+        self.assertEqual(rc, 0)
+        self.assertIn("A CHECKPOINT ON ORIGIN CARRIES A HANDOFF ENTRY THIS TREE HAS NEVER SEEN",
+                      body)
+        self.assertIn("origin/checkpoint/" + session.checkpoint_name("codex"), body)
+        self.assertIn("the pen went down here", body, "the entry is printed WHOLE")
+        self.assertIn("git checkout origin/checkpoint/%s -- fix_plan.md session/HANDOFF_LOG.md "
+                      "session/STATE.toml" % session.checkpoint_name("codex"), body,
+                      "the exact command, spelled out")
+
+    def test_it_applies_nothing_by_itself(self):
+        """Applying OVERWRITES three files in the reader's tree. That is a
+        decision, and a decision taken by an instrument at a moment nobody was
+        watching is what this whole program exists to remove."""
+        other = self.paused_then_cloned()
+        before = read(os.path.join(other, "fix_plan.md"))
+        with quiet():
+            session.cmd_resume(self.world(other), Args(harness="claude-code"))
+        self.assertEqual(read(os.path.join(other, "fix_plan.md")), before)
+        self.assertNotIn("half a banner", read(os.path.join(other, "fix_plan.md")))
+        self.assertEqual(git(other, "diff", "--cached", "--name-only").stdout.decode().strip(), "")
+
+    def test_the_warning_survives_the_resuming_clones_OWN_newer_entry(self):
+        """THE EDGE THIS TEST EXISTS FOR, and the first draft of `checkpoint_view`
+        failed it. `resume` writes an entry of its own BEFORE this renders, so the
+        resuming tree's newest entry is always the resume happening right now and
+        a clock comparison would go silent on every checkpoint on earth. Resuming
+        twice is worse: the warning would appear once and then vanish while the
+        checkpoint sat unapplied. So the question asked is membership — does this
+        ref carry an entry I have not got — and the elapsed time is context beside
+        it, never the test."""
+        other = self.paused_then_cloned()
+        for _ in range(2):
+            with quiet() as buf:
+                session.cmd_resume(self.world(other), Args(harness="claude-code"))
+            body = unwrap(buf.getvalue())
+            self.assertIn("A HANDOFF ENTRY THIS TREE HAS NEVER SEEN", body)
+        newest = session.read_log(self.world(other))["entries"][-1]
+        self.assertEqual(newest["type"], "resume",
+                         "the resuming tree's own newest entry is NEWER than the checkpoint's, "
+                         "and the warning fired anyway")
+
+    def test_a_clone_that_HAS_the_entry_is_told_nothing_about_it(self):
+        """Silence is the correct answer once the entry is here. A warning that
+        fires when there is nothing to do is a warning that teaches its reader to
+        skip it, which is `captures()`'s lesson one file over."""
+        other = self.paused_then_cloned()
+        subprocess.run(["git", "fetch", "-q", "origin",
+                        "+%s*:refs/remotes/origin/checkpoint/*" % session.CHECKPOINT_PREFIX],
+                       cwd=other, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        subprocess.run(["git", "checkout", "origin/checkpoint/" + session.checkpoint_name("codex"),
+                        "--"] + session.checkpoint_paths(self.world(other)),
+                       cwd=other, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        lines, payload = session.checkpoint_view(self.world(other))
+        self.assertEqual(payload["unseen"], 0)
+        self.assertEqual(lines, [], "nothing is printed when there is nothing to say")
+
+    def test_no_checkpoint_at_all_is_silent_and_never_an_error(self):
+        other = self.second_clone()
+        lines, payload = session.checkpoint_view(self.world(other))
+        self.assertEqual(payload["refs"], [])
+        self.assertEqual(lines, [])
+        with quiet() as buf:
+            rc = session.cmd_status(self.world(other), Args())
+        self.assertEqual(rc, 0)
+        self.assertNotIn("CHECKPOINT", unwrap(buf.getvalue()))
+
+    def test_a_clone_with_no_remote_says_so_and_is_not_an_error(self):
+        """A failed fetch is REPORTED, never fatal. A clone with no remote is the
+        commonest shape of that and it must not redden anything."""
+        git(self.repo, "remote", "remove", "origin")
+        refs, why = session.fetch_checkpoints(self.world())
+        self.assertEqual(refs, [])
+        self.assertIn("no remote named `origin`", why)
+        with quiet() as buf:
+            rc = session.cmd_status(self.world(), Args())
+        self.assertEqual(rc, 0)
+        self.assertIn("no remote named `origin`", unwrap(buf.getvalue()))
+
+    def test_a_json_caller_gets_the_checkpoints_on_both_paths(self):
+        """`resume --json` returns above `cmd_status`, and the one time a write
+        lived on one branch of two this file recorded the cost. Both renderers
+        carry the payload, from one function."""
+        other = self.paused_then_cloned()
+        with quiet() as buf:
+            session.cmd_resume(self.world(other), Args(harness="claude-code", json=True))
+        payload = json.loads(buf.getvalue())["checkpoints"]
+        self.assertEqual(payload["unseen"], 1)
+        self.assertEqual(payload["refs"][0]["seen_here"], False)
+        self.assertIn("git checkout", payload["refs"][0]["apply"])
+        with quiet() as buf:
+            session.cmd_status(self.world(other), Args(json=True))
+        self.assertEqual(json.loads(buf.getvalue())["checkpoints"]["unseen"], 1)
+
+    def test_pause_json_carries_what_travelled_and_what_did_not(self):
+        with quiet() as buf:
+            rc = session.cmd_pause(self.world(), Args(no_open_pr=True, harness="codex",
+                                                      note="x", json=True))
+        self.assertEqual(rc, 0)
+        cp = json.loads(buf.getvalue())["checkpoint"]
+        self.assertEqual(cp["screened"], [])
+        self.assertTrue(cp["pushed"])
+        self.assertEqual(cp["paths"], session.checkpoint_paths(self.world()))
+        self.assertIsNone(cp["refusal"])
+        with quiet() as buf:
+            rc = session.cmd_pause(self.world(), Args(no_open_pr=True, harness="codex",
+                                                      note=PLANTED_RUN, json=True))
+        self.assertEqual(rc, 1, "--json refuses with the same code the prose path does")
+        self.assertEqual(json.loads(buf.getvalue())["checkpoint"]["screened"], ["phone"])
+
+
+class TestTheCheckpointIsNotCanon(CheckpointCase):
+    """Founder ruling 6: *"Canon and the gate untouched."* The instrument must say
+    so in its own text — a reader who takes a checkpoint ref for a landing has
+    been told something this campaign spent eight landings making true."""
+
+    def test_the_instrument_says_a_checkpoint_is_not_canon_and_carries_no_verdict(self):
+        with quiet() as buf:
+            with self.assertRaises(SystemExit):
+                session.main(["pause", "--help"])
+        help_text = unwrap(buf.getvalue())
+        self.assertIn("NOT CANON AND CARRIES NO VERDICT", help_text)
+        self.assertIn("Nothing merges it", help_text)
+        self.assertIn(session.CHECKPOINT_PREFIX + "<harness>-<machine>", help_text)
+        self.assertIn("ONE REF PER HARNESS PER MACHINE", help_text)
+
+    def test_the_warning_itself_repeats_it_where_a_hand_will_read_it(self):
+        rc, _ = self.dirty_pause()
+        self.assertEqual(rc, 0)
+        other = self.second_clone()
+        lines, _ = session.checkpoint_view(self.world(other))
+        text = unwrap("\n".join(lines))
+        self.assertIn("it is NOT canon, it carries no verdict, and nothing merges it", text)
+
+    def test_no_checkpoint_ref_is_ever_main(self):
+        """The one thing that must be impossible. Both sides of the refspec are
+        spelled in full and both sit under the checkpoint prefix."""
+        src = read(os.path.join(_TOOLS, "session.py")) if os.path.isfile(
+            os.path.join(_TOOLS, "session.py")) else read(session.__file__)
+        pushes = [l for l in src.split("\n") if '"push"' in l]
+        self.assertTrue(pushes, "the push call must be findable")
+        for line in pushes:
+            self.assertNotIn("main", line)
+        self.assertTrue(session.CHECKPOINT_PREFIX.startswith("refs/heads/checkpoint/"))
+        # THE BASELINE IS READ BEFORE THE ACT, and the first version of this case
+        # read it AFTER — so it compared the remote's `main` with itself and could
+        # not fail. A code door falsified it by moving `origin/main` between the
+        # two reads and it still passed. A measurement taken after the thing it
+        # is measuring is not a measurement.
+        main_before = subprocess.run(["git", "rev-parse", "main"], cwd=self.bare,
+                                     stdout=subprocess.PIPE).stdout
+        self.assertTrue(main_before.strip(), "the bare remote must carry a main to compare")
+        rc, _ = self.dirty_pause()
+        self.assertEqual(rc, 0)
+        self.assertEqual(subprocess.run(["git", "rev-parse", "main"], cwd=self.bare,
+                                        stdout=subprocess.PIPE).stdout, main_before,
+                         "the pause moved the remote's main")
+        for ref in self.refs(where=self.bare):
+            self.assertTrue(ref.startswith(session.CHECKPOINT_PREFIX))
+
 if __name__ == "__main__":
     print("tool       = %s" % session.__file__)
     print("REAL_STATE = %s" % (REAL_STATE or "NOT FOUND — the real-file comparison will skip"))

@@ -27,6 +27,15 @@ asserting a count, nothing needs pinning, and there is no pin.
     python3 tools/session.py pause     # record a handoff into session/HANDOFF_LOG.md
     python3 tools/session.py resume    # the newest pause entry, then orientation
 
+`pause` also screens that entry with the repository's own person-data guard and
+pushes the three checkpoint files to `refs/heads/checkpoint/<harness>-<machine>`,
+so the pause survives a change of MACHINE and not only of harness (founder ruling
+6 of 2026-09-12; the gap is measured in
+`evidence/verify/artifacts/continuity-pause-does-not-travel.txt`). `status` and
+`resume` warn when such a ref carries an entry this tree has never seen. A
+checkpoint ref is NOT canon and carries no verdict, nothing merges it, and the
+gate never reads it — see `pause --help` and the CHECKPOINT section below.
+
 Every subcommand takes --json. Overrides: --repo, --state, --work, --harness.
 
 EXIT CODES, the same in every subcommand:
@@ -37,7 +46,9 @@ EXIT CODES, the same in every subcommand:
        unanswerable. `pause` returns it for every refusal: a clean pause over a
        dirty tree, an open pull request, an unknown pull-request count with no
        --no-open-pr, --in-flight with no --kind that nothing measured settles,
-       or a --no-open-pr a measurement contradicts.
+       a --no-open-pr a measurement contradicts, or an entry THE REPOSITORY'S OWN
+       person-data guard reds — for which the entry is written and NOTHING is
+       committed and NOTHING is pushed.
     2  a broken instrument — the repository is not there, no repository resolved
        at all, `git` is not there, THE STATE FILE WILL NOT PARSE (which is not
        the same as its being absent, and `status` returned 0 for it once), or
@@ -60,10 +71,12 @@ from __future__ import annotations
 import argparse
 import datetime
 import hashlib
+import importlib.util
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -556,11 +569,18 @@ def read_toml(path):
 UNKNOWN = "UNKNOWN"
 
 
-def sh(args, cwd=None, timeout=60):
+def sh(args, cwd=None, timeout=60, env=None):
     """Run and return (rc, stdout, stderr). Never raises: a missing tool is a
-    fact to report, not a traceback."""
+    fact to report, not a traceback.
+
+    `env` REPLACES the environment, so every caller that passes one passes a
+    COPY of `os.environ` with its additions — `git` without PATH, HOME or the
+    ssh-agent variables is a different program. The one caller that needs it is
+    the checkpoint builder, which sets GIT_INDEX_FILE; there is no command-line
+    flag for that and a plumbing sequence without it would write the real
+    index."""
     try:
-        p = subprocess.run(args, cwd=cwd, timeout=timeout,
+        p = subprocess.run(args, cwd=cwd, timeout=timeout, env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except FileNotFoundError:
         return 127, "", "%s: not installed" % args[0]
@@ -1537,6 +1557,13 @@ def cmd_status(w, args):
     pins = w.pins
     fo = data.get("founder_open") or []
     count_rows, counts_err = counts_at(w) if w.repo_exists else ([], None)
+    # READ-ONLY, AND IT REACHES THE NETWORK — the same shape as the open-pull-
+    # request row above it, which has always done so. It fetches into
+    # remote-tracking refs, touches no file in the working tree, and applies
+    # nothing. `resume` renders this through `cmd_status`, from ONE call site:
+    # the write that `resume` lost under --json was reachable from one branch of
+    # two, and a second renderer of this block is that defect's shape.
+    cp_lines, cp_payload = checkpoint_view(w) if w.repo_exists else ([], None)
 
     if args.json:
         print(json.dumps({
@@ -1553,6 +1580,7 @@ def cmd_status(w, args):
             "measured": {"at": "HEAD", "error": counts_err,
                          "counts": [{"label": l, "value": v, "how": h}
                                     for l, v, h in count_rows]},
+            "checkpoints": cp_payload,
         }, indent=2, default=str))
         return status_rc(w)
 
@@ -1626,6 +1654,12 @@ def cmd_status(w, args):
         out.append("    %s" % line)
     out.append("  " + bar)
     out.append("")
+    if cp_lines:
+        out.append("  " + bar)
+        for line in cp_lines:
+            out.append("  %s" % line if line else "")
+        out.append("  " + bar)
+        out.append("")
     if st["error"]:
         out.append("  STATE FILE — %s"
                    % ("BROKEN INSTRUMENT (this command exits 2)" if st["unparseable"]
@@ -2572,6 +2606,434 @@ def append_log(w, entry):
         return log, False, "could not append to %s: %s" % (log, exc)
 
 
+# ═════════════════════════════════════════════════════════════════════════════
+# THE CHECKPOINT — the pause, off this machine (founder ruling 6 of 2026-09-12).
+#
+# WHAT WAS MEASURED AND WHAT IT COST. `evidence/verify/MATRIX.md` P21: the log
+# "is the one artefact that survives a change of harness" — PASS on one
+# filesystem, FAILS across machines. The capture is
+# `evidence/verify/artifacts/continuity-pause-does-not-travel.txt`: after a
+# faithful `pause --kind landing --in-flight ...`, `origin/main` carried 9
+# entries and `[in_flight] status = "none"` while the working tree carried 11 and
+# `status = "landing"`. The pause was on ONE disk. A hand resuming anywhere else
+# read a checkpoint days old and never learned that it was.
+#
+# THE RULING, in his words, the option he chose of the three the door put up:
+#   "pause commits the three checkpoint files to an unprotected checkpoint branch
+#    and pushes it; resume fetches those refs and warns when a newer checkpoint
+#    exists; the next landing folds it into main as today; the person-data guard
+#    runs on the entry first. Canon and the gate untouched."
+#
+# WHAT DID NOT CHANGE, AND WHY EACH ONE MATTERS.
+#   * A PAUSE IS STILL CHEAP. It still writes the three files on the working tree
+#     and commits nothing THERE — no branch is cut, `main`'s HEAD does not move,
+#     the index is not touched, and the files stay dirty so `scripts/land.sh`
+#     stages them into the next landing exactly as it does today (it stages every
+#     dirty path that is not declared held). The ten-minute gate the design
+#     comment above HANDOFF_LOG names is not spent. The commit built below is
+#     made with plumbing against a TEMPORARY index and lands on a ref that is not
+#     a branch anyone works on.
+#   * A CHECKPOINT REF IS NOT CANON AND CARRIES NO VERDICT. Nothing merges it,
+#     the gate never sees it, no door ever read it, and `main` is the only thing
+#     that says what landed. It is a copy of three files as one hand left them.
+#     Read it the way you read the pause note itself: what somebody BELIEVED at a
+#     moment. `status` is what is TRUE (§10.3).
+#   * NOTHING APPLIES IT FOR YOU. `resume` prints the newer checkpoint and the
+#     exact `git checkout` that would apply it, and stops there. Applying it
+#     OVERWRITES three files in your tree, which is a decision, and a decision
+#     taken by an instrument at a moment nobody was watching is the defect this
+#     whole program exists to remove.
+#
+# ONE REF PER HARNESS PER MACHINE, so two hands never race on one name:
+# `refs/heads/checkpoint/<harness>-<machine>`, both halves slugified. Two Claude
+# Code sessions on one laptop DO share a ref — deliberately: they share the
+# working tree the checkpoint is a copy of, so the newer one is simply right.
+CHECKPOINT_PREFIX = "refs/heads/checkpoint/"
+
+# The third file is `fix_plan.md`, which `pause` does not write. The other two
+# are exactly the paths a pause is allowed to leave dirty, so this follows a
+# `--state` override for free rather than carrying a second spelling of it.
+CHECKPOINT_EXTRA = "fix_plan.md"
+
+# The repository's OWN person-data guard, at its own path. NOT a copy and NOT a
+# regex of this file's: `packages/spine/pii.py` is the single definition the
+# repo-wide source scan (`test_fictional_register.py`) and the pipeline's runtime
+# precondition (`assert_no_person_data`) both read, and its header says why —
+# "one regex changed is changed for both". A third copy here would be a third
+# thing to drift. It is loaded BY PATH, with `importlib`, from the repository
+# under measurement: still standard library only, and still no import of this
+# repository's packages into a program that must run from a bare clone.
+PII_GUARD = "packages/spine/pii.py"
+
+
+def checkpoint_slug(text):
+    """A git ref path component from arbitrary text: lower case, every run of
+    anything else collapsed to one '-', ends stripped. That alphabet has no
+    character `git check-ref-format` refuses and cannot spell `..`, `@{`, a
+    leading or trailing '.', or an empty component. Empty in, "unknown" out —
+    a ref named for nothing is still a ref somebody has to read."""
+    out = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+    return out or "unknown"
+
+
+def machine_name():
+    """This machine, short — `hostname -s` without the subprocess. A FQDN is cut
+    at its first dot so a laptop is one name on every network it joins."""
+    try:
+        return socket.gethostname().split(".")[0]
+    except OSError:
+        return ""
+
+
+def checkpoint_name(harness):
+    return "%s-%s" % (checkpoint_slug(harness), checkpoint_slug(machine_name()))
+
+
+def checkpoint_paths(w):
+    """The three files, repository-relative. `declared_dirty_paths` is the pair a
+    pause writes; `fix_plan.md` is the third the ruling names."""
+    return sorted(set(declared_dirty_paths(w)) | {CHECKPOINT_EXTRA})
+
+
+def apply_command(w, ref):
+    return "git checkout %s -- %s" % (ref, " ".join(checkpoint_paths(w)))
+
+
+def person_data_kinds(repo, text):
+    """(kinds, why) from THE REPOSITORY'S OWN guard. `kinds` is a sorted list of
+    KIND LABELS — "email", "phone" — and NEVER the offending value: that module's
+    header is explicit that a value echoed into a log or a traceback commits the
+    very leak the guard exists to prevent, and a refusal printed by this program
+    is exactly such a log. `kinds` is None when the guard could not be asked, and
+    None is NOT clean: the caller declines to push rather than pushing unscreened
+    text, by the same law as the open-pull-request row (a missing tool must never
+    read as a clean answer)."""
+    path = os.path.join(repo, PII_GUARD)
+    if not os.path.isfile(path):
+        return None, ("%s is not in this tree, so the repository's own person-data guard could "
+                      "not be run" % PII_GUARD)
+    # NO BYTECODE. Executing a module writes `__pycache__/<name>.pyc` beside it —
+    # INSIDE the repository this program is measuring — and on 2026-09-12 that
+    # artefact made the tree dirty and refused the very next pause by name:
+    # "the tree is dirty: 1 path ... packages/spine/__pycache__/pii.cpython-314.pyc".
+    # `.gitignore` hides it in THIS repository and would have hidden the defect
+    # with it; an instrument that dirties the tree it reads is not excused by a
+    # line in another file. `module_from_spec` also keeps it out of `sys.modules`,
+    # so nothing else in the process sees a module under this name either.
+    old_bytecode = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location("_session_person_data_guard",
+                                                      guard_path(path))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    except RuntimeError:
+        raise
+    except Exception as exc:                  # noqa: BLE001 — any import failure is a fact
+        return None, "%s would not load (%s: %s)" % (PII_GUARD, type(exc).__name__, exc)
+    finally:
+        sys.dont_write_bytecode = old_bytecode
+    fn = getattr(mod, "non_fictional_pii", None)
+    if fn is None:
+        return None, ("%s carries no `non_fictional_pii` — this program will not guess which of "
+                      "its functions is the guard" % PII_GUARD)
+    try:
+        return sorted(fn(text)), None
+    except Exception as exc:                  # noqa: BLE001
+        return None, "%s.non_fictional_pii raised (%s: %s)" % (PII_GUARD, type(exc).__name__, exc)
+
+
+def travel_checkpoint(w, harness, entry_text, stamp):
+    """Screen the new entry, then put the three files on a checkpoint ref and push
+    it. Returns a dict; `refusal` is a string when the guard found person-data,
+    and that is the ONE outcome here that fails the pause.
+
+    ORDER: SCREEN, THEN BUILD, THEN PUSH. The guard runs over the entry that was
+    just written and nothing is built if it reds — a commit object cannot be
+    unmade, and an object that has been pushed cannot be unpushed from every
+    clone that fetched it. The three files stay on disk either way: the log is
+    APPEND-ONLY and this program does not get to take a line back out of it.
+
+    THE SCREEN'S SUBJECT IS THE NEW ENTRY, WHICH IS THE NEW TEXT. The other two
+    files carry what the tree already held, and the tree is under the repo-wide
+    source scan that reads this same register on every gate run. Saying the
+    checkpoint is "screened" without that sentence would claim a coverage this
+    has not got."""
+    out = {"ref": None, "name": None, "commit": None, "paths": [], "pushed": None,
+           "screened": None, "refusal": None, "problems": [], "apply": None}
+    guard_path(w.repo)
+
+    kinds, why = person_data_kinds(w.repo, entry_text)
+    out["screened"] = kinds
+    if kinds is None:
+        out["problems"].append(
+            "THE PERSON-DATA GUARD COULD NOT BE RUN, so NOTHING WAS COMMITTED AND NOTHING WAS "
+            "PUSHED: %s. An unknown is not a clean answer and unscreened text is not pushed on "
+            "one. The pause itself stands — the three files are on the tree and ride the next "
+            "landing exactly as they did before this ref existed." % why)
+        return out
+    if kinds:
+        out["refusal"] = (
+            "THE ENTRY JUST WRITTEN CARRIES PERSON-DATA (%s) by the repository's own guard, "
+            "%s. NOTHING WAS COMMITTED AND NOTHING WAS PUSHED. The kinds are named and the value "
+            "is not: printing it here would commit the leak this refuses. The entry IS in %s — "
+            "that log is append-only and this program does not remove a line from it — so EDIT "
+            "THAT ENTRY BY HAND before the next landing stages it, and pause again."
+            % (", ".join(kinds), PII_GUARD, HANDOFF_LOG))
+        return out
+
+    name = checkpoint_name(harness)
+    ref = CHECKPOINT_PREFIX + name
+    out["name"], out["ref"], out["apply"] = name, ref, apply_command(w, ref)
+
+    paths = [p for p in checkpoint_paths(w) if os.path.isfile(os.path.join(w.repo, p))]
+    out["paths"] = paths
+    missing = [p for p in checkpoint_paths(w) if p not in paths]
+    if missing:
+        out["problems"].append(
+            "%s %s not in this tree, so the checkpoint carries the %d file%s that %s in it"
+            % (" and ".join(missing), "is" if len(missing) == 1 else "are", len(paths),
+               "" if len(paths) == 1 else "s", "is" if len(paths) == 1 else "are"))
+    if not paths:
+        out["problems"].append("NOTHING WAS COMMITTED: none of the three checkpoint files exists")
+        return out
+
+    # A TEMPORARY INDEX, so `main`'s index and HEAD are untouched. `read-tree
+    # HEAD` fills it from the commit, `update-index --add` puts the WORKING TREE
+    # copy of each of the three over it, and `commit-tree` parents the result on
+    # HEAD — so the ref is diffable against `main` and carries no history of its
+    # own. `git commit`, `git add`, `git checkout` and `git stash` are all absent
+    # from this sequence by design: every one of them writes the real index.
+    tmp = tempfile.mkdtemp(prefix="session-checkpoint-")
+    env = _no_prompt_env({"GIT_INDEX_FILE": os.path.join(tmp, "index")})
+
+    def plumb(*args):
+        return sh(["git"] + list(args), cwd=w.repo, env=env)
+
+    try:
+        for args in (["read-tree", "HEAD"], ["update-index", "--add", "--"] + paths,
+                     ["write-tree"]):
+            rc, got, err = plumb(*args)
+            if rc != 0:
+                out["problems"].append("NOTHING WAS COMMITTED: `git %s` exited %d: %s"
+                                       % (" ".join(args), rc, err.strip()[:200]))
+                return out
+            tree = got.strip()      # only `write-tree`, the last of the three, prints one
+        rc, commit, err = plumb("commit-tree", tree, "-p", "HEAD",
+                                "-m", "checkpoint: %s %s" % (harness, stamp))
+        if rc != 0:
+            out["problems"].append(
+                "NOTHING WAS COMMITTED: `git commit-tree` exited %d: %s. (`commit-tree` needs a "
+                "committer identity like any commit; a clone with no `user.email` cannot make "
+                "one, and this program will not invent one.)" % (rc, err.strip()[:200]))
+            return out
+        out["commit"] = commit.strip()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    rc, _, err = w.git("update-ref", ref, out["commit"])
+    if rc != 0:
+        # The commit OBJECT exists — `commit-tree` made it and nothing unmakes an
+        # object. Saying `commit: null` here would be a second wrong fact on top
+        # of the first; what failed is the ref move, and that is what is named.
+        out["problems"].append("NOTHING WAS PUSHED: the commit %s was built but `git update-ref "
+                               "%s` exited %d: %s"
+                               % (out["commit"][:12], ref, rc, err.strip()[:200]))
+        out["ref"] = out["apply"] = None       # an apply command for a ref that was never made
+        return out
+
+    # FORCED, AND THE REASON IS MEASURED. A checkpoint commit is parented on HEAD,
+    # so the moment a landing moves HEAD the next checkpoint is not a descendant
+    # of the last one and a plain push is rejected non-fast-forward — measured on
+    # 2026-09-12 in a throwaway clone with a local bare remote: `! [rejected]
+    # checkpoint/probe -> checkpoint/probe (non-fast-forward)`. Unforced, a
+    # checkpoint would travel until the first landing and then silently stop,
+    # which is the defect this exists to cure wearing a costume. Forcing is safe
+    # HERE and nowhere else in this campaign: the ref is unprotected by the
+    # ruling, it is not `main`, the gate never reads it, and the name binds it to
+    # ONE harness on ONE machine — so the only thing it can overwrite is an older
+    # copy of this same hand's own three files. `main` is unreachable from this
+    # refspec: both sides are spelled in full and both are under refs/heads/
+    # checkpoint/.
+    rc, _, err = sh(["git", "push", "--force", "origin", "%s:%s" % (ref, ref)],
+                    cwd=w.repo, timeout=120, env=_no_prompt_env())
+    out["pushed"] = rc == 0
+    if rc != 0:
+        out["problems"].append(
+            "THE PUSH FAILED (exit %d): %s. This is NOT a refusal — the pause is recorded, the "
+            "three files are on the tree and ride the next landing, and the local ref %s stands "
+            "at %s. Push it by hand when the remote is reachable: git push --force origin %s"
+            % (rc, err.strip()[:300] or "no message", ref, out["commit"][:12], ref))
+    return out
+
+
+# NO PROMPT FROM THE TWO COMMANDS THAT REACH A REMOTE. `status` now fetches on every
+# run and `subprocess.run` inherits this process's stdin, so a clone whose credentials
+# are not cached would have `git` ASK FOR A USERNAME and `status` would sit there. An
+# instrument that stops to ask a question nobody is there to answer is worse than one
+# that fails and says so.
+#   * GIT_TERMINAL_PROMPT=0 — git refuses to ask on the terminal and says why.
+#   * GIT_ASKPASS and SSH_ASKPASS are REMOVED rather than pointed at a stub. A stub
+#     that ANSWERS (`echo`) hands the prompt's own text to the server as a username and
+#     spends a real failed authentication attempt; removed, git reaches the terminal
+#     rule above and contacts nothing.
+#   * GIT_SSH_COMMAND gets `BatchMode=yes` ONLY IF THE CALLER HAS NOT SET ONE, because a
+#     hand with its own ssh command means it. Without it, a passphrase-protected key
+#     prompts on the tty, which `sh`'s timeout bounds at 60 seconds but does not cure.
+# A credential HELPER, if one is configured, still answers and still works: none of this
+# touches the path that succeeds. Every failure here is REPORTED and is fatal to nothing.
+def _no_prompt_env(extra=None):
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    for k in ("GIT_ASKPASS", "SSH_ASKPASS", "SSH_ASKPASS_REQUIRE"):
+        env.pop(k, None)
+    env.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
+    if extra:
+        env.update(extra)
+    return env
+
+
+def fetch_checkpoints(w):
+    """Bring `refs/heads/checkpoint/*` from origin into
+    `refs/remotes/origin/checkpoint/*`. Returns (refs, why). A failure is REPORTED
+    and never fatal — a clone with no remote, no network, or no read access to
+    one is a fact about this machine, not a finding about the repository."""
+    if not w.is_git_repo:
+        return [], "%s is not a git repository, so no checkpoint ref can be read" % w.repo
+    rc, out, _ = w.git("remote")
+    if rc != 0 or "origin" not in out.split():
+        return [], ("this clone has no remote named `origin`, so there is no checkpoint to fetch "
+                    "(`git remote`)")
+    rc, _, err = sh(["git", "fetch", "--prune", "origin",
+                     "+%s*:refs/remotes/origin/checkpoint/*" % CHECKPOINT_PREFIX],
+                    cwd=w.repo, env=_no_prompt_env())
+    why = None
+    if rc != 0:
+        why = ("the checkpoint refs could NOT be fetched (`git fetch origin` exit %d: %s), so what "
+               "follows is whatever this clone already had. A checkpoint newer than anything named "
+               "here may exist on origin and this run cannot see it."
+               % (rc, err.strip()[:200] or "no message"))
+    rc, out, _ = w.git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/checkpoint/")
+    if rc != 0:
+        return [], why or "the checkpoint refs could not be listed"
+    return [r for r in out.split("\n") if r.strip()], why
+
+
+def _stamp_dt(stamp):
+    """An entry's own ISO-8601 header stamp as a datetime, or None when it will
+    not parse — which is reported as unknown and never guessed at. Offset-aware,
+    so two machines in two zones compare correctly."""
+    try:
+        return datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S%z")
+    except (ValueError, TypeError):
+        return None
+
+
+def checkpoint_view(w):
+    """(lines, payload) — every checkpoint ref on origin that carries a handoff
+    entry THIS TREE DOES NOT HAVE, printed whole, with the command that would
+    apply it. Read-only: it fetches into remote-tracking refs and writes nothing
+    in the working tree, and it applies nothing, ever.
+
+    THE TEST IS MEMBERSHIP, NOT THE CLOCK, and the first draft of this got it
+    wrong in the direction that goes quiet. The ruling says "warns when a newer
+    checkpoint exists", and the obvious reading — the checkpoint's newest entry
+    is later than the tree's newest entry — is wrong twice over:
+
+      * `resume` WRITES AN ENTRY OF ITS OWN, at the top of `cmd_resume`, before
+        this renders. So the tree's newest entry is the resume that is happening
+        right now, every checkpoint on earth is older than it, and the warning
+        never fires. Resuming a second time is worse: the warning would appear
+        once and then vanish while the checkpoint sat unapplied, and a staleness
+        that stops being disclosed is the failure `resume_log_view` was written
+        about — absence sends a hand looking, staleness sends it acting.
+      * TWO MACHINES' CLOCKS ARE NOT ONE CLOCK. A laptop minutes behind the one
+        that paused would rule the real checkpoint older than its own last line
+        and say nothing.
+
+    So the question asked is the one a resuming hand actually has: DOES THIS REF
+    CARRY AN ENTRY I HAVE NOT GOT. The headers are the log's own identifiers and
+    the log is append-only, so a header absent from this tree is work this tree
+    has never seen. The elapsed time is still MEASURED and printed beside it,
+    because "eight hours ago" is what tells a hand whether to care — it is
+    context, and it is not the test."""
+    refs, why = fetch_checkpoints(w)
+    log = read_log(w)
+    mine = set(e["header"] for e in log["entries"])
+    newest_mine = log["entries"][-1]["header"] if log["entries"] else None
+    payload = {"fetched": why is None, "why": why, "refs": [], "unseen": 0,
+               "newest_here": newest_mine}
+
+    for ref in refs:
+        short = ref.replace("refs/remotes/", "", 1)
+        row = {"ref": ref, "short": short, "header": None, "stamp": None, "type": None,
+               "harness": None, "body": None, "seen_here": None, "hours": None,
+               "apply": apply_command(w, short), "error": None}
+        rc, out, err = w.git("show", "%s:%s" % (ref, HANDOFF_LOG))
+        if rc != 0:
+            row["error"] = ("%s carries no readable %s (`git show` exit %d: %s)"
+                            % (short, HANDOFF_LOG, rc, err.strip()[:120]))
+            payload["refs"].append(row)
+            continue
+        entries = parse_log(out)
+        if not entries:
+            row["error"] = "%s carries %s with no '## ' entry in it" % (short, HANDOFF_LOG)
+            payload["refs"].append(row)
+            continue
+        e = entries[-1]
+        body = [e["header"]] + e["lines"]
+        while body and not body[-1].strip():
+            body.pop()
+        row.update({"header": e["header"], "stamp": e["stamp"], "type": e["type"],
+                    "harness": e["harness"], "body": "\n".join(body),
+                    "seen_here": e["header"] in mine, "hours": hours_since(e["stamp"])})
+        payload["refs"].append(row)
+
+    unseen = [r for r in payload["refs"] if r["seen_here"] is False]
+    payload["unseen"] = len(unseen)
+
+    lines = []
+    if why:
+        lines += _wrap("CHECKPOINTS: " + why, 74) + [""]
+    if not unseen:
+        return lines, payload
+
+    for r in unseen:
+        if r["hours"] is None:
+            when = ("its timestamp `%s` will not parse, so no elapsed time can be stated"
+                    % r["stamp"])
+        elif r["hours"] < 0:
+            when = ("its timestamp is %.1f hours in the FUTURE of this machine's clock"
+                    % -r["hours"])
+        else:
+            when = ("written %.1f hours ago%s"
+                    % (r["hours"], "" if r["hours"] < 48 else " (%.1f days)" % (r["hours"] / 24.0)))
+        lines += _wrap(
+            "A CHECKPOINT ON ORIGIN CARRIES A HANDOFF ENTRY THIS TREE HAS NEVER SEEN: `%s`, "
+            "%s. The newest entry here is `%s`. It is a copy of %s as one hand left them — it "
+            "is NOT canon, it carries no verdict, and nothing merges it. Read it, then decide."
+            % (r["short"], when, newest_mine or "NOTHING — this tree's log is empty",
+               " and ".join(checkpoint_paths(w))), 74)
+        lines.append("")
+        body = r["body"].split("\n")
+        if len(body) > LOG_ENTRY_MAX_LINES:
+            lines += body[:LOG_ENTRY_MAX_LINES]
+            lines.append("... %d MORE LINES WERE NOT PRINTED. Read it whole — the part that gets "
+                         "cut is the part nobody re-derives:" % (len(body) - LOG_ENTRY_MAX_LINES))
+            lines.append("    git show %s:%s" % (r["short"], HANDOFF_LOG))
+        else:
+            lines += body
+        lines.append("")
+        lines += _wrap("TO APPLY IT — and this program never does, because it OVERWRITES those "
+                       "files in your tree and that is a decision, not a step:", 74)
+        lines.append("    %s" % r["apply"])
+        lines.append("")
+    for r in payload["refs"]:
+        if r["error"]:
+            lines += _wrap("CHECKPOINT UNREADABLE: " + r["error"], 74)
+    return lines, payload
+
+
+
 def cmd_pause(w, args):
     tree_desc, tree_rows = _tree_line(w)
     gh = w.gh
@@ -2692,10 +3154,56 @@ def cmd_pause(w, args):
         state_msg = ("no state file at %s, so the in-flight declaration lives only in the log "
                      "above" % w.state["path"])
 
+    # THE CHECKPOINT — LAST, and after the state file, so the one commit carries
+    # the declaration this pause just wrote as well as the entry. Everything
+    # above is unchanged: the three files are on the working tree, dirty and
+    # declared, and `scripts/land.sh` stages them into the next landing exactly
+    # as it did before this block existed. `stamp` is read back off the header
+    # this run wrote rather than taken again from the clock, so the commit
+    # message and the entry can never name two different moments.
+    stamp = entry[1][3:].split("·")[0].strip()
+    cp = travel_checkpoint(w, h, text, stamp)
+
+    # ═════════════════════════════════════════════════════════════════════════
+    # THE REFUSAL IS ONE BRANCH, ABOVE BOTH RENDERERS, AND NO PATH BELOW IT EVER
+    # EMITS THE ENTRY. This block sat INSIDE the prose renderer, and `--json`
+    # returned above it printing `"entry": text` — so a pause the guard had just
+    # reddened for person-data withheld the value from a terminal and handed it
+    # straight to every machine caller, in the one field a caller logs. A code
+    # door drove it in a clone: exit 1, `screened ["phone"]`, and the value
+    # present once in stdout. The prose fix was written and the JSON path was
+    # left with the defect, which is the shape this file already records — a
+    # cure's blast radius is the section, not the hunk, and a write reachable
+    # from one branch of two is how the last one happened.
+    #
+    # `cp` is safe to print: `travel_checkpoint` returns KIND LABELS and a
+    # message naming them, never the value. `entry` is null and says why in its
+    # own field, so a caller reading the payload is told the text was withheld
+    # rather than left to guess at a null.
+    if cp["refusal"]:
+        if args.json:
+            print(json.dumps({"recorded": wrote, "log": log, "entry": None,
+                              "entry_withheld": "the person-data guard reds this entry; the "
+                                                "text is NOT emitted on any path. Read it at "
+                                                "`log`, on disk.",
+                              "kind": kind, "asserted_no_open_pr": asserted_no_pr,
+                              "state": state_msg, "error": err, "checkpoint": cp}, indent=2))
+            return 1
+        if err:
+            print("PARTIAL: %s" % err)
+        print("PAUSED — appended to %s" % log)
+        for i, line in enumerate(_wrap(cp["refusal"], 72)):
+            print("REFUSE: %s" % line if i == 0 else "        %s" % line)
+        print("")
+        print("  READ AND EDIT IT THERE, not here — the entry this run wrote, from its own")
+        print("  header to the end of the file, which is the shape `resume` already prints:")
+        print("    sed -n '/%s/,$p' %s" % (stamp.replace("/", "\\/"), HANDOFF_LOG))
+        return 1
+
     if args.json:
         print(json.dumps({"recorded": wrote, "log": log, "entry": text, "kind": kind,
                           "asserted_no_open_pr": asserted_no_pr,
-                          "state": state_msg, "error": err}, indent=2))
+                          "state": state_msg, "error": err, "checkpoint": cp}, indent=2))
         return 0 if wrote else 2
     if err:
         print("PARTIAL: %s" % err)
@@ -2706,6 +3214,19 @@ def cmd_pause(w, args):
         for i, line in enumerate(_wrap("state: " + state_msg, 74)):
             print("  %s" % line if i == 0 else "         %s" % line)
     print("")
+    for prob in cp["problems"]:
+        for i, line in enumerate(_wrap(prob, 72)):
+            print("CHECKPOINT: %s" % line if i == 0 else "            %s" % line)
+    if cp["pushed"]:
+        for line in _wrap(
+                "CHECKPOINT PUSHED — %s at %s, carrying %s. It is NOT canon and carries no "
+                "verdict: nothing merges it, the gate never reads it, and `main` is still the "
+                "only thing that says what landed. A hand on another machine is warned about it "
+                "by `resume`, which applies nothing. Your own HEAD did not move, your index was "
+                "not touched, and those files are still dirty for the next landing to stage."
+                % (cp["ref"], cp["commit"][:12], " and ".join(cp["paths"])), 74):
+            print("  %s" % line)
+        print("")
     print("  WHAT THE NEXT HAND NEEDS, in one paste. `resume` PRINTS THE ENTRY ABOVE —")
     print("  it reads %s, it does not walk past it:" % HANDOFF_LOG)
     print("    cd %s" % w.repo)
@@ -2735,10 +3256,12 @@ def hours_since(stamp):
     """Hours from an entry's own ISO-8601 stamp to NOW, COMPUTED at the moment it
     is asked — never read off a filename, a header or a neighbouring entry.
     Returns None when the stamp will not parse, which is reported as unknown and
-    is never guessed to be recent."""
-    try:
-        then = datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S%z")
-    except (ValueError, TypeError):
+    is never guessed to be recent.
+
+    The parse itself is `_stamp_dt`'s, so the staleness line and the checkpoint
+    reader read a stamp the same way. Two readers of one format is one drift."""
+    then = _stamp_dt(stamp)
+    if then is None:
         return None
     return (datetime.datetime.now(datetime.timezone.utc) - then).total_seconds() / 3600.0
 
@@ -2886,9 +3409,13 @@ def cmd_resume(w, args):
 
     if args.json:
         adapter = w.harness_adapter(h)
+        # THE PROSE PATH GETS THIS THROUGH `cmd_status` BELOW, which returns
+        # before it on this branch. Rendered once on either path, never twice.
+        _, cp_payload = checkpoint_view(w)
         print(json.dumps({"harness": h, "adapter": adapter,
                           "handoff_log": log_payload,
                           "handoff_log_entry": written,
+                          "checkpoints": cp_payload,
                           "hold": THREE_SENTENCES}, indent=2, default=str))
         # NOT an exit code. A clone that cannot be written to is not a fact about
         # the repository's health, and reddening on it would be finding 5 in a
@@ -3006,7 +3533,8 @@ def build_parser():
             ("verify", cmd_verify, "every check; 0 clean, 1 drift, 2 broken instrument"),
             ("doctor", cmd_doctor, "what this machine and harness can and cannot do"),
             ("docket", cmd_docket, "the ordered work list with each item's status"),
-            ("pause", cmd_pause, "record a handoff into session/HANDOFF_LOG.md"),
+            ("pause", cmd_pause, "record a handoff into session/HANDOFF_LOG.md and push it "
+                                 "to a checkpoint ref"),
             ("resume", cmd_resume, "orientation for the harness you are in")):
         sp = sub.add_parser(name, help=helptext)
         sp.set_defaults(fn=fn)
@@ -3042,6 +3570,47 @@ def build_parser():
                                  "only when `gh` cannot answer; the log records it as YOUR "
                                  "assertion, never as a measurement, and a measurement that "
                                  "contradicts it refuses the pause")
+            # PRE-WRAPPED. RawDescriptionHelpFormatter is the only formatter that
+            # keeps the indented ref line below on a line of its own, and it wraps
+            # nothing at all — so each paragraph is wrapped here at 76 by this file's
+            # own `_wrap`, and the indented line is passed through untouched. An
+            # unwrapped 700-character paragraph in the help text of a program whose
+            # whole subject is what the next hand reads would be the one place this
+            # file did not do what it tells everyone else to do.
+            sp.epilog = "\n\n".join(
+                para if para.startswith("    ") else "\n".join(_wrap(para, 76))
+                for para in (
+                    "THE CHECKPOINT (founder ruling 6 of 2026-09-12). After the three files "
+                    "are written, `pause` runs the REPOSITORY'S OWN person-data guard "
+                    "(packages/spine/pii.py, the same register the repo-wide source scan "
+                    "reads) over the entry it just wrote, and REFUSES — exit 1, nothing "
+                    "committed, nothing pushed, the files left on disk — if it finds any. "
+                    "Clean, it commits those three files with git plumbing against a "
+                    "TEMPORARY index, so this branch's HEAD does not move, its index is not "
+                    "touched and the files stay dirty for the next landing to stage; then it "
+                    "force-pushes that one commit to",
+
+                    "    " + CHECKPOINT_PREFIX + "<harness>-<machine>",
+
+                    "on origin — the --harness value and this machine's short hostname, both "
+                    "lower-cased with every other run of characters collapsed to '-'. ONE REF "
+                    "PER HARNESS PER MACHINE, so two machines never race on one name; two "
+                    "sessions of one harness on one machine share a ref deliberately, because "
+                    "they share the tree it copies. The push is forced because a checkpoint is "
+                    "parented on HEAD and would be refused non-fast-forward after any landing; "
+                    "the ref is unprotected by the ruling and can overwrite nothing but this "
+                    "hand's own older copy.",
+
+                    "A CHECKPOINT REF IS NOT CANON AND CARRIES NO VERDICT. Nothing merges it, "
+                    "the gate never reads it, and `main` remains the only thing that says what "
+                    "landed. `status` and `resume` fetch these refs and WARN when one carries a "
+                    "handoff entry this tree has never seen, printing it whole with the "
+                    "`git checkout` that would apply it. They never apply it: that overwrites "
+                    "three files in your tree, and that is a decision. A failed push, and a "
+                    "guard that cannot be loaded, are REPORTED and are not refusals — the pause "
+                    "itself stands and rides the next landing exactly as it did before this ref "
+                    "existed."))
+            sp.formatter_class = argparse.RawDescriptionHelpFormatter
     return p
 
 
