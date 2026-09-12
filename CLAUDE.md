@@ -32,23 +32,9 @@ admitted this one merge, and a later edit to either half still needs his word.
 - **The `SessionStart` hook `.claude/hooks/libration-initiate.sh` will demand the
   full Libration initiation.** That is a cold-arrival ritual. A campaign resume
   does `START_HERE.md` instead — and verifies the pins anyway.
-- **gstack lives at `~/.claude/skills/gstack`** (the global path; use
-  `~/.claude/skills/gstack/...` for its files). Test it before any work:
-  `test -d ~/.claude/skills/gstack/bin && echo "GSTACK_OK" || echo "GSTACK_MISSING"`.
-  After install, `/qa`, `/ship`, `/review`, `/investigate` and `/browse` are
-  available — **use `/browse` for all web browsing.**
 - Your adapter is `session/harness/claude-code.md`.
 
 ## END HARNESS BLOCK
-
-> **Resuming an autonomous run rather than initiating?** Read
-> `~/Work/Libration Docs/1_Truth/CONTINUITY_CHARTER.md` §I — the
-> sixty-second re-entry — then `fix_plan.md`, which is the restore
-> point. The charter carries the halt inventory, the continuity layers,
-> the per-turn liturgy (**a turn never ends without either the next
-> firing armed or an explicit recorded stop**), ROUTE-DON'T-HALT, the
-> DONE definition, and the cost discipline. The constitution and the
-> pinned contract outrank it; it outranks nothing.
 
 **The campaign's door is `START_HERE.md`**, at this repository's root. Read it
 before you form any plan: it points at the state instrument, at
@@ -63,6 +49,19 @@ Copilot CLI, which reads BOTH halves and expands `@` from either — so it canno
 live in one file's harness block without breaking the second. In a harness that
 does not honour it, it is inert text: one line, misleading nobody. And it is a
 convenience, never a substitute — read `START_HERE.md` yourself.)*
+
+> **The vault is ENRICHMENT, never a prerequisite.** If
+> `~/Work/Libration Docs/1_Truth/CONTINUITY_CHARTER.md` is reachable on this
+> machine, a run resuming rather than initiating gains its §I — the
+> sixty-second re-entry — which carries the halt inventory, the continuity
+> layers, the per-turn liturgy (**a turn never ends without either the next
+> firing armed or an explicit recorded stop**), ROUTE-DON'T-HALT, the DONE
+> definition, and the cost discipline. **Nothing in this repository depends on
+> it.** The vault is never copied, hashed or quoted into this tree
+> (`crucible/BOOK_0_MANIFEST.md` §3), so this is a pointer and stays one: a
+> machine that cannot reach it is not blocked and is missing no law. Read
+> `fix_plan.md` either way — it is the restore point. The constitution and the
+> pinned contract outrank the charter; it outranks nothing.
 
 **The constitution binds first.** Load `3_Engineering.md` (this repo's
 traveling copy; §0 — the Card — FIRST) before any work; verify the pins
@@ -252,29 +251,6 @@ THE LAWS, where no byte claim covers it: this section's own heading read
 "this file's evolved form" and now names `AGENTS.md`.) D-051 said "this
 file" of `AGENTS.md`; since 2026-09-05 both halves of the mirrored
 pair carry it.)*
-
-## gstack (REQUIRED — global install)
-
-**gstack is required for all AI-assisted work in this repo**, which is in
-team-required mode. Before ANY work, verify it is installed. If it is missing:
-STOP, do not proceed, and tell the user:
-
-> gstack is required for all AI-assisted work in this repo.
-> Install it:
-> ```bash
-> git clone --depth 1 https://github.com/garrytan/gstack.git ~/.claude/skills/gstack
-> cd ~/.claude/skills/gstack && ./setup --team
-> ```
-> Then restart your AI coding tool.
-
-Do not skip skills, ignore gstack errors, or work around missing gstack.
-
-**Where it lives, how to test for it, and whether your tool loads its skills at
-all are harness facts, not shared law** — they are in your harness block above
-if your tool has one, and in `session/harness/<yours>.md`, which every surveyed
-harness has. The install path in the command the user is given is Claude Code's;
-another tool reads its own mirror. **Never depend on a skill your own adapter
-does not say is loaded.**
 
 ---
 
