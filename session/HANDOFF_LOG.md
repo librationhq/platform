@@ -897,3 +897,58 @@ you are writing a plan, and a plan does not go in this file.
   and the dated banner this landing inserts at the top of `## Now` quotes it whole and
   says what is true after 2026-09-12. No line number is cited anywhere here, deliberately
   — inserting that banner moves every line beneath it.
+
+---
+
+## 2026-09-12T22:31:12+0530 · claude-code · landing
+
+- **commit** `5cfa88f` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at 5cfa88f when this landing opened`
+- **what was done** The founder's eighteen rulings of 2026-09-12 enter the repository as
+  `exchange/RULINGS_2026-09-12.md`, each with the question he was asked, the option text
+  he selected, and his own words verbatim where he answered in them rather than by
+  selection. Three forks that the verification campaign's readiness report named, and
+  that no ledger carried against `START_HERE.md`'s own rule, become F-012 (which door a
+  machine without the vault opens first), F-013 (whether the repository depends on
+  gstack) and F-014 (whether report-only is a mechanism or a covenant), each with its
+  ruling beneath it. `session/STATE.toml` marks docket item 0 done, removes the
+  founder_open row that item answered, and annotates ambiguities A1 and A2 with his
+  rulings 10 and 11.
+- **what this entry corrects** Docket item 0 is done and the instrument said otherwise
+  until this landing, because the stamp's own commit could carry no paperwork: act 1 of
+  `--verify` refuses any path but the two stamp files moving after the tip. The stamp ran
+  at `08dd625`, landed as pull request 163 and merged as `5cfa88f`, and `bash
+  crucible/boot.sh --verify` at that merged main printed, whole:
+  ```
+  [1/5] THE TIP
+  · 1101 tracked files at the tip are on disk, byte for byte (the two stamp files aside)
+  · tip 08dd6252b91221e1bf3d869c32a9caad0a805a5d
+  · HEAD 5cfa88f8b79460b1c842352a7872f02fb854bf58 — descends from the tip; nothing bound moved; clean
+  [2/5] WHOLENESS
+  · skipped — §2 marks it not yet written / regenerating, and it is absent: crucible/BOOK_I_NORTH_STAR.md
+  · skipped — §2 marks it not yet written / regenerating, and it is absent: crucible/BOOK_III_WHAT_WAS_BUILT.md
+  · 52/52 bound files verified — hash and size, both directions
+  VERIFIED — the tree is the frozen record at 08dd6252b91221e1bf3d869c32a9caad0a805a5d
+  ```
+  Its earlier attempt at `eb40ec9` went red on a fixture that assumed the real boot
+  script unstamped; nothing of that attempt was committed, its freeze output was
+  discarded, and the cure landed as pull request 159. Two faults in the stamp's own land
+  message were caught by its door and are recorded here because they were the
+  accountable hand's: the message carried the wrong co-author, and the hand's own
+  templating had substituted the new tip into a verbatim quotation of the question the
+  founder answered, which would have quoted him approving a tree that did not exist when
+  he spoke. Both were cured in the template rather than the rendering.
+- **what is next** This landing moves a bound path, so from its merge `--verify` refuses
+  with BOUND PATHS MOVED until the re-freeze the docket names before the crucible pass
+  opens. That is what ruling 1 of 2026-09-03 calls a rehearsal. Then, in the order he
+  ruled on 2026-09-12: one restraint landing carrying ruling 13's declared basis and
+  ruling 16's deterministic checker, since both touch the same files; then docket item 1,
+  F-010 (A), the first product arc, with the heartbeat instrument riding along. The
+  consolidation of ruling 8 becomes a read-only inventory he rules on, executed as arcs
+  when it blocks something rather than as a sweep before the work. Every judgment
+  behind this landing
+  and the four before it is in the campaign directory: `build/loaders/doors/` for
+  pull request 156, `build/freeze-test-cure/doors/` for 159,
+  `build/pause-travels/doors/` for 162, `build/stamp/doors/` for 163, and
+  `build/rulings/doors/` for this one.

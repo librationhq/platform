@@ -8,7 +8,7 @@ recommendation (first + second) with its why and a confidence. **The founder
 decides every fork; this pass decides none.** Rulings are recorded beneath the
 fork, dated, and are final.*
 
-**Open forks: 0 · Ruled: 11 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states; 2026-09-02 — F-007 (A), F-008 (A), F-009 (A), F-010 (A), F-011 (A), rulings final)**
+**Open forks: 0 · Ruled: 14 (2026-07-20 — the lock session; rulings final, F-005 provisional-pending-counsel as its own text states; 2026-09-02 — F-007 (A), F-008 (A), F-009 (A), F-010 (A), F-011 (A), rulings final; 2026-09-12 — F-012 (A), F-013 (his own words), F-014 (A), rulings final)**
 
 ---
 
@@ -593,3 +593,111 @@ none exists, withholds the row as `endpoint_suppressed`/`no_endpoint` with
 the mint's own seal; the row's frozen address stays the record of what was
 minted; the last-inch task opens for a named human. Chosen as the first
 recommendation, with (B) as the second.
+
+## F-012 · Which door comes first on a machine without the vault? — RULED 2026-09-12 — opened 2026-09-10 (the verification campaign's readiness report, `evidence/verify/READINESS.md`; not ledgered until 2026-09-12, against `START_HERE.md`'s own rule that a collision with a ruling is written here with two recommendations)
+
+**The fork, as it stood when it was opened.** Every line cited below is cited at
+`eb40ec9`, the commit this fork was written against; the rulings recorded beneath it
+have since changed several of them, and a reader should expect that.
+`START_HERE.md` put the instrument first: run `tools/session.py
+status`, read the last hand's note, then the doctrine. The shared body of
+`CLAUDE.md` and `AGENTS.md` — the files a harness loads by itself — puts a vault
+file first for anyone resuming (`~/Work/Libration Docs/1_Truth/CONTINUITY_CHARTER.md`
+§I), and the vault is unreachable from every machine but the founder's. The
+`SessionStart` hook already degrades correctly (FULL with the vault, TRAVELING
+with the repository's own `1_Vision.md` and `3_Engineering.md`), so the
+initiation travels; the prose pointer does not. `AGENTS.md` is sealed, so the
+edit is the founder's.
+
+**Options.**
+- **(A) `START_HERE.md` first in the shared body.** The vault pointer becomes
+  enrichment when the vault is reachable, never a prerequisite. Buys: one door
+  that reads the same on a cloud runner, a new machine and the founder's;
+  what E4.1 of the constitution asks of a repository ("a fresh repo needs
+  nothing else to start working lawfully"). Costs: one sealed-file edit under
+  his word.
+- **(B) Vault first, labelled founder's machine only**, with `START_HERE.md`
+  named as the door everywhere else. Buys: no change of emphasis for him.
+  Costs: two doors, and a first instruction most readers cannot follow.
+- **(C) The hook as the only door**, `START_HERE.md` retired. Costs: loses the
+  instrument-first design and the harness-neutral entry.
+- Not an option: an in-repository excerpt of the charter — the manifest's §3
+  says the vault is never copied, hashed or quoted into this repository.
+
+**Recommendation.** First: **(A)**. Second: **(B)**. Confidence: high — the
+hook already embodies (A)'s rule; only the prose lagged.
+
+**Ruling (2026-09-12, the founder, final).** **(A)** — *"START_HERE first."*
+Recorded in `exchange/RULINGS_2026-09-12.md` ruling 2.
+
+## F-013 · Does the repository depend on gstack? — RULED 2026-09-12 — opened 2026-09-10 (`READINESS.md`; P5 of the verification matrix, FAIL)
+
+**The fork, as it stood when it was opened.** Every line cited below is cited at
+`eb40ec9`; gstack left the repository entirely in the landing this fork's ruling
+produced, so none of these lines exists on `main` today and `grep -c -i gstack` over
+the loaders, the hooks and the adapters reads zero. At `eb40ec9` the shared body of
+`CLAUDE.md` (`:256`) and `AGENTS.md` (`:259`)
+said gstack was required for all AI-assisted work in this repository and to stop
+without it, keyed to a path inside the harness's own configuration directory;
+`AGENTS.md:36` names a second such path under Codex, which its cold boots
+tripped on. The campaign's law at `exchange/THE_HANDOFF.md:1558` forbids
+depending on any such path: *"The repository is the memory."* gstack has no
+registry row, which E5.7 requires of a dependency. The repository's own hook
+denies only the Skill tool, in Claude Code only. The founder's standing rule
+for his own harness required gstack in team mode for Libration repositories.
+
+**Options.**
+- **(A) Scope it to where it is true** — the requirement moves into the Claude
+  Code harness block, the Codex text drops it, the hook stays, a registry row
+  pins its commit. Buys: the team rule where it can be obeyed; the shared law
+  true; P5 passes without weakening anything. Costs: narrows the standing
+  rule's wording to Claude Code sessions.
+- **(B) Vendor a pinned copy** inside the repository. Buys: the dependency is
+  on the repository. Costs: a foreign tool in canon that most harnesses cannot
+  run.
+- **(C) Amend the law** to exempt accelerators. Costs: weakens a promise so
+  that it passes — the one cure the founder's own instruction forbids.
+
+**Recommendation.** First: **(A)**. Second: **(B)**. Confidence: high on the
+law, moderate on the standing rule, which is his.
+
+**Ruling (2026-09-12, the founder, final, in his own words).** *"Currently I am
+the only person. There is no team. It is me and my AI agents, (which is you-
+Claude Code, Codex, and Cursor). So no need for GStack team. And the
+architecture remains Harness and IDE agnostic."* Read by the hand, not
+objected to, as: gstack leaves the repository entirely — the hook, its
+settings row, the section in both loaders and the harness-block mention —
+and the law stands unamended. Recorded in `exchange/RULINGS_2026-09-12.md`
+ruling 3.
+
+## F-014 · Is report-only a mechanism or a covenant? — RULED 2026-09-12 — opened 2026-09-10 (`READINESS.md`; the enforcement door's verdict "fork, not bug")
+
+**The fork, as it stood when it was opened.** Every line cited below is cited at
+`eb40ec9`. Ruling 5 of 2026-09-05 and its amendment of 2026-09-08 made the
+door identity's approving review the substitute for the founder's presence:
+a landing merges only under that review, enforced by branch protection. Nothing
+checks the claim behind it: the instrument deliberately does not decide the
+role, `scripts/land.sh` has no role check in 451 lines, and §4.7's seven facts
+carry no role fact. A session that is report-only by the rule's own test can
+edit canon locally and open a pull request that says nothing about its basis.
+
+**Options.**
+- **(A) Make the claim checkable.** Every landing's log entry and message
+  declares its basis — the founder's live word by date, or unattended under
+  the door; `land.sh` refuses to open a gate without a declaration; §4.7 gains
+  an eighth fact, and the records door verifies a claim of his word against an
+  artifact only he can make: his own review or comment on the pull request, or
+  a dated ruling file. Buys: Gate 2 of the constitution — the power to land
+  unattended carries its restraint; "when in doubt you are report-only"
+  becomes something a door can refuse. Costs: one landing, sequenced after the
+  door's own binding because it edits the judge.
+- **(B) Covenant, stated plainly** in §0.1: protection plus the door's review
+  is the only enforcement, and the declared role is unverified. Buys: honesty
+  at no cost. Costs: the claim stays unverified.
+- **(C) Infer the role from the harness.** Rejected by the record's own
+  design: the amendment of 2026-09-08 would then have needed a code edit.
+
+**Recommendation.** First: **(A)**. Second: **(B)**. Confidence: high.
+
+**Ruling (2026-09-12, the founder, final).** **(A)** — *"Make the claim
+checkable."* Recorded in `exchange/RULINGS_2026-09-12.md` ruling 4.

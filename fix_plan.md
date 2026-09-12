@@ -16,6 +16,37 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-12 · THE FOUNDER'S EIGHTEEN RULINGS OF 2026-09-12 ENTER THE
+> RECORD, AND THE STAMP IS DONE.** `exchange/RULINGS_2026-09-12.md` is added:
+> eighteen rulings, each with the question put to him, the option text he
+> selected, and his own words verbatim where he answered in them. Three forks
+> the readiness report named and no ledger carried become F-012, F-013 and
+> F-014 in `FORKS.md`, each with its ruling. `session/STATE.toml` marks docket
+> item 0 done, removes the founder_open row it answered, and annotates the two
+> docket ambiguities as he ruled them. Nine of the eighteen are already acted
+> on or are the next thing built; here is each, with where it stands: the
+> required approving review on `main` is retired to zero and the AI door
+> becomes a reader rather than a gate, its verdict evidence and no longer a
+> veto (ruling 12; the protection objects before and after are kept in the
+> campaign directory); a landing's authority becomes a declared basis rather
+> than the door's approval (ruling 13, unbuilt, next); a banner states what
+> changed and points at the reports instead of narrating its own history
+> (ruling 14); `START_HERE.md` is the first instruction and gstack has left
+> the repository (rulings 2 and 3, landed as #156); a pause travels on its own
+> checkpoint ref (ruling 6, landed as #162); a deterministic checker joins CI
+> and the AI read stays advisory (ruling 16, unbuilt, next); the two commits
+> that existed only on one machine are archived on origin (ruling 17, done);
+> and a door report lands only when it adjudicates something (ruling 18). THE
+> STAMP, docket item 0, is done: the freeze ran at `08dd625`, its two files
+> landed as #163 and merged as `5cfa88f`, and `bash crucible/boot.sh --verify`
+> at that merged main printed `VERIFIED — the tree is the frozen record at
+> 08dd6252b91221e1bf3d869c32a9caad0a805a5d`, its run pasted whole in this
+> landing's log entry. This is a rehearsal by ruling 1 of 2026-09-03: the tip
+> is re-frozen before the crucible pass opens, and this landing moves a bound
+> path, so `--verify` refuses from its merge until then. The judgments that
+> produced all of it are in the campaign directory under `build/*/doors/`; the
+> log entry names the five landings whose doors they are.
+
 > **⟢ 2026-09-12 · THE PAUSE TRAVELS: IT REACHES A CHECKPOINT REF ON ORIGIN,
 > AND THE OTHER MACHINE IS TOLD.** 2 tracked files are rewritten
 > (`tools/session.py`, `packages/spine/tests/test_session_tool.py`; staged
