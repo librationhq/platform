@@ -16,6 +16,50 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-12 · THE FREEZE WITNESS BUILDS ITS FIXTURES FROM AN UNSTAMPED
+> COPY OF `crucible/boot.sh`, SO THE STAMP CAN LAND.**
+> `packages/spine/tests/test_crucible_boot.py` copies the REAL
+> `crucible/boot.sh` into every throwaway repository it drives, and
+> `test_an_unstamped_boot_refuses_NOT_STAMPED` — defined at `:454`, asserting
+> at `:458` — reads that copy's `CRUCIBLE_TIP=` line as the pre-freeze
+> placeholder. Once `bash crucible/boot.sh --freeze` writes the real sha into
+> that line, the copy carries a commit no throwaway has, and the witness reads
+> `TIP UNKNOWN` where it asks for `NOT STAMPED`. **WHERE EACH FIGURE WAS
+> MEASURED, SEPARATELY.** *The RED:* on the founder's checkout, on `main` at
+> `eb40ec9`, **with the freeze's two files written into the working tree and
+> not committed** — the state the stamp's gate ran in:
+> `land-capture-stamp.RED-attempt1.txt` records `2 dirty path(s)` staged,
+> `crucible/boot.sh` and `crucible/BOOK_0_MANIFEST.md`, index tree
+> `24a0c7cd…`, a tree belonging to no commit, and `FAILED (failures=1)` of
+> `Ran 1174 tests` in the `spine-statespec` shard with no other failure in
+> that capture. **A clone of clean `main` at `eb40ec9`, uncured, PASSES that
+> test** — driven here, `OK` — so no figure about the RED may be attributed to
+> clean `main`. *The diff:* `+29 −3` in one file against `main` at the base
+> the window pins. *The census:* `def test_` is **unchanged, delta 0** — `grep
+> -c '    def test_'` reads **38** in the file before and 38 in the file
+> after. **THE CURE** is in the witness and nowhere else: `Scratch` now writes
+> the real file's bytes with its ONE `CRUCIBLE_TIP=` line put back to
+> `<40-char sha, written at freeze>`, so a fixture is a repository BEFORE its
+> freeze whatever the real file carries, and the module refuses to import at
+> all if that line is not found exactly once — a witness that cannot build its
+> fixture FAILS, as the three-tool check above it already does. **That test's
+> meaning changes and the change is deliberate**: it read "the REAL file is
+> unstamped", which the founder's stamp makes false; it now reads "the
+> FIXTURE's copy is unstamped", and asserts the placeholder in the copy before
+> driving the refusal, so it is a live witness on a stamped tree and an
+> unstamped one alike. **No assertion weakened and no test skipped.**
+> `crucible/boot.sh` is not touched, `crucible/BOOK_0_MANIFEST.md` is not
+> touched, and the stamp's design is not touched — the stamp commit may still
+> carry ONLY those two files, which is exactly why this lands BEFORE it and
+> the freeze re-runs at the new tip. **DRIVEN, and here is what each tree
+> actually was**: the stamp gate's own state reproduced — `main` at `eb40ec9`
+> with the freeze's two files written and uncommitted — uncured `failures=1`
+> on the same assertion and the same sentence, **cured 38 tests OK**; a clone
+> of `main` at `eb40ec9`, never frozen, cured — **38 tests OK**; a clone of
+> `eb40ec9` frozen at ITS OWN HEAD with the two stamp files committed THERE,
+> so its tip is its own stamp commit and not `eb40ec9` — uncured `failures=1`,
+> **cured 38 tests OK**. This landing's own parent is `6bcfb75`.
+
 > **⟢ 2026-09-12 · gstack LEAVES THE REPOSITORY, AND `START_HERE.md` BECOMES
 > THE FIRST INSTRUCTION.** His two rulings of 2026-09-12. **R2, the boot
 > path:** in the shared body of `CLAUDE.md` and `AGENTS.md` the
