@@ -16,6 +16,196 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-12 · THE PAUSE TRAVELS: IT REACHES A CHECKPOINT REF ON ORIGIN,
+> AND THE OTHER MACHINE IS TOLD.** 2 tracked files are rewritten
+> (`tools/session.py`, `packages/spine/tests/test_session_tool.py`; staged
+> bytes `tools/session.py` `899d5c6562b5001d`,
+> `packages/spine/tests/test_session_tool.py` `cc3339f1e71df8c0` — digests of
+> the staged files in the campaign's build directory, which is where they are
+> taken and is not a fact about `main` at all; the diff below is measured in a
+> CLEAN CLONE at the base the window pins, with those bytes applied),
+> `session/HANDOFF_LOG.md` gains one appended entry and this banner is
+> INSERTED at the top of `fix_plan.md`'s `## Now`, above every banner already
+> there — **4 paths in all.** In the rewritten files, by `git diff --numstat
+> -- tools/session.py packages/spine/tests/test_session_tool.py` against that
+> base: **`tools/session.py` +559 −10,
+> `packages/spine/tests/test_session_tool.py` +464 −0 — +1023 −10 in all**,
+> across 14 hunks (13 and 1). An earlier draft of this line said **915**
+> added. That figure was `git diff … | grep -c '^+[^+]'`, which counts an
+> added line only if it has a first character — it cannot see an added BLANK
+> line. Two things were wrong with it and both are stated here rather than
+> swapped out: the grep is the wrong measure, and the 915 was taken before
+> this package's last correction, so it is not even that grep's answer on the
+> shipped bytes. On the shipped bytes that grep returns **922**, and `git diff
+> … | grep -c '^+$'` returns **101** added blank lines — 51 in
+> `tools/session.py` and 50 in `packages/spine/tests/test_session_tool.py` —
+> and 922 + 101 = 1023, which is the numstat. The numstat is the measure the
+> landing itself uses. **Every one of the 10 removed lines is a line rewritten
+> in place** — 1 sentence of the exit-code paragraph, 3 of `sh` (its
+> signature, its docstring's last line, its `subprocess.run` call), 4 of
+> `hours_since` (its docstring's last line and the three-line parse that moved
+> into `_stamp_dt`), 1 line of `pause --json`'s dict, and 1 subcommand help
+> string: 1+3+4+1+1 = 10. `packages/spine/tests/test_session_tool.py` goes
+> from 156 to 178 witnesses. No sealed path is touched: the package is 2
+> files, and neither is one of the 12 entries of `tools/session.py`'s own
+> `SEALED`.
+>
+> **WHAT WAS MEASURED, AND BY WHOM.** `evidence/verify/MATRIX.md` P21 — the
+> handoff log *"is the one artefact that survives a change of harness"* —
+> reads **PASS same machine / FAILS across machines**, and its capture is
+> `evidence/verify/artifacts/continuity-pause-does-not-travel.txt`: after a
+> faithful `pause --kind landing --in-flight …`, `origin/main` carried **9**
+> handoff entries and `[in_flight] status = "none"` while the working tree
+> carried **11** and `status = "landing"`. The door that measured it put up
+> three options and refused to choose between them, in the sentence this
+> landing exists because of: *"The pause deliberately does not commit, for a
+> stated reason (the ten-minute gate). Committing a pause is a founder-shaped
+> decision about the gate, not a maker's cleanup"*
+> (`evidence/verify/DOOR-continuity.md` §9.3). The founder ruled it on
+> 2026-09-12, ruling 6, and this is the option he selected, in his words:
+> *"pause commits the three checkpoint files to an unprotected checkpoint
+> branch and pushes it; resume fetches those refs and warns when a newer
+> checkpoint exists; the next landing folds it into main as today; the
+> person-data guard runs on the entry first. Canon and the gate untouched."*
+>
+> **THE PAUSE IS STILL CHEAP, AND THAT IS THE WHOLE DESIGN.** It writes the
+> same three files on the working tree and leaves them dirty, so
+> `scripts/land.sh` stages them into the next landing exactly as it does today
+> — that line is `scripts/land.sh:247`, which stages every dirty path no
+> `FOUNDER_HELD` entry declares. It does not cut a branch, it does not move
+> `HEAD`, and it does not touch the index: the commit is built with plumbing
+> against a **temporary index** (`GIT_INDEX_FILE` → `read-tree HEAD` →
+> `update-index --add` the three paths → `write-tree` → `commit-tree … -p
+> HEAD`), so the working-tree copy of each file travels and the branch you are
+> on is untouched. `git commit`, `git add`, `git checkout` and `git stash`
+> appear nowhere in that sequence, by design: every one of them writes the
+> real index. The ten-minute gate the design comment above `HANDOFF_LOG` names
+> is not spent, and the pause that made the comment true still makes it true.
+>
+> **ONE REF PER HARNESS PER MACHINE —
+> `refs/heads/checkpoint/<harness>-<machine>`.** The `--harness` value and
+> this machine's short hostname, each lower-cased with every other run of
+> characters collapsed to `-`, which is an alphabet `git check-ref-format`
+> accepts and which cannot spell `..`, `@{`, a leading dot or an empty
+> component. Two machines therefore never race on one name; two sessions of
+> one harness on one machine share a ref deliberately, because they share the
+> working tree the checkpoint copies. **The push is forced, and the reason is
+> measured, not assumed:** a checkpoint commit is parented on `HEAD`, so the
+> first landing that moves `HEAD` makes the next checkpoint a non-descendant
+> and a plain push is rejected — driven in a throwaway clone against a local
+> bare remote on 2026-09-12, `! [rejected] checkpoint/probe ->
+> checkpoint/probe (non-fast-forward)`. Unforced, a checkpoint would travel
+> until the first landing and then stop silently, which is the cured defect in
+> a costume. Forcing is safe **here and nowhere else in this campaign**: the
+> ref is unprotected by the ruling, both halves of the refspec are spelled in
+> full under `refs/heads/checkpoint/`, and the name binds the ref to one
+> hand's own older copy of its own three files.
+>
+> **A CHECKPOINT REF IS NOT CANON AND IT CARRIES NO VERDICT.** Nothing merges
+> it. The gate never reads it. No door ever read it. `main` remains the only
+> thing that says what landed, and `scripts/land.sh`, branch protection and
+> every door are untouched by this landing. The instrument says so in its own
+> text — in `pause --help`, in the line `pause` prints when it pushes, and in
+> the warning `status` and `resume` print when they see one — because a reader
+> who takes a checkpoint ref for a landing has been told something this
+> campaign spent a long line of landings making true.
+>
+> **THE OTHER MACHINE IS WARNED, AND NOTHING IS APPLIED FOR IT.** `status` and
+> `resume` fetch `refs/heads/checkpoint/*` into
+> `refs/remotes/origin/checkpoint/*` and, when a ref carries a handoff entry
+> this tree has never seen, print it **whole** with the exact command that
+> would apply it — `git checkout <ref> -- fix_plan.md session/HANDOFF_LOG.md
+> session/STATE.toml`. They never run it: applying overwrites three files in
+> the reader's tree, and a decision taken by an instrument at a moment nobody
+> is watching is what this program exists to remove. **The test is membership,
+> not the clock, and the first draft of it was wrong twice over.** `resume`
+> writes an entry of its own before this renders, so the resuming tree's
+> newest entry is always the resume happening right now; a clock comparison
+> would go silent on every checkpoint on earth, and on a second resume the
+> warning would appear once and then vanish while the checkpoint sat unapplied
+> — which is the failure `resume`'s own staleness disclosure was written
+> about, since absence sends a hand looking and staleness sends it acting. Two
+> machines' clocks are also not one clock. So the question asked is the one a
+> resuming hand actually has: *does this ref carry an entry I have not got.*
+> The elapsed time is still measured and printed beside it, as context and
+> never as the test.
+>
+> **THE PERSON-DATA GUARD RUNS ON THE ENTRY FIRST, AND IT IS THE REPOSITORY'S
+> OWN.** Not a copy and not a regex of the instrument's:
+> `packages/spine/pii.py` is loaded by path from the tree being measured — the
+> single definition the repo-wide source scan (`test_fictional_register.py`)
+> and the pipeline's runtime precondition (`assert_no_person_data`) both read,
+> whose own header says *"one regex changed is changed for both."* A pause is
+> free prose written by a hand in a hurry, and this landing is the first thing
+> in this campaign that takes such prose **off the machine** with no gate in
+> between. If the guard reds the entry, `pause` exits 1, commits nothing,
+> pushes nothing, and **does not echo the entry back** — that echo is how the
+> refused value would otherwise reach stdout, a terminal, a `nohup` capture or
+> a gate log, and it was found by the witness that asserts the value appears
+> nowhere in the output. The refusal names the KINDS and never the value. The
+> entry stays on disk because the log is append-only — *"a log you may edit is
+> a log you may not trust"* — and the refusal says to edit it by hand,
+> printing the `sed` that reads it from its own header. **If the guard cannot
+> be loaded at all, nothing is committed and nothing is pushed either, and
+> that is REPORTED rather than refused:** a missing tool must never read as a
+> clean answer, and unscreened text is not pushed on an unknown, but the pause
+> itself is unchanged from the day before this ref existed. A failed push is
+> the same shape — reported, loudly, with the local ref standing and the
+> command to push it by hand.
+>
+> **WHAT THE WITNESSES PROVE, AND WHAT ONE OF THEM DOES NOT.** 22 new
+> witnesses, driven **in a clone of `main` at the base carrying the package's
+> `test_session_tool.py` and `main`'s own `tools/session.py` unchanged** — not
+> on `main`, which carries none of these 22 cases and where they therefore
+> cannot be run at all: **21 of the 22 turn red there**. The one that does not
+> is `test_it_applies_nothing_by_itself`, which is vacuously green in that
+> same clone because `main`'s tool prints no warning to not-apply — it is a
+> guard on the new behaviour, not a witness to it, and it is named here rather
+> than counted among the 21. Two of the 22 exist because they **failed
+> first**: `pause` echoed the refused entry to stdout four lines above a
+> sentence promising it would not, and loading the guard wrote
+> `packages/spine/__pycache__/pii.cpython-314.pyc` into the repository being
+> screened and refused the very next pause by name — `.gitignore` hides that
+> artefact in this repository and would have hidden the defect with it. The
+> end-to-end proof is `build/pause-travels/prove-pause-travels.sh`, whose
+> capture stands beside it: two clones of one bare remote in a temp directory,
+> clone A pauses, clone B resumes and is warned, B applies it by hand and is
+> then told nothing, and a planted person-shaped run refuses the pause while
+> `origin`'s checkpoint ref does not move. Nothing in it reaches the network.
+>
+> **THE DATED CORRECTION THIS BANNER CARRIES.** Under `fix_plan.md`'s banner
+> of **2026-09-05** — *THE CAMPAIGN BECOMES HARNESS-AGNOSTIC* — stands this
+> sentence, quoted whole and verbatim: *“**Across machines a resume is exact
+> only as of the last landing:** a pause writes into the working tree and is
+> deliberately not committed on its own, because every commit here goes
+> through a ten-minute gate and a pause that requires a landing is a pause
+> nobody takes — so it rides the next landing.”* **That was true when it was
+> written and it is not true after this landing, as of 2026-09-12.** A pause
+> still writes into the working tree and still commits nothing ON THE BRANCH
+> YOU ARE ON, and it still rides the next landing; what is new is that the
+> same three files also reach a checkpoint ref on `origin` in the same act, so
+> a resume on another machine is warned about a pause it has never seen and is
+> handed the one command that applies it. **No landed line is removed to say
+> so** — that sentence stands exactly where it is, under its own dated banner,
+> and this dated banner above it is the correction. That is how this campaign
+> corrects an append-only document, and it is why nothing here cites a line
+> number: inserting this banner moves every line beneath it, so a line number
+> written today is wrong by the time it is read.
+>
+> **WHAT THIS DOES NOT CLAIM.** The guard's subject is **the new entry**,
+> which is the new text; the other two files carry what the tree already held,
+> under the repo-wide source scan that reads this same register on every gate
+> run. Two sessions of one harness on one machine share a ref by design and
+> the later one wins — that is right when they share a tree and is not a claim
+> about anything else. Nothing here changes `verify`, deliberately: a
+> checkpoint newer than the tree is a perfectly healthy state, `verify` is
+> INVARIANTS ONLY — *"things that must hold of any healthy tree at any
+> commit"* — and a row that reddened because the campaign made progress is the
+> shape `captures()` one screen above it refuses to take. No claim is made
+> about GitHub's behaviour under branch protection for a `checkpoint/*` ref on
+> the real remote: every push and fetch proved here was proved against a local
+> bare repository, and the first real push is the first measurement of that.
+
 > **⟢ 2026-09-12 · gstack LEAVES THE REPOSITORY, AND `START_HERE.md` BECOMES
 > THE FIRST INSTRUCTION.** His two rulings of 2026-09-12. **R2, the boot
 > path:** in the shared body of `CLAUDE.md` and `AGENTS.md` the
