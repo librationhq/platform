@@ -840,3 +840,54 @@ you are writing a plan, and a plan does not go in this file.
   commit and not `eb40ec9`, where it goes from the same one failure uncured to 38 tests OK
   cured. The real repository was never frozen to prove this and the founder's checkout was
   never written to.
+
+---
+
+## 2026-09-12T18:17:11+0530 · claude-code · landing
+
+- **commit** `1990365` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at 1990365 when this landing opened`
+- **what was done** P21's cure, under the founder's ruling 6 of 2026-09-12 and the
+  option he selected of the three the continuity door put up: `pause` now screens the
+  entry it just wrote with THE REPOSITORY'S OWN person-data guard
+  (`packages/spine/pii.py`, loaded by path — the one definition the repo-wide source scan
+  and the runtime prompt guard both read), and then commits the three checkpoint files —
+  `fix_plan.md`, `session/HANDOFF_LOG.md`, `session/STATE.toml` — to
+  `refs/heads/checkpoint/<harness>-<machine>` and pushes that ref. `status` and `resume`
+  fetch those refs and warn, by name and whole up to the instrument's own 60-line cap,
+  when one carries a handoff entry this
+  tree has never seen, printing the exact `git checkout` that would apply it and never
+  running it. The pause stays CHEAP and the working tree is untouched by the commit: it
+  is built with plumbing against a temporary index, so HEAD does not move, nothing is
+  staged, and the three files stay dirty for `scripts/land.sh` to fold into the next
+  landing exactly as today. The push is forced because a checkpoint is parented on HEAD
+  and a plain push is rejected non-fast-forward after any landing; both halves of the
+  refspec are spelled in full under `refs/heads/checkpoint/`, so `main` is unreachable
+  from it. A checkpoint ref is NOT canon and carries no verdict: nothing merges it, the
+  gate never reads it, and the instrument says so in its own help, in the line `pause`
+  prints when it pushes, and in the warning the other machine reads.
+- **what this entry corrects** Nothing landed before this is reverted and no landed line
+  is edited: every one of the 10 removed lines in `tools/session.py` is a line rewritten
+  in place. The gap this closes is the one `evidence/verify/MATRIX.md` P21 measured and
+  `evidence/verify/artifacts/continuity-pause-does-not-travel.txt` captured — after a
+  faithful pause, `origin/main` carried 9 handoff entries and `[in_flight]
+  status = "none"` while the working tree carried 11 and `status = "landing"`. Two
+  defects were found by driving this landing's own witnesses and are cured in it:
+  `pause` echoed a refused entry to stdout four lines above a sentence promising it would
+  not, and loading the guard wrote a `__pycache__` artefact into the repository being
+  screened and refused the very next pause by name — `.gitignore` hides that artefact
+  here and would have hidden the defect with it.
+- **what is next** The instrument's behaviour on a real remote is unmeasured: every push
+  and fetch proved here was proved against a local bare repository in a temp directory,
+  and the first push to GitHub is the first measurement of how branch protection treats a
+  `checkpoint/*` ref. `verify` is deliberately unchanged — a checkpoint newer than the
+  tree is a healthy state and `verify` is invariants only — so nothing reddens because a
+  checkpoint exists. `exchange/THE_HANDOFF.md` §10 is not rewritten by this landing: no
+  sentence of §2, §4 or §10 becomes false. The one landed sentence this landing does
+  falsify is the one opening *"Across machines a resume is exact only as of the last
+  landing:"* under `fix_plan.md`'s banner of 2026-09-05, and it is corrected the way this
+  campaign corrects an append-only document: that sentence stands untouched where it is,
+  and the dated banner this landing inserts at the top of `## Now` quotes it whole and
+  says what is true after 2026-09-12. No line number is cited anywhere here, deliberately
+  — inserting that banner moves every line beneath it.
