@@ -58,7 +58,7 @@ INVOKED_AS="$0 $*"
 # Written by `--freeze`, and by nothing else.  A literal here, never an
 # argument: the tip is a FACT about the frozen record, not a knob the boot
 # may be pointed at.  Anything but a 40-char sha means: not stamped.
-CRUCIBLE_TIP="<40-char sha, written at freeze>"
+CRUCIBLE_TIP="08dd6252b91221e1bf3d869c32a9caad0a805a5d"
 
 # The founder's named engine (D-087).  Also a literal, for the same reason.
 ENGINE="gpt-5.6-sol"
