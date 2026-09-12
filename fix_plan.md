@@ -16,6 +16,59 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-12 · gstack LEAVES THE REPOSITORY, AND `START_HERE.md` BECOMES
+> THE FIRST INSTRUCTION.** His two rulings of 2026-09-12. **R2, the boot
+> path:** in the shared body of `CLAUDE.md` and `AGENTS.md` the
+> `START_HERE.md` paragraph and its `@`-include now stand first, directly
+> under the harness fence, and the vault pointer follows them as enrichment
+> that says so in its own text — *"never a prerequisite"*, *"Nothing in this
+> repository depends on it"*, *"a machine that cannot reach it is not blocked
+> and is missing no law"* — because the vault is never copied, hashed or
+> quoted into this tree (`crucible/BOOK_0_MANIFEST.md` §3), so the pointer
+> stays a pointer. **R3, his words:** *"Currently I am the only person. There
+> is no team. It is me and my AI agents, (which is you- Claude Code, Codex,
+> and Cursor). So no need for GStack team. And the architecture remains
+> Harness and IDE agnostic."* 5 paths change and 2 more are this landing's own
+> paperwork, 7 in all. `git diff --numstat` on the applied tree: `CLAUDE.md`
+> +13/-37, `AGENTS.md` +13/-38, `START_HERE.md` +25/-0,
+> `.claude/settings.json` +0/-11, `.claude/hooks/check-gstack.sh` +0/-20
+> (deleted whole); then `fix_plan.md`, where this banner is **inserted** at
+> the top of `## Now` and the write is a single insertion that cannot remove a
+> line — the window's read-back prints the removed count, and
+> `session/HANDOFF_LOG.md`, to which one entry is **appended**. **WHAT THE
+> COUNT IS, AND WHAT IT IS NOT.** `git grep -c -i gstack eb40ec9` sums to
+> **140** matching lines in **32** files. Four of the five hold **27** of them
+> and lose all 27 — `START_HERE.md` carried none. The **113** that stay are
+> **111** in the record (`evals/records`, `session/HANDOFF_LOG.md`,
+> `fix_plan.md`, `DECISIONS.md`, `evidence/**`), **1** in the constitution
+> (`3_Engineering.md:171`) and **1** in the campaign contract
+> (`CAMPAIGN_CONTRACT.md:164`); 111+1+1+27 = 140, and the split sums to the
+> total. **None of the three is edited, and none is a judgment call.** The
+> record is not rewritten. The constitution is amended only by his process.
+> The contract is hash-pinned — `CONTRACT_SHA256` at `evals/check_pins.py:22`,
+> asserted at `:274` — and agent-unwritable for the campaign's duration by its
+> own line 4, so editing it would redden `check_pins` inside this commit; its
+> one mention is the parenthetical *"(gstack carries no /goal skill — this
+> ledger discipline IS the goal machinery.)"*, which names a tool without
+> depending on one and is **flagged to him rather than fixed here**. The law
+> at `exchange/THE_HANDOFF.md:1558-1560` — *"Nothing in this campaign may
+> depend on a path inside a harness's own configuration directory."* — stands
+> unamended, and this landing is what makes it true rather than merely
+> asserted: `evidence/verify/MATRIX.md:60` records that law as **FAIL**
+> against the two door files, on exactly the lines removed here.
+> **`.gitignore` IS NOT TOUCHED, and the reason is mechanical:** it carries no
+> gstack line at all (`grep -c -i gstack .gitignore` → 0), and it is a
+> drift-guarded EXECUTABLE block of the constitution
+> (`3_Engineering.md:1486-1500`, compared byte-for-byte by
+> `evals/run_evals.py:232-259`), so an edit there would be a constitutional
+> amendment and not a cleanup. Driven on the clone with the package applied,
+> `SPINE_TEST_WORKER=1018`: `python3 tools/mirror_check.py` → *"mirror_check:
+> 10 of 10 pass (1 clean pass, 8 falsifications, 1 missing file)"*; `python3
+> -m unittest packages.spine.tests.test_door_files` → *"Ran 9 tests ... OK"*;
+> `python3 evals/check_pins.py` → vision, contract, floors and the §22 seal (5
+> blocks) all intact, exit 0; the drift guard green on all 5 materialized
+> files including `.gitignore`.
+
 > **⟢ 2026-09-12 · THE MAKER REPORTS OF THE LANDINGS THAT BUILT THIS CAMPAIGN
 > ENTER THE RECORD, AND NO LANDED LINE IS EDITED BY ANY OF THEM.** 6 files are
 > added — **6** into `evidence/makers/` — and **no landed line is edited by

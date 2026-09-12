@@ -730,3 +730,57 @@ you are writing a plan, and a plan does not go in this file.
   there; this entry states the rule without them, so nothing here goes stale as those
   reports grow. Each needs a row in the shared provenance before the landing that
   carries it will run.
+
+---
+
+## 2026-09-12T13:41:44+0530 · claude-code · landing
+
+- **commit** `eb40ec9` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at eb40ec9 when this landing opened`
+- **what was done** The founder's two rulings of 2026-09-12 land together because they are
+  one question — what a hand must have before it can work here. **R2, the boot path.** In
+  the shared body of `CLAUDE.md` and `AGENTS.md`, the `START_HERE.md` paragraph and its
+  `@START_HERE.md` include now stand first, directly under the harness fence, and the
+  vault pointer follows them. The include stays exactly where the pair's own parenthetical
+  says it must — in the shared body, because two surveyed harnesses honour it and one of
+  them reads only one half. The pointer's text is rewritten to say what it now is:
+  enrichment that applies only when `~/Work/Libration Docs/1_Truth/CONTINUITY_CHARTER.md`
+  is reachable on this machine, never a prerequisite, and depended on by nothing in this
+  repository. It stays a pointer because `crucible/BOOK_0_MANIFEST.md` §3 says the vault
+  is never copied, never hashed into this repo and never quoted. **R3, gstack.** His
+  words: *"Currently I am the only person. There is no team. It is me and my AI agents,
+  (which is you- Claude Code, Codex, and Cursor). So no need for GStack team. And the
+  architecture remains Harness and IDE agnostic."* So gstack leaves the repository: the
+  shared `## gstack (REQUIRED — global install)` section, the Claude Code harness bullet,
+  the Codex harness bullet, the hook `.claude/hooks/check-gstack.sh` and its `PreToolUse`
+  row in `.claude/settings.json`. The `SessionStart` initiation hook is untouched and is
+  now the only hook the file declares. In the same package `START_HERE.md` gains one
+  section, *On a new machine*, carrying the clone-and-resume pair, the fact that `resume`
+  writes a log entry where `status` does not, what TRAVELING mode is in the initiation
+  hook's own words, and what a machine needs to run the GATE as opposed to merely
+  orienting — each requirement cited to the file and line that imposes it.
+- **what this entry corrects** Nothing landed before this is reverted. What it closes is a
+  recorded collision rather than a new opinion: `evidence/verify/MATRIX.md:60` carries the
+  campaign's own law P5 — `exchange/THE_HANDOFF.md:1558-1560`, *"Nothing in this campaign
+  may depend on a path inside a harness's own configuration directory"* — as **FAIL**,
+  against the two door files, on exactly the lines this landing removes. The law itself is
+  not amended; it did not need to be. The two harness bullets are removed whole rather
+  than to the line numbers the brief named, because in both files the bullet runs one line
+  past that range and stopping there would strand a continuation line in the harness
+  block. `.gitignore` is not touched and could not have been: it carries no gstack line,
+  and it is a drift-guarded EXECUTABLE block of the constitution, compared byte-for-byte
+  on every gate run. The record, the constitution and the hash-pinned campaign contract
+  keep their gstack mentions untouched.
+- **what is next** One mention outside the record is left standing and is his to rule, not
+  the maker's: `CAMPAIGN_CONTRACT.md:164`, the parenthetical *"(gstack carries no /goal
+  skill — this ledger discipline IS the goal machinery.)"*. It names a tool rather than
+  depending on one, so it creates no preflight and breaks no law with gstack gone; and the
+  file is hash-pinned by `CONTRACT_SHA256` in `evals/check_pins.py` and declares itself
+  agent-unwritable for the campaign's duration, so editing it is a founder-written
+  amendment and would redden the pin inside this very commit. It is raised here so the
+  sentence is not lost, and changed nowhere. What this landing does not prove: it was
+  driven in Claude Code only. Codex and Cursor read the same shared body and the same
+  `START_HERE.md`, and the mirror instrument proves the two halves agree, but no run in
+  either harness was made against this tree, and the pair's agreement is not a claim that
+  either says anything true.

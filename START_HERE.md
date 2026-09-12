@@ -56,6 +56,31 @@ Quote those, not us.
    loaded before you arrived, the one command for it, what it cannot do, what this
    campaign uses instead, and where the state is.
 
+## On a new machine
+
+```bash
+git clone https://github.com/librationhq/platform.git && cd platform
+python3 tools/session.py resume --harness claude-code   # or codex, or cursor
+```
+
+Two commands orient any of the three harnesses — no vault, nothing global.
+`resume` **appends an entry to `session/HANDOFF_LOG.md`**; use it when you are
+taking the work. `status` (step 1) measures the same tree and writes nothing.
+
+No vault means **TRAVELING mode** — the `SessionStart` hook's own words: *"vault
+unreachable, the law travels with this repo"*. Read `./1_Vision.md`, then
+`./3_Engineering.md` (§0, the Card, first), then its GOAL-DIGEST block — *"a
+complete lawful basis for the work; what is held close does not travel and is
+not needed"* (`.claude/hooks/libration-initiate.sh`).
+
+**Orienting needs none of this; the GATE does.** `scripts/land.sh` needs `gh` on
+PATH (`:337`), runs `npm --prefix web test` and `npm run build` (`:373-374` —
+node), then `python3 evals/run_evals.py` (`:375`). `db-apply` drives real
+PostgreSQL over Docker; a daemon-down machine reads an honest RED
+(`evals/run_evals.py:68-71`). CI installs Python 3.12
+(`.github/workflows/ai-code-gates.yml:53`); `land.sh` prints the one it actually
+ran (`:436`) — not the same oracle.
+
 ## The three laws, held from the first minute
 
 1. **Nothing checks itself, and maker ≠ checker is absolute.** Every artifact is
