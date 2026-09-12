@@ -101,7 +101,7 @@ branch = ""
 # section 1.4 (PROGRAM_2026-09-02.md as amended by his rulings of 2026-09-03 —
 # 9, 11, 15, 18, 21, 22, 23, 26 move or add items). The number in each title is
 # HIS. status: ready | in-progress | blocked | waiting-on-founder | done.
-# EVERY ITEM IS UNSTARTED; nothing is in-progress because nothing is. Each row was
+# Item 0 is done (2026-09-12); every other item is unstarted, and nothing is in-progress because nothing is. Each row was
 # re-tested against the repository on 2026-09-05, not taken from the document.
 # --------------------------------------------------------------------------
 
@@ -109,9 +109,9 @@ branch = ""
 id = "stamp"
 title = "0 · THE STAMP — the next act, and it is his"
 what = "On his word the loop runs `bash crucible/boot.sh --freeze` at main, lands the two files it writes (boot.sh's CRUCIBLE_TIP and BOOK_0_MANIFEST.md's section 4 block) as their own commit, and --verify at the merged main must print VERIFIED. This stamp is a REHEARSAL; the tip is re-frozen before the crucible pass opens. DO NOT RUN --freeze WITHOUT HIS WORD."
-status = "waiting-on-founder"
-waits_on = "his word to run the freeze"
-ruling = "2026-09-03 ruling 2 (on his word the loop runs it and lands it) and ruling 1 (stamp now as a rehearsal); satisfies 2026-09-02 ruling 18. Ruling 30 put the freeze remainder ahead of it, and that has landed."
+status = "done"
+waits_on = ""
+ruling = "2026-09-03 ruling 2 (on his word the loop runs it and lands it) and ruling 1 (stamp now as a rehearsal); satisfies 2026-09-02 ruling 18. Ruling 30 put the freeze remainder ahead of it, and that has landed. DONE 2026-09-12 on his word, 2026-09-12 ruling 1: the freeze ran at main, the two files landed as their own commit, --verify printed VERIFIED at the merged main; the record is in session/HANDOFF_LOG.md and exchange/RULINGS_2026-09-12.md. A rehearsal: the tip is re-frozen before the crucible pass opens."
 
 [[docket]]
 id = "f010a"
@@ -237,6 +237,8 @@ pointers = ["exchange/SEATING_DRAFTS_2026-09-02.md"]
 # THE HAND THAT TOOK THAT RULING, still say it waits on his seating act, which
 # "gates items 14 and 16". Both are in the record. The conservative reading is
 # stored ("when in doubt, stop and ask"). A FORK FOR HIM, not a fix by a hand.
+# RULED 2026-09-12 (ruling 10): it waits on his seating act; sections 1.4 and 1.5
+# stand; item 16 stays blocked behind it.
 
 [[docket]]
 id = "presence-organs"
@@ -250,6 +252,7 @@ pointers = ["exchange/AUTONOMY_BY_PRESENCE_2026-09-03.md", "exchange/LETTER_FORK
 # console lane. THE_HANDOFF section 1.4 places it at 15, BEFORE the console lane
 # at 16. Section 1.4's order is preserved because it is the founder's order as the
 # primary source records it. Ask him which stands before dispatching either.
+# RULED 2026-09-12 (ruling 11): before 16, as section 1.4 places it.
 
 [[docket]]
 id = "console-lane"
@@ -314,10 +317,6 @@ paid_fires_spent = 0
 # section 1.5, plus one residue the rulings carry that 1.5 does not list.
 # NOTHING HERE BLOCKS THE DOCKET except where a docket item says so.
 # --------------------------------------------------------------------------
-[[founder_open]]
-id = "stamp-word"
-what = "The word to run the freeze. This is docket item 0 and it is the next act."
-ruling = "2026-09-03 ruling 2; 2026-09-02 ruling 18"
 [[founder_open]]
 id = "d1-forks"
 what = "Two forks from D1: name the co-keeper NOW, or fix the covenant's snap-back trigger to a seat rather than a moment; and seat one outside human with a standing read of the audit trail before Gate A."
