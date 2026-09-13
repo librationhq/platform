@@ -45,12 +45,19 @@
 # 2026-08-14; §3 below refuses one structurally, because a pattern cannot
 # appear in the residue set and therefore can never satisfy the equality.
 #
-# THE ORDER IS THE LAW. Derive → stage → BIND → NAME THE BRANCH → verify →
-# BIND again → commit → push → open the pull request → STOP.
+# THE ORDER IS THE LAW. READ THE DECLARED BASIS → derive → stage → BIND →
+# NAME THE BRANCH → verify → BIND again → commit → push → open the pull
+# request → STOP.
+# THE BASIS IS READ FIRST, BEFORE A SINGLE PATH IS STAGED, and that position is
+# not cosmetic: §0a needs nothing but the message file, and when it sat after
+# §2 a refusal left the whole staging set IN THE INDEX. Measured on a tree
+# carrying ` M f.txt` and `?? g.txt`, a refusal there returned them as `M ` and
+# `A ` — a refusal that mutates the tree it refuses. Hoisted, it leaves the
+# index exactly as it found it.
 # The first binding runs BEFORE verification, so a run whose staging is
 # narrower than its tree spends zero seconds pretending to prove something.
-# The branch is NAMED there too, and every refusal its name can earn is spent
-# in the same zero seconds — a landing that cannot end must not run a gate.
+# The branch is NAMED there too, and every refusal it can earn is spent in the
+# same zero seconds — a landing that cannot end must not run a gate.
 # And the binding is a POST-CONDITION ON THE INDEX, not a restatement of the
 # derivation: it holds no matter how staging was narrowed — by a hand list, a
 # bad parse, a decoy, a concurrent writer. That independence is the office's
@@ -150,6 +157,13 @@
 #   untracked directory is `crucible/`, not its members. A refusal prints
 #   git's own spelling so it can be copied verbatim.
 #
+#   THE MESSAGE MUST DECLARE ITS BASIS. Its last paragraph carries
+#   `Landing-Basis:` — `founder <YYYY-MM-DD> · …` or `unattended · …` —
+#   contiguous with the session and attribution trailers, no blank line
+#   between them. §0a refuses without one, before anything is staged. This is what replaced the door's
+#   approving review when the founder retired it (rulings 12 and 13 of
+#   2026-09-12).
+#
 #   THE BRANCH NAME IS DERIVED FROM THE MESSAGE, never typed. Measured over
 #   this repo's last 40 subjects: 40 distinct slugs at a 60-character cap,
 #   zero collisions. A typed name is one more thing a hand can get wrong in
@@ -220,6 +234,94 @@ contains() {
   for item in "$@"; do [ "$item" = "$needle" ] && return 0; done
   return 1
 }
+
+# ── 0a · THE DECLARED BASIS — the first refusal, before anything is read ─────
+#
+# The founder retired the door's veto on 2026-09-12 (ruling 12): the required
+# approving review on `main` went from 1 to 0, and a landing stopped merging on
+# an identity's APPROVE. Ruling 13 named what replaces it — *"A landing merges
+# when the suite is green, a checker that did not build it has signed, and the
+# landing declares its basis in its own commit."* This is the third of those
+# three, and it is refused HERE, in the same zero seconds as the branch name,
+# because a landing that cannot end must not run a gate.
+#
+# IT IS A GIT TRAILER, AND THAT IS THE WHOLE DESIGN DECISION. `git
+# interpret-trailers --parse` is the parser every checker downstream uses, and
+# it reads ONLY the message's LAST PARAGRAPH. Measured on the five commits
+# landed before this control changed, that parser returned exactly ONE trailer
+# on each — `Co-authored-by:` — because `Claude-Session:` sat above a blank
+# line and fell outside git's trailer block, while `exchange/THE_HANDOFF.md`
+# §4.9 claimed two. A declaration git cannot parse is not machine-checkable, so
+# the declaration, the session and the attribution go in one unbroken final
+# paragraph or this refuses.
+#
+# TWO BASES AND NO OTHERS. `founder <YYYY-MM-DD>` is his live word with the date
+# he gave it. `unattended` is the hand acting alone under ruling 19 of
+# 2026-09-13 — a green oracle, a checker that did not build it signed, and this
+# declaration. A third word is not a basis; it is a sentence, and this control
+# does not read sentences.
+# BUILTINS ONLY BELOW — no grep, no sed, no head. This runs before the `gh`
+# precondition, and the witness drives that step on a PATH carrying exactly the
+# tools reached before it; adding an external here would make the control's
+# dependency set bigger than the thing testing it knows about. `git` is the one
+# program used, and it is already used forty lines above.
+#
+# `|| PARSED=""` IS LOAD-BEARING. Under `set -e` a command substitution that
+# exits non-zero kills the script where it stands — silently, with no refusal
+# text at all. The first draft of this block piped through `grep`, and a message
+# with no declaration exited 1 from grep and took the whole run down with no
+# message: the witness read an EMPTY stderr, which is how the defect was found.
+PARSED=""
+PARSED="$(git interpret-trailers --parse < "$MSGFILE" 2>/dev/null)" || PARSED=""
+DECL=""
+while IFS= read -r _line; do
+  case "$_line" in
+    [Ll]anding-[Bb]asis:*)
+      DECL="${_line#*:}"
+      # Trim leading blanks without `sed`: strip one space or tab at a time.
+      while [ "${DECL# }" != "$DECL" ] || [ "${DECL#	}" != "$DECL" ]; do
+        DECL="${DECL# }"; DECL="${DECL#	}"
+      done
+      break ;;
+  esac
+done <<< "$PARSED"
+say ""
+[ -n "$DECL" ] || die \
+"land: ✗ REFUSED — the message declares no basis.
+
+     Every landing declares whose word it acts under, in its own commit, as a
+     GIT TRAILER — a key in the message's LAST PARAGRAPH, with no blank line
+     between it and the trailers beneath it:
+
+       Landing-Basis: founder <YYYY-MM-DD> · <what he said, and where>
+       Claude-Session: https://claude.ai/code/session_...
+       Co-Authored-By: <the hand>
+
+     or, for a landing the hand makes alone under ruling 19 of 2026-09-13:
+
+       Landing-Basis: unattended · green oracle; <checker> signed; <what>
+
+     \`git interpret-trailers --parse\` on this message returned:
+${PARSED:-       (nothing — the message has no trailer block at all)}
+
+     A key above a BLANK LINE is not in git's trailer block and is not parsed,
+     however much it looks like one. That is the shape every commit in this
+     repository had before this control asked: the parser returned exactly one
+     trailer on each of them."
+case "$DECL" in
+  founder\ [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*) : ;;
+  unattended|unattended\ *) : ;;
+  *) die \
+"land: ✗ REFUSED — the declared basis is not one this control can read:
+
+       Landing-Basis: $DECL
+
+     It must begin \`founder <YYYY-MM-DD>\` — his live word, with the date he
+     gave it — or \`unattended\`. Free text may follow either. The date is not
+     decoration: a records door verifies a claim of his word against his own
+     review, comment or dated ruling, and it cannot do that without one." ;;
+esac
+say "-- 0a · basis declared: $DECL"
 
 # ── 0 · the held list: NAMES, never a pattern ────────────────────────────────
 HELD=()
@@ -370,6 +472,22 @@ if [ -n "${LAND_VERIFY:-}" ]; then
   printf '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n'
   sh -c "$LAND_VERIFY" || die "land: ✗ RED — verification failed. Nothing committed."
 else
+  # A FRESH CLONE COULD NOT GATE AT ALL UNTIL THIS LINE EXISTED. Measured on a
+  # clone of this repository with no `web/node_modules`: `npm --prefix web test`
+  # exits 127, `sh: vitest: command not found`, and the gate died before the
+  # oracle ever ran. `web/package-lock.json` is tracked, so `ci` — not
+  # `install` — is the command: it installs the LOCKED set and fails rather
+  # than silently resolving a newer one.
+  #
+  # UNCONDITIONAL, not `[ -d web/node_modules ] ||`, and the reason is this
+  # file's own subject. A warm `node_modules` that has drifted from the
+  # lockfile makes the thing verified and the thing committed two different
+  # states — the 2026-08-14 shape arriving through a dependency instead of
+  # through a staging filter. It costs one install against a gate this repo has
+  # measured at 9–32 minutes.
+  npm --prefix web ci || die "land: ✗ RED — \`npm --prefix web ci\` failed; the web
+     dependencies are not installed, so nothing below this line was verified.
+     Nothing committed."
   npm --prefix web test  || die "land: ✗ RED — web tests failed. Nothing committed."
   npm --prefix web run build || die "land: ✗ RED — web build failed. Nothing committed."
   python3 evals/run_evals.py  || die "land: ✗ RED — the oracle failed. Nothing committed."

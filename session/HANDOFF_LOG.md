@@ -952,3 +952,109 @@ you are writing a plan, and a plan does not go in this file.
   pull request 156, `build/freeze-test-cure/doors/` for 159,
   `build/pause-travels/doors/` for 162, `build/stamp/doors/` for 163, and
   `build/rulings/doors/` for this one.
+
+---
+
+## 2026-09-13T05:47:54+0530 · claude-code · landing
+
+- **commit** `0358020` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at 0358020 when this landing opened`
+- **what was done** The founder's ruling 13 of 2026-09-12 built, with ruling 16 riding
+  it. A landing's authority is now a DECLARED BASIS carried in its own commit as a git
+  trailer — `Landing-Basis: founder <YYYY-MM-DD> · …` for his live word with its date,
+  `Landing-Basis: unattended · …` for the hand alone under his ruling 19 of 2026-09-13 —
+  and `scripts/land.sh` gains §0a, its FIRST refusal: it reads the declaration before a
+  path is staged, before the tree is derived and before a second of gate is spent. That
+  position is measured, not assumed — a code door and the coordinator both read the
+  earlier one, which sat after the staging step, and driving it showed a refusal there
+  returned a tree of ` M f.txt` / `?? g.txt` as `M ` / `A `, mutating the index it was
+  refusing. Hoisted, `git diff --cached --name-only` after a refusal prints nothing. THE DECLARATION IS A GIT TRAILER BECAUSE THAT IS THE THING A
+  CHECKER CAN READ, and the measurement that decided it is this: `git log -1 --format=%B
+  <sha> | git interpret-trailers --parse` returned exactly ONE trailer on each of the
+  five commits landed before this one — `0358020`, `5cfa88f`, `08dd625`, `1990365`,
+  `6bcfb75` — namely `Co-authored-by:`, because `Claude-Session:` sat above a blank line
+  and therefore outside git's trailer block, which is the message's last paragraph and
+  nothing else. `exchange/THE_HANDOFF.md` §4.9 said a commit ends with "the two
+  trailers"; git could see one. The same command on the commit `land.sh` now makes
+  returns three. `evals/check_landing.py` is added as ruling 16's deterministic half: no
+  model, no credential, no network, five checks — no sealed path touched, the append-only
+  files really append-only, the required trailers present as git parses them, every
+  `<sha256>  <path>` an added text claims matching the file it names, and the
+  repository's own person-data guard clean over the added lines. It attributes added
+  lines to files by asking git one path at a time rather than reading a path out of the
+  diff's own text — a code door defeated an earlier version with a content line
+  beginning `++ b/evidence/…`, which renders as a diff header and re-attributed every
+  line after it to the one prefix the exemption is scoped to; that attack now refuses
+  and names the real file. Its sealed check asks each commit for its own basis rather
+  than pooling the values that happen to exist, so the sentence it prints is true of the
+  range whenever it is printed. Every `git diff` it takes carries `--no-renames`: rename
+  detection is on by default and reports a moved file under its NEW name only, so before
+  that flag `git mv` of `AGENTS.md`, `.gitignore`, `Dockerfile` and `evals/run_evals.py`
+  each exited 0 printing `✓ none of the 12 sealed paths touched` — an affirmative
+  clearance for the act the check exists to refuse, while a pure `git rm` was caught.
+  After it, all four moves exit 1 naming the sealed path. THE LIMIT: that closes the
+  checker's hole and nothing else — `evals/check_pins.py` exits 0 on a moved file, and
+  SEVEN of the twelve sealed paths carry no content hash at all, only the five §22 blocks
+  do, so for those seven the declared basis and this check are the whole mechanism. It reads the sealed set
+  from `tools/session.py`'s `SEALED`, the guard from `packages/spine/pii.py`, and the
+  single exemption row from `packages/spine/tests/test_fictional_register.py`, rather
+  than carrying a copy of any of the three: a retyped list is a mirror, and a mirror
+  cannot refuse. A `checker` job in `.github/workflows/door.yml` runs it on every pull
+  request with no secrets in scope. `tools/door.py`'s judge is told what it now is — a
+  reader whose findings are evidence, not a gate — and returns could-not-judge when the
+  harness serves a model family other than the one `DOOR_MODEL` names. The installer in
+  `door.yml` is downloaded to a file and verified against a pinned sha256 before it runs,
+  in place of a pipe to `bash`, with a comment saying the hash pins the installer's bytes
+  and not the harness release, the TLS chain, or anything fetched at run time. Four
+  portability defects close: the fresh-clone gate (`npm --prefix web ci` before the
+  tests, and `START_HERE.md` says so), the handover paste (the clone URL and the commit,
+  never this machine's absolute path), the three `RUNBOOK.md` citations naming a file
+  this repository does not track, and the disclosure required by ruling 22 of
+  2026-09-13, that a dirty tree and an
+  unpushed branch stay on this machine.
+- **what this entry corrects** `exchange/THE_HANDOFF.md` §4.9's sentence that every
+  commit ends with "the two trailers naming the hand and its session" is rewritten, not
+  appended beneath: it described a shape git never parsed, and it is the sentence the
+  whole declaration mechanism would have rested on. `START_HERE.md`'s "Which role you
+  hold" carried the retired mechanism as live law — that a delegated or unattended
+  session is the accountable hand only when its landing carries the door identity's
+  approving review — which ruling 13 replaced when ruling 12 set the required approving
+  review on `main` to zero; it now states the replacement and says the principle stands
+  while the mechanism does not. The same retired claim is cured in `tools/door.py`'s
+  module docstring and in `.github/workflows/door.yml`'s header. `START_HERE.md`'s gate
+  paragraph cited `scripts/land.sh` by line number four times; §4.10's own law is to cite
+  by name, and this landing's insertions would have rotted every one of those numbers, so
+  they are replaced by names. No landed banner is edited and no line of `fix_plan.md` is
+  removed.
+- **what is next** The doctrine landing, ruling 21 of 2026-09-13, which ruling 23 of the
+  same day sequences after this one. Its subject is the live instruction files still
+  teaching that the door's approving review licenses an unattended landing. THIS LANDING
+  DOES NOT CLOSE THAT COUNT, and the number it leaves is derived, not asserted: of the
+  fourteen files ruling 21 names, `git show HEAD:<path> | grep -c 'libration-door\|approving
+  review'` is non-zero on all fourteen at this commit, and THIRTEEN of them still teach
+  the retired rule. The fourteenth is `START_HERE.md`, whose only remaining match is this
+  landing's own cure — the sentence that names the retired mechanism in order to say it is
+  retired. `exchange/THE_HANDOFF.md`'s §1 role text and `tools/session.py`'s role block are
+  among the thirteen and are deliberately untouched here. `tools/door.py` is named
+  separately by ruling 21 and is not one of the fourteen; its two sites are cured here
+  under ruling 26 of 2026-09-13. THREE mechanisms here are
+  unexercised against reality, and here are the three. FIRST, the `checker` job has never
+  run on GitHub's runner. SECOND, the pinned installer hash was read from
+  `https://claude.ai/install.sh` on 2026-09-13 on the hand's own machine and never
+  compared on the runner; the first CI run is the first measurement of both of those, and
+  an honest change to that installer reds the job by design. THIRD, the served-model
+  family guard is ARMED on this repository and has never run anywhere: `gh variable list
+  --repo librationhq/platform`, which §4.7 fact 7 names as "the reading", returns
+  `DOOR_MODEL opus`, set `2026-09-12T11:36:08Z`, so `_family` resolves a family and the
+  judge will return could-not-judge whenever the harness serves another one. THAT PIN
+  LIVES IN REPOSITORY VARIABLES AND NOT IN THIS TREE: nothing in the ten landed files
+  PINS `opus`, so a hand can change it from a settings page with no diff anywhere, and
+  the command above is the only way to read it. `tools/door.py` NAMES `opus` only as
+  vocabulary — in `MODEL_FAMILIES`, which `_family()` matches against and is the reason
+  `_family("opus")` resolves at all, and in its docstring's account of what `best`
+  resolves to. Neither is the pin. An earlier draft of this entry said the
+  guard could not fire — the count above it said two because of that, and both were
+  wrong; no text had run the command. `evals/check_landing.py`
+  reads digest claims in one shape only, `<sha256>  <path>`, which is `shasum -a 256`'s
+  own output line; a bare `sha256 <hex>` names no file and is not checkable at all.

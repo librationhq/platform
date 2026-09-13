@@ -73,6 +73,32 @@ os.execv(REAL, [REAL] + a)
 #: else in the file — the shape of "somebody deleted the guard".
 BINDING_IF = 'if [ ${#BAD[@]} -gt 0 ] || [ ${#MISSING[@]} -gt 0 ]; then'
 
+#: THE TRAILER BLOCK, and the reason every fixture below now carries one:
+#: §0a of the control refuses a message that declares no basis, and it refuses
+#: BEFORE anything is staged or derived. Without this, every test in this file would be
+#: proving the basis refusal by accident instead of proving its own subject.
+#:
+#: ASSEMBLED, NOT LITERAL. `packages/spine/pii.py` classes the address in the
+#: attribution trailer as non-fictional `email`, and the repo-wide register
+#: guard scans this file; its one exemption is that address under `evidence/`,
+#: which this path is not. The convention is `test_pii.py`'s.
+SESSION_URL = "https://claude.ai/code/session_01Rzv4LGBUig43iXTmdZzssa"
+ATTRIB = "Co-Authored-By: Claude Opus 5 <%s>" % (
+    "noreply" + "@" + "anthropic" + ".com")
+
+
+def _msg(subject: str, basis: str = "unattended · a witness, not a landing") -> str:
+    """A lawful message: a subject, a body, and ONE final paragraph of trailers.
+
+    No blank line inside the block — that is the whole point. `git
+    interpret-trailers --parse` reads only the last paragraph, so a blank line
+    above a key puts it outside what git sees, which is the shape every commit
+    landed before this control had.
+    """
+    return ("%s\n\nA body paragraph, so the trailer block is its own.\n\n"
+            "Landing-Basis: %s\nClaude-Session: %s\n%s\n"
+            % (subject, basis, SESSION_URL, ATTRIB))
+
 
 def _git_env(home: str) -> dict:
     """A git that cannot see the developer's config, identity or signing key.
@@ -150,7 +176,7 @@ def _bench(case: unittest.TestCase) -> _Bench:
     b.bin.mkdir()
     (b.bin / "git").write_text(SHIM)
     (b.bin / "git").chmod(0o755)
-    b.msg.write_text("C5-7 the minted word\n")
+    b.msg.write_text(_msg("C5-7 the minted word"))
 
     (b.repo / "ARCHITECTURE.md").write_text(
         "### 5.7 THE CLOSED LITERAL TABLE\n`quarantine.` reconciled\n")
@@ -571,7 +597,7 @@ class TheEndingIsAPullRequest(unittest.TestCase):
         b = _bench(self)
         before = b.head()
         msg = b.root / "trunk.txt"
-        msg.write_text("MAIN —\n")
+        msg.write_text(_msg("MAIN —"))
         self.assertEqual("main", _land(b, held="A45_SHEET.md", msg=msg).stdout
                          .split("branch derived from the message: ")[1]
                          .splitlines()[0],
@@ -591,7 +617,7 @@ class TheEndingIsAPullRequest(unittest.TestCase):
         — refused at the door instead."""
         b = _bench(self)
         msg = b.root / "punct.txt"
-        msg.write_text("— · —\n")
+        msg.write_text(_msg("— · —"))
         r = _land(b, held="A45_SHEET.md", msg=msg)
         self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
         self.assertIn("no letter or digit", r.stderr)
@@ -749,6 +775,118 @@ class TheRemoteHalf(unittest.TestCase):
         self.assertIn("`gh` is not on PATH", r.stderr)
         self.assertIn("after the gate", r.stderr)
         self.assertEqual({"main"}, _branches(b))
+
+
+class TheDeclaredBasis(unittest.TestCase):
+    """§0a — the thing that makes a landing lawful since the founder retired
+    the door's veto (rulings 12 and 13 of 2026-09-12).
+
+    EVERY REFUSAL HERE COSTS ZERO SECONDS OF GATE, and each test asserts that
+    by name: `b.ran` is the file the overridden verifier touches, so an unset
+    `b.ran` is the proof that nothing was verified before the refusal.
+    """
+
+    def _refused(self, subject_and_msg: str):
+        b = _bench(self)
+        b.msg.write_text(subject_and_msg)
+        r = _land(b, held="A45_SHEET.md")
+        self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertEqual({"main"}, _branches(b))
+        self.assertFalse(b.ran.exists(),
+                         "the gate RAN before the basis was read — a landing "
+                         "that cannot end must not spend a second verifying")
+        return r
+
+    def test_a_message_with_NO_DECLARATION_does_not_open_a_gate(self):
+        r = self._refused("C5-7 the minted word\n")
+        self.assertIn("declares no basis", r.stderr)
+
+    def test_the_refusal_STAGES_NOTHING_and_leaves_the_index_untouched(self):
+        """WHY §0a IS FIRST AND NOT §3a. It sat after the staging step once, and
+        a refusal there left the whole staging set IN THE INDEX: a tree of
+        ` M f.txt` / `?? g.txt` came back `M ` / `A `. A refusal that mutates
+        the tree it is refusing is a defect, not a wording problem, and §0a
+        needs nothing but the message file, so it hoists above everything."""
+        b = _bench(self)
+        before = b.git("status", "--porcelain")
+        b.msg.write_text("C5-7 the minted word\n")          # no declaration
+        r = _land(b, held="A45_SHEET.md")
+        self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertEqual("", b.git("diff", "--cached", "--name-only"),
+                         "a §0a refusal staged something; it must leave the "
+                         "index exactly as it found it")
+        self.assertEqual(before, b.git("status", "--porcelain"),
+                         "the tree is not byte-identical after a refusal")
+
+    def test_a_BASIS_GIT_CANNOT_PARSE_is_REFUSED(self):
+        """THE SHAPE EVERY COMMIT LANDED BEFORE THIS ONE HAD. The keys are all
+        present and a human reads them as trailers; the blank line puts the
+        first two OUTSIDE the last paragraph, and `git interpret-trailers
+        --parse` returns only what follows it. A declaration git cannot parse
+        is not machine-checkable, which is the whole design decision."""
+        r = self._refused(
+            "C5-7 the minted word\n\nA body.\n\n"
+            "Landing-Basis: founder 2026-09-13 · his word\n"
+            "Claude-Session: %s\n\n%s\n" % (SESSION_URL, ATTRIB))
+        self.assertIn("declares no basis", r.stderr)
+        self.assertIn("blank line", r.stderr)
+
+    def test_a_basis_that_is_NEITHER_FORM_is_REFUSED(self):
+        r = self._refused(_msg("C5-7", basis="because I decided to"))
+        self.assertIn("not one this control can read", r.stderr)
+
+    def test_founder_WITHOUT_A_DATE_is_REFUSED(self):
+        """The date is what a records door checks his word against. `founder`
+        alone is a claim with nothing to retrieve."""
+        r = self._refused(_msg("C5-7", basis="founder · he said so"))
+        self.assertIn("not one this control can read", r.stderr)
+
+    def test_HIS_WORD_WITH_A_DATE_lands(self):
+        b = _bench(self)
+        b.msg.write_text(_msg("C5-7 the minted word",
+                              basis="founder 2026-09-13 · ruling 23"))
+        r = _land(b, held="A45_SHEET.md")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("basis declared: founder 2026-09-13", r.stdout)
+
+    def test_UNATTENDED_lands(self):
+        """Ruling 19 of 2026-09-13. The hand acting alone is a lawful basis;
+        it is not a lesser one, and this control does not rank them."""
+        b = _bench(self)
+        b.msg.write_text(_msg("C5-7 the minted word",
+                              basis="unattended · green oracle; checker signed"))
+        r = _land(b, held="A45_SHEET.md")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("basis declared: unattended", r.stdout)
+
+    def test_the_BASIS_IS_READ_BEFORE_THE_BRANCH_IS_NAMED(self):
+        """Ordering, asserted rather than read off the file: a message that
+        would ALSO fail the branch guard fails the basis guard first, so the
+        refusal a hand sees is the fundamental one."""
+        b = _bench(self)
+        b.msg.write_text("MAIN —\n")          # derives the trunk's own name
+        r = _land(b, held="A45_SHEET.md")
+        self.assertIn("declares no basis", r.stderr)
+        self.assertNotIn("the protected trunk", r.stderr)
+
+    def test_THE_COMMIT_CARRIES_THE_DECLARATION_AS_GIT_PARSES_IT(self):
+        """The end-to-end fact the checker in CI depends on: after a green
+        run, `git interpret-trailers --parse` on the COMMIT returns all three
+        keys. Before this landing it returned exactly one on every commit in
+        the repository."""
+        b = _bench(self)
+        b.msg.write_text(_msg("C5-7 the minted word",
+                              basis="founder 2026-09-13 · ruling 23"))
+        self.assertEqual(0, _land(b, held="A45_SHEET.md").returncode)
+        body = b.git("log", "-1", "--format=%B")
+        parsed = subprocess.run(["git", "-C", str(b.repo), "interpret-trailers",
+                                 "--parse"], input=body, capture_output=True,
+                                text=True, env=b.env).stdout
+        keys = [ln.split(":", 1)[0].lower() for ln in parsed.splitlines() if ":" in ln]
+        self.assertIn("landing-basis", keys)
+        self.assertIn("claude-session", keys)
+        self.assertIn("co-authored-by", keys)
+        self.assertEqual(3, len(keys), "git parsed %r" % (keys,))
 
 
 if __name__ == "__main__":

@@ -19,19 +19,39 @@
 # meaning unset, with `best` and `max` as the program's own fallbacks. There is
 # no per-token bill at the margin; there is his budget instead.
 #
-# Once branch protection requires one approving review (RUNBOOK.md step 9), a
-# pull request cannot merge without this App's APPROVE — and GitHub will not let
-# a pull request's author approve it, so the maker's hand and the door's hand are
-# distinct by construction. That is the substitute for the founder's live
-# presence named by ruling 4 of `exchange/RULINGS_2026-09-08.md`, the amendment
-# to his ruling 5 of 2026-09-05, recorded 2026-09-09.
+# THE VERDICT GATES NOTHING, SINCE 2026-09-12. The founder's ruling 12 of that
+# day RETIRED THE VETO AND KEPT THE READER: `required_approving_review_count` on
+# `main` was set from 1 to 0, so no merge waits on this App's APPROVE. His own
+# framing: the mandate *"makes sense once the platform is LIVE and someone (like
+# an employee) wants to make change to code which impacts real people. Right now
+# none of that is true."* The App still posts, and posting is not gating. What
+# replaced the veto is ruling 13's declared basis — a green suite, a checker that
+# did not build the change, and the landing's declaration in its own commit —
+# which supersedes the substitute named by ruling 4 of
+# `exchange/RULINGS_2026-09-08.md`. That amendment's MECHANISM is retired with
+# the veto; its principle is not.
+#
+# THE DETERMINISTIC HALF RUNS FIRST AND NEEDS NO CREDENTIAL. Ruling 16 of
+# 2026-09-12 put the mechanical invariants this door was unreliable at into
+# `evals/check_landing.py` — *"Free, instant, deterministic, and it works when
+# your subscription does not."* The `checker` job below runs it on every pull
+# request with no secrets at all, so a credential outage can no longer stop a
+# landing from being checked; the AI read stays advisory for the judgment a
+# script cannot make.
 #
 # SILENT UNTIL THE FOUNDER'S SECRETS EXIST, NEVER RED. This file lands before the
-# App is created and before the token is minted (RUNBOOK.md steps 1–6 are his
-# hand). Until then every judging step is skipped — the one step that runs says
-# so — and the job is green with no verdict. That cannot become a false approval:
-# the only thing that satisfies the required-review rule is the App's own
-# APPROVE, and this job posts nothing without the secrets.
+# App is created and before the token is minted — creating the App, installing
+# it, and minting `CLAUDE_CODE_OAUTH_TOKEN` with `claude setup-token` are his
+# hand, and the three secrets this job reads are named in its own `env:` block
+# below. (Earlier versions of this comment cited a `RUNBOOK.md` by step number,
+# three times. NO SUCH FILE IS TRACKED IN THIS REPOSITORY — the only tracked
+# path matching the name is `sheets/DEPLOY_RUNBOOK.md`, inside the §2.2 wall a
+# machine may never open, and it is a different document. A citation a reader
+# cannot retrieve is worse than no citation, so the steps are named here in
+# words instead.) Until the secrets exist every judging step is skipped — the
+# one step that runs says so — and the job is green with no verdict. It cannot
+# become a false approval, and since ruling 12 an approval is not what a merge
+# waits on anyway.
 #
 # WHAT THIS DOES NOT DEFEND AGAINST, said here because a workflow reads as more
 # than it is.
@@ -52,6 +72,15 @@
 #     those triggers attach the check run to the base commit rather than the
 #     pull request's head, which the ceremony's §4.5 count reads — an experiment
 #     on a throwaway must settle that first. Named, not defended, until then.
+#   * THE CHECKER HAS THE SAME SELF-SOURCE SHAPE, and it is named rather than
+#     defended. On a `pull_request` event the `checker` job runs
+#     `evals/check_landing.py` FROM THE PULL REQUEST'S OWN REF, so a pull
+#     request that edits the checker is checked by its edited copy. What stands
+#     against it is the same thing: the edit is in the diff for any human to
+#     read, and since ruling 12 nothing merges on a machine's say-so anyway —
+#     a named human types the merge. The difference from the judge above is
+#     that this program is DETERMINISTIC, so the diff shows exactly what
+#     changed about the verdict, which an inference call's diff never does.
 #   * THE TOKEN IS A SECOND CREDENTIAL OF THE SAME CLASS AS THE APP KEY. Anyone
 #     who can push a branch here can cause a judgement, and a branch that edits
 #     this file can read the token. What it can do is bounded by Anthropic:
@@ -97,6 +126,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # RULING 16's HALF. No secrets, no model, no network beyond the checkout —
+  # so it runs on forks, during a credential outage, and on the day the
+  # subscription is capped. It fetches full history because it compares the
+  # base sha with the head sha and reads the messages in between.
+  checker:
+    name: the deterministic checker
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Shas reach the script through env, never through a `run:` expansion.
+      - name: Check the landing
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 evals/check_landing.py --base "$BASE_SHA" --head "$HEAD_SHA"
+
   door:
     name: the door (libration-door)
     runs-on: ubuntu-latest
@@ -112,7 +164,7 @@ jobs:
     steps:
       - name: Say so when the door is not yet configured
         if: env.DOOR_CONFIGURED != 'true'
-        run: echo "libration-door is not configured on this repository yet (RUNBOOK.md steps 1-6 — the App, its key, and CLAUDE_CODE_OAUTH_TOKEN from 'claude setup-token'); no verdict, no review."
+        run: echo "libration-door is not configured on this repository yet (his hand — create and install the GitHub App, set DOOR_APP_ID and DOOR_APP_PRIVATE_KEY, and set CLAUDE_CODE_OAUTH_TOKEN from 'claude setup-token'); no verdict, no review. The deterministic checker job ran regardless."
 
       - uses: actions/checkout@v4
         if: env.DOOR_CONFIGURED == 'true'
@@ -143,12 +195,52 @@ jobs:
       # the founder's subscription mid-campaign. `vars.DOOR_HARNESS_VERSION`
       # re-points it without a landing; 2.1.263 is the version proven on the
       # hand's machine on 2026-09-10, and Fable 5.1 needs 2.1.255 or later.
-      - name: Install the harness
+      # THE INSTALLER IS VERIFIED BY HASH BEFORE IT RUNS, and the pipe to `bash`
+      # is gone. `curl … | bash` executes whatever the URL serves, at the moment
+      # it serves it, with no record of what ran — the one shape where a remote
+      # change becomes local execution with nothing in between. Downloaded to a
+      # file, checked, then run.
+      #
+      # WHAT THE HASH PINS, AND WHAT IT DOES NOT — stated plainly, because a
+      # hash reads as more than it is.
+      #   IT PINS: the bytes of the INSTALLER SCRIPT. A change to
+      #   https://claude.ai/install.sh — benign or hostile — stops this job
+      #   rather than running.
+      #   IT DOES NOT PIN: the HARNESS. The installer downloads the release for
+      #   $HARNESS_VERSION from elsewhere and this hash says nothing about those
+      #   bytes; the version number is the only thing standing there, and it is
+      #   `vars.DOOR_HARNESS_VERSION`, re-pointable without a landing. It also
+      #   does not pin the TLS chain, the CDN, or anything the installer fetches
+      #   at run time. This closes the unrecorded-execution hole, not supply
+      #   chain in general, and must never be described as the latter.
+      #
+      # WHEN IT FIRES ON AN HONEST CHANGE — which it will, because that URL
+      # serves the current installer and Anthropic updates it — the job reds
+      # with both digests printed. The cure is a HAND: re-read the installer,
+      # then move INSTALLER_SHA256 in a landing that says why. It is deliberately
+      # not a repository variable: a hash a hand can re-point from a settings
+      # page without a diff is a check nobody reviews.
+      #
+      # 3a68d34…944 is the file served on 2026-09-13, 9704 bytes, read on the
+      # hand's machine with `curl -fsSL https://claude.ai/install.sh` and
+      # `shasum -a 256`.
+      - name: Install the harness, verified by hash
         if: env.DOOR_CONFIGURED == 'true'
         env:
           HARNESS_VERSION: ${{ vars.DOOR_HARNESS_VERSION || '2.1.263' }}
+          INSTALLER_SHA256: 3a68d3406cf674e17bed1733a4dcf37805e2e47d87417700007d7e1aa766a944
         run: |
-          curl -fsSL https://claude.ai/install.sh | bash -s "$HARNESS_VERSION"
+          set -euo pipefail
+          curl -fsSL https://claude.ai/install.sh -o install.sh
+          echo "$INSTALLER_SHA256  install.sh" | sha256sum -c - || {
+            echo "::error::the Claude Code installer at https://claude.ai/install.sh is NOT the pinned file."
+            echo "  pinned : $INSTALLER_SHA256"
+            echo "  served : $(sha256sum install.sh | cut -d' ' -f1)"
+            echo "  Nothing was executed. Re-read the installer by hand and move"
+            echo "  INSTALLER_SHA256 in a landing that says why."
+            exit 1
+          }
+          bash install.sh "$HARNESS_VERSION"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/claude" --version
 

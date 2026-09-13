@@ -16,6 +16,112 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-13 · A LANDING'S AUTHORITY BECOMES A DECLARED BASIS, AND A
+> DETERMINISTIC CHECKER ENFORCES IT IN CI.** Every commit now declares whose
+> word it acts under, as a git trailer in its own final paragraph:
+> `Landing-Basis: founder <YYYY-MM-DD> · …`, his live word with its date, or
+> `Landing-Basis: unattended · …`, the hand alone under ruling 19 of
+> 2026-09-13. `scripts/land.sh` gains §0a, its FIRST refusal: it reads that
+> declaration before a path is staged, before the tree is derived, and before
+> a second of gate is spent. Position measured, not assumed — sitting after
+> the staging step, a refusal returned a tree of ` M f.txt` / `?? g.txt` as `M
+> ` / `A `, mutating the index it was refusing; hoisted, `git diff --cached
+> --name-only` after a refusal prints nothing. `exchange/THE_HANDOFF.md` §4.7
+> gains an eighth fact so a records door checks the claim, and §4.9 is
+> rewritten. THE DECLARATION IS A GIT TRAILER BECAUSE THAT IS WHAT A CHECKER
+> CAN READ: `git log -1 --format=%B <sha> | git interpret-trailers --parse`
+> returned exactly 1 trailer on each of the 5 commits landed before this one —
+> `0358020`, `5cfa88f`, `08dd625`, `1990365`, `6bcfb75` — because
+> `Claude-Session:` sat above a blank line and fell outside git's trailer
+> block, while §4.9 claimed two; the same command on the commit `land.sh` now
+> makes returns 3. `evals/check_landing.py` is added: it decides, with no
+> model, no credential and no network, that no sealed path is touched, that
+> the files declared append-only really are — append-only as §4.7 defines it,
+> zero deletions with every base line in order — that the trailers are present
+> as git parses them, that every `<sha256>  <path>` a landed text claims
+> matches the file it names, and that the repository's own person-data guard
+> is clean over the added lines, which it attributes to files by asking git
+> one path at a time so that nothing in a diff's own content can move a line
+> under the exemption. It reads the sealed set from `tools/session.py`'s
+> `SEALED` (12 paths), the guard from `packages/spine/pii.py`, and the one
+> exemption row from `packages/spine/tests/test_fictional_register.py` rather
+> than carrying a copy of any of them. A `checker` job in
+> `.github/workflows/door.yml` runs it on every pull request with no secrets
+> in scope. Run over the five commits named above — `for c in 0358020 5cfa88f
+> 08dd625 1990365 6bcfb75; do python3 evals/check_landing.py --base "$c^"
+> --head "$c"; done` — it exits 0 on all five, and the sealed `AGENTS.md` that
+> `6bcfb75` MODIFIED under his ruling 2 of 2026-09-12 — `git diff
+> --name-status 6bcfb75^ 6bcfb75 -- AGENTS.md` prints `M AGENTS.md` with
+> rename detection on or off — is reported, not refused. MOVING a sealed file
+> is a different act and is now refused: every `git diff` in the checker
+> carries `--no-renames`, because rename detection reports a moved file under
+> its NEW name only, and without the flag `git mv` of `AGENTS.md`,
+> `.gitignore`, `Dockerfile` and `evals/run_evals.py` each exited 0 printing
+> `✓ none of the 12 sealed paths touched` — an affirmative clearance for the
+> act check 1 exists to refuse. Driven after the flag, all four exit 1 naming
+> the sealed path, and a pure `git rm`, which was always refused, still is.
+> THE LIMIT OF THAT CURE, since it closes the checker's hole and nothing else:
+> `evals/check_pins.py` exits 0 on a moved file, and SEVEN of the twelve
+> sealed paths carry no content hash at all — only the five §22 blocks do. It
+> runs well under a second on both interpreters: three runs each of
+> `/usr/bin/time -p python3.14 evals/check_landing.py --base 08dd625^ --head
+> 08dd625` and the same with `python3.12` give 0.41/0.34/0.34 s and
+> 0.34/0.32/0.32 s. `tools/door.py`'s judge is told the truth about what it is
+> — a reader whose findings are evidence, not a gate — and, under ruling 24 of
+> 2026-09-13, now returns could-not-judge when the harness serves a model
+> family other than the one `DOOR_MODEL` names. Under the same ruling,
+> `.github/workflows/door.yml` downloads the harness installer to a file and
+> verifies it against a pinned sha256 before running it, in place of a pipe to
+> `bash`; the comment states that the hash pins the installer's bytes and not
+> the harness release, the TLS chain, or anything fetched at run time. FOUR
+> PORTABILITY DEFECTS CLOSE, all four beneath this sentence. (1) A fresh clone
+> could not gate at all: `npm --prefix web test` exited 127 with `sh: vitest:
+> command not found` and `web/node_modules` absent, so `land.sh` now runs `npm
+> --prefix web ci` first — after which `npm --prefix web test` in a fresh
+> clone passes 257 tests across 10 files — and `START_HERE.md`'s "On a new
+> machine" says so. (2) `tools/session.py`'s pause opens its handover paste
+> with the clone URL and the commit rather than this machine's absolute path.
+> (3) `door.yml`'s three citations of a `RUNBOOK.md` are cured: `git ls-files
+> | grep -i runbook` prints one path, `sheets/DEPLOY_RUNBOOK.md`, inside the
+> §2.2 wall and a different document. (4) The pause states plainly, per ruling
+> 22 of 2026-09-13, that a dirty tree and a branch carrying commits no remote
+> has stay on this machine, so a handoff is a decision to finish that work or
+> abandon it. His eight rulings of 2026-09-13 enter the record as
+> `exchange/RULINGS_2026-09-13.md`, numbered 19 through 26, each with the
+> option text he selected and the reasoning put to him before he ruled — so
+> this landing's own citations resolve at this commit; the file's own opening
+> says to cite these by number AND date, because
+> `exchange/RULINGS_2026-09-02.md` and `exchange/RULINGS_2026-09-03.md` carry
+> those same numbers for different rulings. THREE MECHANISMS SHIP UNEXERCISED
+> AGAINST REALITY, and here are the three. (1) The `checker` job has never run
+> on GitHub's own runner, so its behaviour there is unmeasured and the first
+> pull request is the first measurement. (2) The pinned installer digest was
+> read on the hand's machine on 2026-09-13 with `curl -fsSL
+> https://claude.ai/install.sh | shasum -a 256` and has never been compared on
+> the runner; an honest upstream change to that installer reds the job by
+> design. (3) The served-model family guard IS ARMED on this repository and
+> has never run anywhere: `gh variable list --repo librationhq/platform` —
+> which §4.7 fact 7 names as the reading — returns `DOOR_MODEL opus`, set
+> `2026-09-12T11:36:08Z`, so `_family` resolves a family and the judge will
+> return could-not-judge whenever the harness serves another one. That pin
+> lives in repository variables and NOT in this tree — nothing in the ten
+> landed files PINS `opus` — `tools/door.py` names `opus` only as vocabulary —
+> at `MODEL_FAMILIES = ("opus", "sonnet", "haiku", "fable")`, which
+> `_family()` matches against and is the reason `_family("opus")` resolves at
+> all, and in its docstring's description of what `best` resolves to. Neither
+> is the pin — so a hand can change it from a settings page with no diff
+> anywhere, and the command above is the only way to read it. The guard would
+> be silent only if `DOOR_MODEL` were unset, when the program's fallback
+> `best` names no family. THE CHECKERS' REPORTS: the two witnesses are
+> `packages/spine/tests/test_check_landing.py` (45 tests) and
+> `packages/spine/tests/test_landing_control.py` (36 tests), each run under
+> both `python3.14` and `python3.12` since CI pins 3.12 —
+> `SPINE_TEST_WORKER=1046 python3.12 -m unittest
+> packages.spine.tests.test_check_landing` and the same for the other. The
+> banner door's and the code door's reports, the maker's report and every
+> transcript behind these numbers are in the campaign directory under
+> `build/restraint/`.
+
 > **⟢ 2026-09-12 · THE FOUNDER'S EIGHTEEN RULINGS OF 2026-09-12 ENTER THE
 > RECORD, AND THE STAMP IS DONE.** `exchange/RULINGS_2026-09-12.md` is added:
 > eighteen rulings, each with the question put to him, the option text he
