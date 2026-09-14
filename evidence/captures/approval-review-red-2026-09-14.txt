@@ -1,0 +1,80 @@
+Local regression evidence before implementation. Base eb18e296d91b619dfa7359eb26694c789e6d84c7.
+Command: SPINE_TEST_WORKER=24123 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest packages.spine.tests.test_approval_review -v
+Exit: 1. Fictional disposable database; no sends.
+
+/Users/deepankerseth/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_reason_only_cannot_approve_unreviewed_replacement (packages.spine.tests.test_approval_review.ApprovalReview.test_reason_only_cannot_approve_unreviewed_replacement) ... FAIL
+test_review_from_another_notice_is_not_transferable (packages.spine.tests.test_approval_review.ApprovalReview.test_review_from_another_notice_is_not_transferable) ... FAIL
+test_review_requires_a_session_and_missing_notice_is_flat (packages.spine.tests.test_approval_review.ApprovalReview.test_review_requires_a_session_and_missing_notice_is_flat) ... FAIL
+test_second_operator_cannot_replace_the_first_operators_review (packages.spine.tests.test_approval_review.ApprovalReview.test_second_operator_cannot_replace_the_first_operators_review) ... FAIL
+test_session_change_requires_the_new_operator_to_review (packages.spine.tests.test_approval_review.ApprovalReview.test_session_change_requires_the_new_operator_to_review) ... FAIL
+test_unchanged_review_seals_the_exact_artifact_and_witnessed_actor (packages.spine.tests.test_approval_review.ApprovalReview.test_unchanged_review_seals_the_exact_artifact_and_witnessed_actor) ... FAIL
+
+======================================================================
+FAIL: test_reason_only_cannot_approve_unreviewed_replacement (packages.spine.tests.test_approval_review.ApprovalReview.test_reason_only_cannot_approve_unreviewed_replacement)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_approval_review.py", line 63, in test_reason_only_cannot_approve_unreviewed_replacement
+    self.assertEqual(response.status_code, 422, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 422 : {"approval_id":"10eb2eb1-f8c4-4c5d-a51a-ba47f5ef83ac","state":"approved","approved_by":"dean-rivera"}
+
+======================================================================
+FAIL: test_review_from_another_notice_is_not_transferable (packages.spine.tests.test_approval_review.ApprovalReview.test_review_from_another_notice_is_not_transferable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_approval_review.py", line 121, in test_review_from_another_notice_is_not_transferable
+    refused = self._approve(second, self._review(first))
+                                    ~~~~~~~~~~~~^^^^^^^
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_approval_review.py", line 28, in _review
+    self.assertEqual(response.status_code, 200, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_review_requires_a_session_and_missing_notice_is_flat (packages.spine.tests.test_approval_review.ApprovalReview.test_review_requires_a_session_and_missing_notice_is_flat)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_approval_review.py", line 70, in test_review_requires_a_session_and_missing_notice_is_flat
+    self.assertEqual(response.status_code, 401, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 401 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_second_operator_cannot_replace_the_first_operators_review (packages.spine.tests.test_approval_review.ApprovalReview.test_second_operator_cannot_replace_the_first_operators_review)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_approval_review.py", line 81, in test_second_operator_cannot_replace_the_first_operators_review
+    review = self._review(notice)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_approval_review.py", line 28, in _review
+    self.assertEqual(response.status_code, 200, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_session_change_requires_the_new_operator_to_review (packages.spine.tests.test_approval_review.ApprovalReview.test_session_change_requires_the_new_operator_to_review)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_approval_review.py", line 128, in test_session_change_requires_the_new_operator_to_review
+    review = self._review(notice)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_approval_review.py", line 28, in _review
+    self.assertEqual(response.status_code, 200, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_unchanged_review_seals_the_exact_artifact_and_witnessed_actor (packages.spine.tests.test_approval_review.ApprovalReview.test_unchanged_review_seals_the_exact_artifact_and_witnessed_actor)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_approval_review.py", line 100, in test_unchanged_review_seals_the_exact_artifact_and_witnessed_actor
+    review = self._review(notice)
+  File "/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/packages/spine/tests/test_approval_review.py", line 28, in _review
+    self.assertEqual(response.status_code, 200, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+----------------------------------------------------------------------
+Ran 6 tests in 15.814s
+
+FAILED (failures=6)
