@@ -1,0 +1,1030 @@
+UI regression evidence before changing CaseRoom.tsx.
+Command: npm --prefix web test -- src/console/ApprovalReview.test.tsx
+Exit: 1. Two failing tests. Existing timed confirmation remains in this bounded cure.
+
+
+> libration-member-web@0.1.0 test
+> vitest run --reporter=verbose src/console/ApprovalReview.test.tsx
+
+
+ RUN  v4.1.10 /Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform/web
+
+ × src/console/ApprovalReview.test.tsx > shows and submits one authenticated review, not public text plus a new digest 1035ms
+   → expected '“Old public read.”' to contain 'Use the accessible entrance.'
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"card casenote"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kicker notekick attn"[39m
+          [36m>[39m
+            [0mdrafted, unsigned · urgent[0m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mNotice[0m
+          [36m</h3>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mOwner[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0mops-lead[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mApproved by[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v warn"[39m
+            [36m>[39m
+              [0mnot yet — no human has signed this notice[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mExpiry[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v"[39m
+            [36m>[39m
+              [0mnone recorded[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"deliverypanel"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker"[39m
+            [36m>[39m
+              [0mDelivery honesty[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"nodeliv"[39m
+            [36m>[39m
+              [0mNothing has been dispatched for this notice yet.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"entry withheld"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"said"[39m
+              [36m>[39m
+                [0mRecipient identities are withheld from this seat[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"prov"[39m
+              [36m>[39m
+                [0mwithheld · [0m
+                [0myou act on the audience, not the person[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker notekick attn"[39m
+            [36m>[39m
+              [0mdrafted, unsigned[0m
+              [0m · urgent[0m
+            [36m</div>[39m
+            [36m<h4>[39m
+              [0mApprove this notice[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"well draftwell"[39m
+            [36m>[39m
+              [0m“[0m
+              [0mOld public read.[0m
+              [0m”[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"terms"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0m3[0m
+              [36m</b>[39m
+              [0m people[0m
+              [0m in the bound audience ·[0m
+              [0m no expiry set yet[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"termsmeta"[39m
+            [36m>[39m
+              [0mcap · channel order withheld from this read — not yet on the wire[0m
+            [36m</p>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"why-notice-review"[39m
+            [36m>[39m
+              [0mWhy this notice, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"why-notice-review"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-notice-review"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to sign[0m
+                [36m<small>[39m
+                  [0msigns [0m
+                  [0mOperations lead[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-notice-review"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0m3[0m
+                  [0m [0m
+                  [0mphones[0m
+                  [0m will ring.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0ma to-be-reached count — the audience this signature binds, never a delivery[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact refuseact"[39m
+          [36m>[39m
+            [36m<h4>[39m
+              [0mRefuse this notice[0m
+            [36m</h4>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"terms"[39m
+            [36m>[39m
+              [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+            [36m</p>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"no-notice-review"[39m
+            [36m>[39m
+              [0mWhy you are refusing, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"no-notice-review"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-no-notice-review"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to refuse[0m
+                [36m<small>[39m
+                  [0mrefused by [0m
+                  [0mOperations lead[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-no-notice-review"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mNobody is reached, and this notice ends here.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0myour reason is sealed on the record under your name — nothing carries it to the drafter[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × src/console/ApprovalReview.test.tsx > a stale refusal displays a fresh review but never retries the old gesture 1006ms
+   → expected '“Old public read.”' to contain 'First reviewed words.'
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"card casenote"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kicker notekick attn"[39m
+          [36m>[39m
+            [0mdrafted, unsigned · urgent[0m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mNotice[0m
+          [36m</h3>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mOwner[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0mops-lead[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mApproved by[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v warn"[39m
+            [36m>[39m
+              [0mnot yet — no human has signed this notice[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mExpiry[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v"[39m
+            [36m>[39m
+              [0mnone recorded[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"deliverypanel"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker"[39m
+            [36m>[39m
+              [0mDelivery honesty[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"nodeliv"[39m
+            [36m>[39m
+              [0mNothing has been dispatched for this notice yet.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"entry withheld"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"said"[39m
+              [36m>[39m
+                [0mRecipient identities are withheld from this seat[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"prov"[39m
+              [36m>[39m
+                [0mwithheld · [0m
+                [0myou act on the audience, not the person[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker notekick attn"[39m
+            [36m>[39m
+              [0mdrafted, unsigned[0m
+              [0m · urgent[0m
+            [36m</div>[39m
+            [36m<h4>[39m
+              [0mApprove this notice[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"well draftwell"[39m
+            [36m>[39m
+              [0m“[0m
+              [0mOld public read.[0m
+              [0m”[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"terms"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0m3[0m
+              [36m</b>[39m
+              [0m people[0m
+              [0m in the bound audience ·[0m
+              [0m no expiry set yet[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"termsmeta"[39m
+            [36m>[39m
+              [0mcap · channel order withheld from this read — not yet on the wire[0m
+            [36m</p>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"why-notice-review"[39m
+            [36m>[39m
+              [0mWhy this notice, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"why-notice-review"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-notice-review"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to sign[0m
+                [36m<small>[39m
+                  [0msigns [0m
+                  [0mOperations lead[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-notice-review"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0m3[0m
+                  [0m [0m
+                  [0mphones[0m
+                  [0m will ring.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0ma to-be-reached count — the audience this signature binds, never a delivery[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact refuseact"[39m
+          [36m>[39m
+            [36m<h4>[39m
+              [0mRefuse this notice[0m
+            [36m</h4>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"terms"[39m
+            [36m>[39m
+              [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+            [36m</p>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"no-notice-review"[39m
+            [36m>[39m
+              [0mWhy you are refusing, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"no-notice-review"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-no-notice-review"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to refuse[0m
+                [36m<small>[39m
+                  [0mrefused by [0m
+                  [0mOperations lead[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-no-notice-review"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mNobody is reached, and this notice ends here.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0myour reason is sealed on the record under your name — nothing carries it to the drafter[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ApprovalReview.test.tsx > shows and submits one authenticated review, not public text plus a new digest
+AssertionError: expected '“Old public read.”' to contain 'Use the accessible entrance.'
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"card casenote"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kicker notekick attn"[39m
+          [36m>[39m
+            [0mdrafted, unsigned · urgent[0m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mNotice[0m
+          [36m</h3>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mOwner[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0mops-lead[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mApproved by[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v warn"[39m
+            [36m>[39m
+              [0mnot yet — no human has signed this notice[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mExpiry[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v"[39m
+            [36m>[39m
+              [0mnone recorded[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"deliverypanel"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker"[39m
+            [36m>[39m
+              [0mDelivery honesty[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"nodeliv"[39m
+            [36m>[39m
+              [0mNothing has been dispatched for this notice yet.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"entry withheld"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"said"[39m
+              [36m>[39m
+                [0mRecipient identities are withheld from this seat[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"prov"[39m
+              [36m>[39m
+                [0mwithheld · [0m
+                [0myou act on the audience, not the person[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker notekick attn"[39m
+            [36m>[39m
+              [0mdrafted, unsigned[0m
+              [0m · urgent[0m
+            [36m</div>[39m
+            [36m<h4>[39m
+              [0mApprove this notice[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"well draftwell"[39m
+            [36m>[39m
+              [0m“[0m
+              [0mOld public read.[0m
+              [0m”[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"terms"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0m3[0m
+              [36m</b>[39m
+              [0m people[0m
+              [0m in the bound audience ·[0m
+              [0m no expiry set yet[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"termsmeta"[39m
+            [36m>[39m
+              [0mcap · channel order withheld from this read — not yet on the wire[0m
+            [36m</p>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"why-notice-review"[39m
+            [36m>[39m
+              [0mWhy this notice, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"why-notice-review"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-notice-review"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to sign[0m
+                [36m<small>[39m
+                  [0msigns [0m
+                  [0mOperations lead[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-notice-review"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0m3[0m
+                  [0m [0m
+                  [0mphones[0m
+                  [0m will ring.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0ma to-be-reached count — the audience this signature binds, never a delivery[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact refuseact"[39m
+          [36m>[39m
+            [36m<h4>[39m
+              [0mRefuse this notice[0m
+            [36m</h4>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"terms"[39m
+            [36m>[39m
+              [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+            [36m</p>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"no-notice-review"[39m
+            [36m>[39m
+              [0mWhy you are refusing, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"no-notice-review"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-no-notice-review"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to refuse[0m
+                [36m<small>[39m
+                  [0mrefused by [0m
+                  [0mOperations lead[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-no-notice-review"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mNobody is reached, and this notice ends here.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0myour reason is sealed on the record under your name — nothing carries it to the drafter[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+Expected: "Use the accessible entrance."
+Received: "“Old public read.”"
+
+ ❯ src/console/ApprovalReview.test.tsx:48:6
+     46|   const { container } = render(<CaseRoom cardId="card-review" seat={se…
+     47|   await waitFor(() => expect(container.querySelector('.draftwell')?.te…
+     48|     .toContain('Use the accessible entrance.'))
+       |      ^
+     49|   const panel = container.querySelector('.theact:not(.refuseact)')!
+     50|   expect(panel.textContent).toContain('7 phones will ring')
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../../../private/tmp/libration-readiness-gv9jm7wz/web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../../../private/tmp/libration-readiness-gv9jm7wz/web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../../../private/tmp/libration-readiness-gv9jm7wz/web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/console/ApprovalReview.test.tsx > a stale refusal displays a fresh review but never retries the old gesture
+AssertionError: expected '“Old public read.”' to contain 'First reviewed words.'
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"caseroom"[39m
+      [36m>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"card casenote"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kicker notekick attn"[39m
+          [36m>[39m
+            [0mdrafted, unsigned · urgent[0m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mNotice[0m
+          [36m</h3>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mOwner[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v mono"[39m
+            [36m>[39m
+              [0mops-lead[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mApproved by[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v warn"[39m
+            [36m>[39m
+              [0mnot yet — no human has signed this notice[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"kv"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"k"[39m
+            [36m>[39m
+              [0mExpiry[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"v"[39m
+            [36m>[39m
+              [0mnone recorded[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"deliverypanel"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker"[39m
+            [36m>[39m
+              [0mDelivery honesty[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"nodeliv"[39m
+            [36m>[39m
+              [0mNothing has been dispatched for this notice yet.[0m
+            [36m</p>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"entry withheld"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"said"[39m
+              [36m>[39m
+                [0mRecipient identities are withheld from this seat[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"prov"[39m
+              [36m>[39m
+                [0mwithheld · [0m
+                [0myou act on the audience, not the person[0m
+              [36m</span>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"kicker notekick attn"[39m
+            [36m>[39m
+              [0mdrafted, unsigned[0m
+              [0m · urgent[0m
+            [36m</div>[39m
+            [36m<h4>[39m
+              [0mApprove this notice[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"well draftwell"[39m
+            [36m>[39m
+              [0m“[0m
+              [0mOld public read.[0m
+              [0m”[0m
+            [36m</div>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"terms"[39m
+            [36m>[39m
+              [36m<b>[39m
+                [0m3[0m
+              [36m</b>[39m
+              [0m people[0m
+              [0m in the bound audience ·[0m
+              [0m no expiry set yet[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"termsmeta"[39m
+            [36m>[39m
+              [0mcap · channel order withheld from this read — not yet on the wire[0m
+            [36m</p>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"why-notice-review"[39m
+            [36m>[39m
+              [0mWhy this notice, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"why-notice-review"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-notice-review"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to sign[0m
+                [36m<small>[39m
+                  [0msigns [0m
+                  [0mOperations lead[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-notice-review"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0m3[0m
+                  [0m [0m
+                  [0mphones[0m
+                  [0m will ring.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0ma to-be-reached count — the audience this signature binds, never a delivery[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"theact refuseact"[39m
+          [36m>[39m
+            [36m<h4>[39m
+              [0mRefuse this notice[0m
+            [36m</h4>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"terms"[39m
+            [36m>[39m
+              [0mA refusal ends this notice. It can never be signed or sent afterwards.[0m
+            [36m</p>[39m
+            [36m<label[39m
+              [33mclass[39m=[32m"reasonlabel"[39m
+              [33mfor[39m=[32m"no-notice-review"[39m
+            [36m>[39m
+              [0mWhy you are refusing, in your words[0m
+            [36m</label>[39m
+            [36m<input[39m
+              [33mclass[39m=[32m"reasonin"[39m
+              [33mid[39m=[32m"no-notice-review"[39m
+              [33mvalue[39m=[32m""[39m
+            [36m/>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"actrow"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-describedby[39m=[32m"weight-no-notice-review"[39m
+                [33mclass[39m=[32m"fill signhold"[39m
+                [33mdisabled[39m=[32m""[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mHold to refuse[0m
+                [36m<small>[39m
+                  [0mrefused by [0m
+                  [0mOperations lead[0m
+                  [0m · reason required · sealed[0m
+                [36m</small>[39m
+                [36m<span[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"holdring"[39m
+                  [33mdata-safety-motion[39m=[32m"true"[39m
+                [36m/>[39m
+              [36m</button>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"wnote"[39m
+                [33mid[39m=[32m"weight-no-notice-review"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mNobody is reached, and this notice ends here.[0m
+                [36m</b>[39m
+                [0m [0m
+                [0mThe hold is the weight.[0m
+                [36m<span[39m
+                  [33mclass[39m=[32m"wmeta"[39m
+                [36m>[39m
+                  [0myour reason is sealed on the record under your name — nothing carries it to the drafter[0m
+                [36m</span>[39m
+              [36m</p>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+
+Expected: "First reviewed words."
+Received: "“Old public read.”"
+
+ ❯ src/console/ApprovalReview.test.tsx:78:6
+     76|   const { container } = render(<CaseRoom cardId="card-review" seat={se…
+     77|   await waitFor(() => expect(container.querySelector('.draftwell')?.te…
+     78|     .toContain('First reviewed words.'))
+       |      ^
+     79|   const panel = container.querySelector('.theact:not(.refuseact)')!
+     80|   fireEvent.change(panel.querySelector('input')!, { target: { value: '…
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../../../private/tmp/libration-readiness-gv9jm7wz/web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../../../private/tmp/libration-readiness-gv9jm7wz/web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../../../private/tmp/libration-readiness-gv9jm7wz/web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  06:12:16
+   Duration  2.85s (transform 51ms, setup 0ms, import 137ms, tests 2.04s, environment 529ms)
+
