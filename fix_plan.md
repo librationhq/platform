@@ -16,6 +16,131 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-16 · HIS RULINGS OF 2026-09-15 AND THE PRESUMED-RULINGS LEDGER
+> ENTER THE RECORD BY THE HAND'S CEREMONY.** Two files are added under
+> `exchange/`; nothing else moves but this landing's own paperwork.
+> `exchange/RULINGS_2026-09-15.md` is the record of his rulings 40 through 52
+> — thirteen, `grep -cE '^## [0-9]+ · .* — RULED 2026-09-15$'
+> exchange/RULINGS_2026-09-15.md` prints `13` — each with the question put to
+> him, the option he selected and the options he did not (`grep -c '^\*\*Not
+> selected:' exchange/RULINGS_2026-09-15.md` prints `13`).
+> `exchange/PRESUMED_RULINGS.md` is the ledger ruling 33 names, with eight
+> entries — `grep -c '^## PR-' exchange/PRESUMED_RULINGS.md` prints `8`: PR-1,
+> the records door's mandate and the stamp clause, closed by a status
+> paragraph dated before the ledger first landed — in its words, *"Neither
+> half was carried as assumed"* and *"Nothing of this entry remains to undo;
+> it stays because no entry is ever deleted"*; PR-2, that the rulings record
+> lands by the hand's ceremony and not by his commit; PR-3, that a door's
+> signature closes the refusal count; PR-4, that ruling 41's three trailers
+> reach his canon commits; PR-5, that ruling 50's park does not apply where it
+> would seal the landing it is applied to, the method change repeating
+> instead; PR-6, that a report judging a freeze lands in the landing that
+> follows the freeze it judged; PR-7, that the two extra exemption classes in
+> the numeral rule's checker are the hand's design and not ruling 52's words;
+> and PR-8, that a banner's provenance paragraph is part of what changed under
+> ruling 14 of 2026-09-12. Its header names this landing as the first carrier,
+> and the ledger is append-only from it on. Neither file exists at `eb18e29`:
+> `git cat-file -e eb18e29:<path>` fails for both. Both are the bytes of this
+> freeze — the bytes the doors of this freeze judge — pinned at full sha256 by
+> the window, which refuses on any other digest — `shasum -a 256` prints
+> `b428a90075c3e137bbd26f067a2db77c79c9d50e45710e244942f576d3ec00b2
+> exchange/RULINGS_2026-09-15.md` and
+> `eacc53708f052a45659af1a357530219ecda9da57394dc89eed7c5ea5649057b
+> exchange/PRESUMED_RULINGS.md`; they were frozen from
+> `build/authority/RULINGS_2026-09-15.md` and
+> `build/authority/PRESUMED_RULINGS.md` in the campaign directory, `cmp`
+> silent at the freeze, and a later edit to those copies does not move this
+> package. **WHERE THE READS ARE.** This landing carries no report of its own
+> reads. No file is added under `evidence/doors/` and
+> `evidence/doors/README.md` is not edited, so every count that file carries
+> reads after this merge exactly as it read before it. Ruling 18 of 2026-09-12
+> says where a report goes: *"A report lands when it refuses, discloses a
+> defect, or settles a question a later hand must retrieve. Routine clean
+> reports stay in the campaign directory."* Under presumed ruling PR-6 of the
+> ledger this landing carries, a report that judges a freeze lands in the
+> landing that follows the freeze it judged — carrying a freeze's own reports
+> inside that freeze changes the bytes those reports judged. So a read of
+> these texts that refused or disclosed a defect lands under `evidence/doors/`
+> in the evidence landing that follows, and a routine clean read stays in the
+> campaign directory. The reads of this package are in the campaign directory,
+> outside this repository, under `build/rulings/`. This landing is built and
+> gated from the Claude Code session
+> `https://claude.ai/code/session_01RBrvKWgA736kcFfRnNATCt`, the session the
+> `Claude-Session` trailer names; its maker and its doors are subagents of
+> that session, each at the model and the effort its brief requested —
+> requested, not measured, because a run cannot observe from inside what the
+> harness served it, and neither is read back from the harness's own answer.
+> **WHY THIS SHAPE.** The same thirteen rulings were put up as pull request
+> 168 in an earlier revision of this file, in the shape of a commit authored
+> under his git identity, and the records door refused it at each of its five
+> reads: `gh api repos/librationhq/platform/pulls/168/reviews --jq
+> 'map(.state) | join(" ")'` prints `CHANGES_REQUESTED` five times. The landed
+> file is not that file: at the landed commit, `git diff -U1 74f42b4 HEAD --
+> exchange/RULINGS_2026-09-15.md` shows 12 hunks, `+70 −37` by `--stat` — two
+> in the header and provenance paragraphs, nine under the headings of rulings
+> 40, 42, 43, 49, 50, 51 and 52, one in VERIFICATION; no `## <n> ·` heading
+> moves, one `**Not selected:**` line is added (ruling 42), and one
+> `**Selected:**` line is reworded after its option text (ruling 49: *"Yes,
+> disjoint + local checker."* stands; "Ruling 23's stated reason" becomes "The
+> order's purpose as the hand read it"). The fifth review, retrieved with
+> `--jq '.[-1].body'`, in its own words — its check 1c: *"§4.7 shape unmet:
+> `## Now` occurs 0 times, blockquote lines 0, `fix_plan.md` lines added 0."*;
+> its check 5d: *"A maker's attestation of its own hand is the one thing this
+> door exists to refuse to take on faith. NOT ESTABLISHED, and BLOCKING — the
+> whole authority for landing a rulings file rests on an authorship fact the
+> evidence does not show and the nominated command cannot establish."*; and
+> its close: *"Four blocking grounds stand. This is not a landing with a
+> defect."*, *"RECORDS REFUSED"*. Pull request 168 is closed and not merged —
+> `gh api repos/librationhq/platform/pulls/168 --jq '[.state, .merged]'`
+> prints `["closed",false]` — with its branch kept on origin. PR-2 records the
+> presumed ruling drawn from that refusal, and this landing is the shape it
+> names: the one `exchange/RULINGS_2026-09-12.md` took in pull request 164
+> (`git log --oneline main -- exchange/RULINGS_2026-09-12.md`) — banner,
+> doors, window, gate, records door. **WHAT IT DOES NOT DO.** It amends
+> nothing in `exchange/STANDING_AUTHORITY.md`, which is in no row of `git diff
+> --name-only eb18e29 HEAD` at the landed commit — where a ruling it records
+> narrows or extends one recorded there, the file says so in its own header
+> and leaves whether that is an amendment to him; it adds and changes no
+> checker; it touches no sealed path — check 1 of restraint's
+> `evals/check_landing.py`, run against a throwaway commit of this package,
+> printed `• sealed set: ✓ none of the 12 sealed paths touched, no never-open
+> lane touched`. So the merge is the hand's under ruling 27. **THE PATHS, 4 in
+> all** — `git status --porcelain | wc -l` in the opened window prints `4`:
+> the two added files under `exchange/`, and `fix_plan.md` and
+> `session/HANDOFF_LOG.md`, the landing's own paperwork, both append-only.
+> With this package applied at `eb18e29`, the tree-wide person-data guard
+> `packages/spine/tests/test_fictional_register.py` printed `Ran 12 tests …
+> OK` under `python3.14` and under `python3.12`, each under
+> `SPINE_TEST_WORKER=3025` — it walks every top-level directory the repository
+> has, derived rather than named, so it reads both added files. On the same
+> tree `packages/spine/tests/test_door_verdict.py` printed `Ran 58 tests … OK`
+> under both interpreters; it exercises `tools/door.py` against repositories
+> it builds in a temporary directory and reads nothing this landing adds. Both
+> runs were serial, under `unittest`. The other module that reads both added
+> files is `packages/spine/tests/test_corpus.py`, which walks the repository
+> root with `rglob` and needs a Postgres container; this maker starts no
+> container and did not run it. **LANDING BASIS.** Rulings 19, 27 and 33 of
+> `exchange/STANDING_AUTHORITY.md` at base `eb18e29`, each RULED 2026-09-13 —
+> the standing authority to land without asking, the merge, and the presumed
+> ruling — and presumed rulings PR-2, PR-5 and PR-6 in the ledger this landing
+> carries, written under ruling 33 — a landing that carries the ledger for the
+> first time can cite only its own entries, because no ledger predates the
+> landing that creates it. Under rule 36 a landing that records a ruling cites
+> only prior rulings: this landing's declared basis rests on rulings 19, 27
+> and 33 and on those three ledger entries, and on none of rulings 40 through
+> 52, which it only records. The ledger reasons about them, and says so: five
+> of its eight entries — PR-1, PR-3, PR-4, PR-5 and PR-7 — argue from rulings
+> 41, 45, 49, 50, 51 and 52, recorded in the file landing beside them, and
+> stand or fall with them. Under §4.8b of `exchange/THE_HANDOFF.md`, a lesser
+> finding of the reads of these texts is not applied:
+> `exchange/RULINGS_2026-09-15.md` cites two files outside this repository by
+> line number, `build/audit/self-sealing-rules.md` and
+> `build/audit/overnight-forks.md`, and a line number into a file outside this
+> repository goes stale by construction. Amending the record of a ruling is a
+> heavier act than amending a landing's paperwork, so the line numbers were
+> dropped only where a quotation hung on them. Where the reads of this package
+> are, and by what rule, is said above under WHERE THE READS ARE.
+
 > **⟢ 2026-09-12 · THE FOUNDER'S EIGHTEEN RULINGS OF 2026-09-12 ENTER THE
 > RECORD, AND THE STAMP IS DONE.** `exchange/RULINGS_2026-09-12.md` is added:
 > eighteen rulings, each with the question put to him, the option text he
