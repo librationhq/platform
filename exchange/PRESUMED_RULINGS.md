@@ -1,0 +1,280 @@
+# PRESUMED RULINGS — the ledger ruling 33 names
+
+**Carried into `exchange/PRESUMED_RULINGS.md` by the landing that records his rulings of
+2026-09-15, the first landing that needed it. Append-only from that landing on. No entry is
+ever deleted. Each entry carries the five fields ruling 33 requires: the question, what the
+hand assumed, its reasoning, the reversal cost, and how to undo it. An entry has force until
+the founder overturns it.**
+
+---
+
+## PR-1 · The records door's mandate and the stamp clause — 2026-09-15
+
+**Standing of this entry.** Stronger than a presumed ruling and recorded in its form: the
+founder, on 2026-09-15, gave the Claude Code hand his supervised one-time permission to
+decide this fork under his name while he watched ("I give you my special permission and
+blessing to do these under my name while I am supervising" — from the session transcript of
+2026-09-15, an instrument outside this repository). The hand decided; he was
+present; the decision is his to overturn like any other.
+
+**The question.** The stamp maker found that `tools/door.py::rubric()` builds the records
+door's mandate from `exchange/THE_HANDOFF.md` §4.7 alone (3,831 characters in restraint's
+copy, on which the stamp is built; 2,063 at `eb18e29`; driven: it
+contains fact 1's "one blockquote directly under the `## Now` anchor" and does not contain
+any §4.2 text). The founder's ruling 45 put the stamp clause — *a stamp commit carries the
+two stamp files and nothing else, and therefore no banner* — in §4.2. So an automated
+records door reading a future stamp commit would apply fact 1 blind to the clause that
+excuses it, and refuse. Where does the clause need to be for the reader that matters?
+
+**What the hand assumed.** (a) The clause is also stated in §4.7, as one sentence under
+fact 1, cross-referencing §4.2 as the law and naming itself as the reader's note — landed by
+the stamp landing, which already edits `THE_HANDOFF.md` and is built on restraint's copy so
+the §4.7 hunks stay disjoint. (b) `rubric()` reading §4.2 as well as §4.7 is docketed as its
+own landing: a `tools/door.py` change, with its own doors, merged by the founder under
+ruling 27 because it changes a checker.
+
+**Its reasoning.** The records door is the reader ruling 45 was written for; a rule that
+its reader cannot see is not yet a rule for that reader. (a) fixes that with one sentence in
+a landing already in flight and no code change. (b) is the durable fix — any future §4.2
+clause would be seen — but it is a checker change and belongs on its own docket line, not
+folded into a landing whose subject is the freeze. Doing (a) now and (b) later serves the
+next stamp without holding the stamp landing for a door.py round.
+
+**The reversal cost.** Low. (a) is one sentence in §4.7, removable by any later landing;
+no mechanism changes, no test asserts on it. It does not cross the Set Two line: no sealed
+file, no branch protection, no freeze, no merge of a checker change.
+
+**How to undo it.** Remove the §4.7 sentence in a later landing; or, once (b) lands and
+`rubric()` reads §4.2, remove the sentence as redundant in the same landing. Either is a
+text edit through the ordinary ceremony.
+
+**Status, recorded 2026-09-15 before this ledger first landed.** Neither half was carried
+as assumed. (a) was never landed: the stamp package as doored carries §4.2's stamp clause
+and no sentence under §4.7 fact 1. Ruling 51 of 2026-09-15 then gave his canon and the
+stamp commit a shape of their own, and the ceremony-amendment landing carries that shape
+inside §4.7, where `rubric()` reads it — (b)'s durable fix by a different route, as a
+checker change merged by him. Nothing of this entry remains to undo; it stays because no
+entry is ever deleted.
+
+---
+
+## PR-2 · The rulings record lands by the hand's ceremony, not by his commit — 2026-09-15
+
+**The question.** Five reads of #168 — the 2026-09-15 rulings file in the shape of a commit
+"authored by him", made by the hand under his supervised grant — ended in refusal. The fifth
+review's ground 5d, verbatim: *"A maker's attestation of its own hand is the one thing this
+door exists to refuse to take on faith. NOT ESTABLISHED, and BLOCKING — the whole authority
+for landing a rulings file rests on an authorship fact the evidence does not show and the
+nominated command cannot establish."* Its 1c: the §4.7
+shape (a banner block under `## Now`) is absent by construction. Which shape does a rulings
+record take?
+
+**What the hand assumed.** The ordinary one. A rulings file is a record of his rulings made
+by the hand, as `exchange/RULINGS_2026-09-12.md` (#164) and `exchange/RULINGS_2026-09-13.md`
+(carried by the restraint landing) are; `exchange/STANDING_AUTHORITY.md` §AMENDMENT's
+"Only a commit authored by him enacts it" governs amendments of that file, and this record
+amends none of it. So the file lands through the ceremony — banner, doors, window, gate,
+records door — merged by the hand under ruling 27 (no checker changes). #168 is closed with
+its branch kept on origin (`gh api repos/librationhq/platform/pulls/168 --jq '[.state,.merged]'`
+→ `["closed",false]`).
+
+**Its reasoning.** Nothing in the standing authority requires his commit for a rulings
+record, and the checker has established that no instrument can verify one anyway: a name
+field set by him and one set by a hand carrying his identity read the same. The grant he gave
+(*"Commit the rulings file by your own hand"*, to be done *"under my name while I am
+supervising"* — from the session transcript of 2026-09-15, outside this repository) was to a
+shape the record cannot certify; the shape the record can certify is the one every earlier rulings file used.
+
+**The reversal cost.** Low. The landed file can be superseded by a later rulings file; if he
+wants his own commit on the record, he can re-commit the same bytes at any time and the
+later commit is the one `git log` names.
+
+**How to undo it.** He commits the file himself on a fresh branch (`git log --format='%an'`
+then names him because he typed it), or rules that rulings records require his commit, in
+which case this landing stands as the hand's record and his commit re-enacts it.
+
+---
+
+## PR-3 · A signature closes the refusal count — 2026-09-15
+
+**The question.** Ruling 50 counts refusals "of one banner": at the second the hand changes
+method, at the third the landing parks behind the ceremony amendment. P0's banner was refused
+at rounds 7 and 8, signed by two doors and a third of different vantage at round 9, and
+refused at round 10 by two of those three doors on one stale number — `runs.py +261/−19`
+where the instrument the sentence names returns `+273/−19`, left behind by round 10's own
+docstring addition. Is round 10 the third refusal of one banner, parking P0, or the first
+refusal of the text since its signature?
+
+**What the hand assumed.** The first since signature. Ruling 50's own mechanism defines the
+unit — *"rebuilds them from the last signed twin plus the enumerated cures"* — so a signature
+is the reference point the count runs from. Round 10's text is the round-9 signed twin plus
+enumerated cures; its first refusal is cured in place and confirmed by the same doors; a
+second refusal of it changes the method; a third parks the landing.
+
+**Its reasoning.** A count that survives a signature makes every later LOW cure to a signed
+banner a step toward parking, which would teach the hand to leave signed defects alone —
+the opposite of the campaign's rule that a false claim in landed bytes is cured regardless
+of who signed. His rulings 49 and 52 of the same day, and his ruling 25 of 2026-09-13, each move P0
+earlier, not later.
+
+**The reversal cost.** Low. If he rules that the count survives a signature, P0 parks
+behind the amendment landing from that moment; nothing merged under this reading is
+affected, because every round is still doored by the same doors.
+
+**How to undo it.** He says so; the hand then counts every refusal of a banner from its
+first door read, and P0 — if not yet merged — parks behind the amendment.
+
+---
+
+## PR-4 · Ruling 41 reaches his canon commits — 2026-09-15
+
+**The question.** Ruling 41 says every commit carries three trailers: `Landing-Basis`, which
+rulings 19 and 27 require, and the two §4.9 names, `<hand>-Session` and `Co-Authored-By`.
+Ruling 51
+says a canon commit — his account, a file set within the rulings files, the ledger, the
+standing authority and the two stamp files — is judged on authorship, file set and the
+file's own verification command, with §4.7's landing facts not applying. Does a canon
+commit carry the trailers? The ceremony-amendment landing's third door found the banner
+calling this "recorded and not decided" while the landed §4.7 clause decided it.
+
+**What the hand assumed.** Yes. Ruling 41 was asked of *every* commit and answered "all
+three, as built"; the basis trailer and the two §4.9 trailers all live outside §4.7, which is
+all ruling 51 names — 51 lifts §4.7's landing facts and nothing else. So the deterministic checker asks the three trailers of a
+canon commit as of any other, and the amendment's §4.7 clause and banner both say so.
+
+**Its reasoning.** The trailers exist so he can read which hand made which record. His own
+canon commit is the record where that matters most, because a hand may carry his identity
+under a grant; a trailer that names the hand's session is the one thing that keeps the two
+distinguishable in the log.
+
+**The reversal cost.** Low. A canon commit without trailers is refused by the checker until
+he overturns this; nothing already landed changes.
+
+**How to undo it.** He rules that canon commits carry no trailers; the checker's canon
+shape drops the trailer test in a landing merged by him under ruling 27.
+
+---
+
+## PR-5 · A park that would seal a landing does not apply — 2026-09-15
+
+**The question.** §4.8b of `exchange/THE_HANDOFF.md` at base makes two refusals of one banner
+a HOLD and a page; ruling 50, his live instruction of 2026-09-15 that the file beside this
+ledger records, replaces the page with a method change, and on the same day he directed the
+hand to apply it to this landing (from the session transcript of 2026-09-15, an instrument
+outside this repository). Ruling 50 parks a landing behind the ceremony amendment
+at the third refusal of one banner. The rulings landing — the record of rulings 40–52, ruling 50 among
+them — was refused a third time by its cross-record door, on a count of its own reads that
+goes stale with every read. The amendment's window refuses until the rulings file is on
+`main`. Parking the rulings landing behind the amendment would therefore make the landing
+its own precondition: neither could land. Does the park apply?
+
+**What the hand assumed.** No. Rule 34 of the standing authority says no rule is its own
+precondition; a park that seals the landing it is applied to is that shape. Where ruling
+50's park would seal, the method change repeats instead: the texts are rebuilt from the last
+signed twin plus the enumerated cures, every count of the landing's own reads is removed
+from the landed texts (a count of reads is false at the commit that carries it, by
+construction), and a fresh door of different vantage reads the rebuild beside the doors in
+role. The founder is not paged; the ledger records the decision.
+
+**Its reasoning.** The third-refusal park exists to stop a hand re-sending the same broken
+text; its cost is time, not safety, because every rebuild is doored again. Applied to the
+one landing the amendment depends on, its cost is the amendment itself, which is the cure
+ruling 52 ordered. Rule 34 already carries the principle for cures; this extends it to the
+record of the rule.
+
+**The reversal cost.** Low. If he rules that the park applies, the rulings landing waits;
+the amendment then needs a basis other than a landed rulings file (his own commit of it, or
+a rule-36 exemption he grants), and nothing merged under this entry changes.
+
+**How to undo it.** He says so; the hand parks the rulings landing and dockets the
+amendment's basis as his to supply.
+
+---
+
+## PR-6 · A report lands in the landing that follows the freeze it judged — 2026-09-15
+
+**The question.** Ruling 18 of 2026-09-12 says a report lands when it refuses, discloses a
+defect, or settles a question a later hand must retrieve. In which landing? Carrying a
+freeze's own reports inside that freeze changes the bytes the reports judged, so the
+package needs a further read whose report must then be carried in turn; and, measured on
+2026-09-15, the shared `evidence/doors/README.md` generator refuses a report whose prefix
+it cannot place or whose provenance row is missing, so each carry is also a mechanism
+change. The rulings landing was refused on exactly this shape at its third read.
+
+**What the hand assumed.** A report judging a freeze lands in a later landing whose base
+carries the result of that freeze — as the campaign's evidence landings of 2026-09-11 and
+2026-09-12 carried the reports of the landings before them. A landing's texts say where its
+reads are at freeze time and that ruling 18 routes them to the evidence landing that
+follows; the landing itself carries no report of its own reads. Reports already carried by
+restraint and P0 stand as they are.
+
+**Its reasoning.** Every report still lands, and lands at the earliest commit at which it
+can be retrievable together with the bytes it judged. The regress ends, the count of a
+landing's reads is never a landed number, and the README generator's kinds and provenance
+rows are extended once, in the evidence landing, rather than in every landing that is read.
+
+**The reversal cost.** Low. An evidence landing can carry any report at any time; nothing
+carried before this entry is removed.
+
+**How to undo it.** He rules that a landing carries the reports of its own reads; the hand
+then carries them and accepts the further read each carry requires.
+
+---
+
+## PR-7 · The numeral rule's exemption classes are the hand's design — 2026-09-15
+
+**The question.** Ruling 52 says the deterministic checker refuses a banner carrying a numeral
+that is not a sha, a pull-request number or a date unless it sits in a fenced block beside
+the command that derives it. The ceremony-amendment package's checker — unlanded as this entry
+is written — also exempts a numeral that follows a word in its own label lists (`LABEL_ONE` and
+`LABEL_MANY` in `evals/check_landing.py`, which name the kinds and are the record of them),
+and a clock time. Those two classes are not in his text, except that `pr`, `request`,
+`issue` and their plurals sit in the same lists to serve his own pull-request-number class.
+Whose are they?
+
+**What the hand assumed.** The hand's. A rule number, a section number and a time are not
+counts and cannot go stale the way a count does; refusing them would refuse every banner
+that cites a ruling. The classes are stated everywhere as the hand's design and never as
+ruling 52's words, and the checker's own tests enumerate them.
+
+**Its reasoning.** Ruling 52's purpose is that no count in a banner is maintained by hand;
+a label-bound number is a name, not a count. Widening by two named classes serves the
+purpose without reopening the door to bare counts, which the checker still refuses.
+
+**The reversal cost.** Low. Dropping either class is one regex and one witness in a landing
+merged by him under ruling 27, and banners citing rulings then move those citations into
+fences.
+
+**How to undo it.** He rules that ruling 52 admits only its three classes; the checker drops
+the two, and every banner is regenerated under the narrower rule.
+
+---
+
+## PR-8 · A banner's provenance paragraph is part of what changed — 2026-09-15
+
+**The question.** Ruling 14 of 2026-09-12 trims the banner to what changed, plus pointers.
+The doctrine-min landing's banner door — its reports in the campaign directory, outside this
+repository and not retrievable from it — has asked, and not ruled, whether two paragraphs
+belong in a banner: the one that says who built and who judged, in the form the three texts
+use — the effort as §4.7 fact 7 asks, *"the effort the run asked for"*, and the model as
+requested rather than read back, which fact 7 asks of a door's own review and no artifact
+this landing carries performs — and the one that says what the window's guard proves. Both
+were added to disarm claims the doors found elsewhere — the attribution trailer's bare model
+name, and a quotation the guard now tests.
+
+**What the hand assumed.** They belong. Ruling 14 trims narration of the hand's conduct —
+round counts, self-review, the story of the cure — not the landing's provenance or the
+guarantees its own mechanism proves; who made the record and what the window refuses are
+facts about the landing, and the record is poorer without them. A banner may carry them only
+in a form that says what was requested and asserts nothing about what was served.
+
+**Its reasoning.** The commit message must carry the attribution trailer, which cannot be
+hedged; the hedged sentence beside it is what keeps the record from asserting a model it
+did not measure. A banner that omits it while the commit carries the trailer makes the
+banner and the trailer disagree about which hand made the record.
+
+**The reversal cost.** Low. Striking the two paragraphs is one landing per banner; nothing
+mechanical depends on them.
+
+**How to undo it.** He rules that a banner carries the diff and its pointers only; the
+provenance paragraph then lives in the log entry and the commit message alone.
