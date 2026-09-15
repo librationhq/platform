@@ -7,6 +7,7 @@
 # `abstained` and the card routes to triage_review with everything
 # gathered so far shown to the operator *as claims* — the system
 # degrades to a good inbox, never to silence."
+import hashlib
 import json
 import pathlib
 import sys
@@ -20,7 +21,7 @@ from pydantic import ValidationError  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand import contracts as C  # noqa: E402
 from packages.spine.understand.runs import (  # noqa: E402
-    Prompt, parse_response, prompt_hash, record_step)
+    Prompt, parse_response, prompt_hash, record_step, report_ref)
 
 T = db_util.TENANT
 
@@ -475,8 +476,11 @@ class RunEnvelopeTest(unittest.TestCase):
 
     def test_NO_PROSE_reaches_the_unerasable_row(self):
         # THE P0. `spine.ai_runs` is immutable-at-rest (0007 R4): UPDATE
-        # and DELETE both RAISE, while `shred_envelope` scrubs exactly
-        # `spine.reports.content_text`. A door exercised erasure, watched
+        # and DELETE both RAISE, while `shred_envelope` scrubbed exactly
+        # `spine.reports.content_text` (past tense since 0124 widened it
+        # to the person's whole slice; the withholding this pins is what
+        # stood in for that home until it existed, and still stands where
+        # the ancestry cannot name one). A door exercised erasure, watched
         # the shred report SUCCESS, and found the model's paraphrase of
         # the member's words — naming her supervisor — still sitting
         # here, in a row physically incapable of accepting a scrub.
@@ -502,6 +506,298 @@ class RunEnvelopeTest(unittest.TestCase):
         # the structured claim itself survives — this withholds prose,
         # not the determination the shield depends on.
         self.assertTrue(json.loads(stored)["person_implicating"])
+
+    # ── 0124 · A SHREDDABLE HOME FOR AI PROSE ────────────────────────────
+    #
+    # The P0 above is only half a cure while the prose is DROPPED: nothing
+    # unerasable is written, and the operator loses the rationale with it
+    # ("an operator in `triage_review` cannot yet be shown a step's
+    # rationale"). These seven witness the other half — the prose lands
+    # somewhere a shred can reach, the SAME act erases it, and the
+    # operator gets it back until that act runs.
+    #
+    # **THE SPAN IS NEVER PRINTED.** Membership is asked of the DATABASE
+    # and answered `true`/`false`, so a person's words cross into Python
+    # on neither a pass nor a FAILING assertion — an `assertIn` over the
+    # stored text would echo the paraphrase into every CI log the day it
+    # broke, which is the harm the file is about.
+
+    _PARAPHRASE = "her supervisor Rivera shouted at her on 3rd shift"
+
+    def _holds(self, sql, *params):
+        """Membership, asked of the database rather than carried out of it."""
+        return self._q(f"SELECT EXISTS ({sql})", *params)[0][0]
+
+    def _reported(self, reporter="k.diallo@example.edu",
+                  text="the west stair door sticks"):
+        """A real report on this test's card, with the envelope intake
+        would have minted for it — `intake.intake_report`'s own two
+        statements, in the same order.
+
+        Built by hand rather than through `intake_report` because what is
+        under test is the ANCESTRY, and a hand-built report is the only
+        way to reach the two-reporter card the ambiguous-slice witness
+        needs (`worker.py::_pending_cards` records that no live writer
+        builds one yet).
+        """
+        from packages.spine.store.envelope import ensure_envelope
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, reporter_ref, verification_tier, "
+                "content_text, provenance, intake_priority) VALUES "
+                "(%s, %s, 'member_web', %s, 'unverified', %s, '{}', "
+                "'normal') RETURNING report_id",
+                (T, self.card, reporter, text))
+            report_id = cur.fetchone()[0]
+        dek_id, _salt = ensure_envelope(
+            self.conn, tenant_id=T, person_ref=reporter,
+            data_class="report_content", card_id=str(self.card))
+        return report_ref(report_id), dek_id
+
+    def _seal_paraphrase(self, refs):
+        run_id, _out = record_step(
+            self.conn, tenant_id=T, card_id=str(self.card), step="u1",
+            model_id="m", model_version="v", prompt="…",
+            input_refs=list(refs), source_refs=list(refs),
+            response=C.U1Relevance(
+                rationale=self._PARAPHRASE, confidence=0.9,
+                campus_relevant=True, emergency_like=False,
+                category_hint=self._PARAPHRASE, person_implicating=True))
+        return run_id
+
+    def _prose_survives(self, run_id):
+        return self._holds(
+            "SELECT 1 FROM spine.ai_prose WHERE run_id = %s::uuid "
+            "AND prose::text LIKE %s", run_id, "%Rivera%")
+
+    def test_the_PARAPHRASE_is_ERASED_by_the_ACT_that_erases_the_REPORT(self):
+        """THE P0's cure, end to end, in ONE act.
+
+        A door watched a member's erasure report SUCCESS while the
+        paraphrase naming her supervisor sat in a row physically
+        incapable of accepting a scrub. Nothing about the caller changes:
+        the same `shred_envelope` on the same report envelope. What
+        changes is that the envelope is now a SLICE — the person's
+        content on this card, whatever class it landed in.
+        """
+        from packages.spine.store.envelope import shred_envelope
+        ref, report_dek = self._reported()
+        run_id = self._seal_paraphrase([ref])
+        self.assertTrue(
+            self._prose_survives(run_id),
+            "the rationale never reached the shreddable store, so the "
+            "erasure assertion below would pass against a system that "
+            "still drops a model's prose on the floor")
+        shred_envelope(self.conn, tenant_id=T, dek_id=report_dek)
+        self.assertFalse(
+            self._prose_survives(run_id),
+            "a member exercised erasure, the shred reported SUCCESS, and "
+            "the model's retelling of her words is still here")
+        self.assertEqual(
+            self._q("SELECT content_text FROM spine.reports "
+                    "WHERE card_id = %s", self.card), [("",)],
+            "the report itself must be erased by that same one act")
+        self.assertEqual(
+            self._q("SELECT prose FROM spine.ai_prose "
+                    "WHERE run_id = %s::uuid", run_id), [({},)],
+            "the row STAYS and is empty — a deleted row is "
+            "indistinguishable from a step that never had a rationale, "
+            "and absent is never shown as none")
+        self.assertIsNotNone(
+            self._q("SELECT shredded_at FROM spine.dek_registry WHERE "
+                    "tenant_id = %s AND card_id = %s AND "
+                    "data_class = 'ai_prose'", T, self.card)[0][0],
+            "the prose envelope's own salt must die with the report's, "
+            "or the commitment sealed into the unerasable row stays "
+            "recomputable after the erasure")
+
+    def test_the_UNERASABLE_row_keeps_a_SALTED_commitment_and_NO_PROSE(self):
+        """`prompt_hash` is a BARE sha256 and says so — it has no envelope
+        to reach. This one does, and a bare digest here would be worse
+        than the prompt's: a rationale is a restatement of the report, the
+        row forbids repair, and the digest would sit there confirming
+        candidate reports long after the member's erasure."""
+        ref, _dek = self._reported()
+        run_id = self._seal_paraphrase([ref])
+        self.assertFalse(
+            self._holds("SELECT 1 FROM spine.ai_runs WHERE run_id = %s::uuid "
+                        "AND output::text LIKE %s", run_id, "%Rivera%"),
+            "a model's paraphrase landed in a row that can NEVER be erased")
+        out = self._q("SELECT output FROM spine.ai_runs "
+                      "WHERE run_id = %s::uuid", run_id)[0][0]
+        self.assertIn("rationale", out["_prose_withheld"])
+        com = out["_prose_commitment"]
+        self.assertEqual(com["alg"], "sha256-salted-v1")
+        prose = self._q("SELECT prose FROM spine.ai_prose "
+                        "WHERE run_id = %s::uuid", run_id)[0][0]
+        body = json.dumps(prose, sort_keys=True).encode()
+        self.assertNotEqual(
+            com["hex"], hashlib.sha256(body).hexdigest(),
+            "salted means NOT the bare digest of the paraphrase")
+        salt = bytes(self._q(
+            "SELECT wrapped_dek FROM spine.dek_registry WHERE tenant_id = %s "
+            "AND dek_id = %s::uuid", T, com["dek_ref"])[0][0])
+        self.assertEqual(
+            com["hex"], hashlib.sha256(salt + body).hexdigest(),
+            "the commitment must recompute from the envelope's salt")
+
+    def test_an_UNRESOLVABLE_ancestry_WITHHOLDS_the_prose_it_cannot_erase(self):
+        """The pre-0124 behaviour, kept exactly where it is still right.
+        `report:1` is not a UUID and `spine.reports.report_id` is; a run
+        whose ancestry names no report has no envelope that could erase
+        its prose, so the prose is not written at all."""
+        run_id = self._seal_paraphrase(["report:1"])
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.ai_prose "
+                    "WHERE run_id = %s::uuid", run_id), [(0,)],
+            "prose was stored under no envelope — unerasable by a "
+            "different route than the one 0007 R4 made")
+        out = self._q("SELECT output FROM spine.ai_runs "
+                      "WHERE run_id = %s::uuid", run_id)[0][0]
+        self.assertNotIn("_prose_commitment", out)
+        self.assertIn("rationale", out["_prose_withheld"])
+
+    def test_TWO_REPORTERS_WITHHOLD_rather_than_erasing_only_one_of_them(self):
+        """A paraphrase of two people under ONE person's envelope would
+        let that member's erasure report SUCCESS while the other's words
+        stayed — the P0 again, one degree turned. So it withholds."""
+        ref_a, _a = self._reported("k.diallo@example.edu",
+                                   "the west stair door sticks")
+        ref_b, _b = self._reported("m.reyes@example.edu",
+                                   "the loading dock light is out")
+        run_id = self._seal_paraphrase([ref_a, ref_b])
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.ai_prose "
+                    "WHERE run_id = %s::uuid", run_id), [(0,)],
+            "a two-reporter paraphrase was stored under one reporter's "
+            "envelope, so one of them cannot erase it")
+        self.assertNotIn(
+            "_prose_commitment",
+            self._q("SELECT output FROM spine.ai_runs "
+                    "WHERE run_id = %s::uuid", run_id)[0][0])
+
+    def test_a_SECOND_U_STEP_after_the_ERASURE_WITHHOLDS_not_CRASHES(self):
+        """**THE SIXTH 0124 BEHAVIOUR — the one that took two door rounds
+        to get right, and the only one that had no witness.**
+
+        A door found it live and a door drove the cure live, and a door's
+        probe is transient by construction. `test_migrations.py` states
+        the law this test exists to satisfy: *"an anchor that lives only
+        in prose is one nobody recomputes."* Without this, deleting the
+        `_slice_already_shredded` branch in `record_step` leaves every
+        other test in this suite green.
+
+        THE SHAPE, and all three parts of it are pre-existing:
+        `shred_envelope` marks the person's WHOLE slice shredded;
+        `ensure_envelope` looks a slice up with `AND shredded_at IS NULL`
+        (`envelope.py:29`) and INSERTs when it finds none; and
+        `dek_envelope_unique` (`0007:166-167`) does not exclude shredded
+        rows. Before 0124 no path joined them, because `record_step`
+        never called `ensure_envelope` at all. After it, **the member's
+        own erasure is what guarantees the `ai_prose` envelope is
+        shredded**, and the next automated U-step on that card raised
+        `UniqueViolation` — permanently, since the shredded registry row
+        never goes away, on a path with no human in it
+        (`worker.py::_pending_cards` carries no shredded-card exclusion).
+
+        **AND THE LAST ASSERTION IS THE LEG THAT CATCHES A GUARD WRITTEN
+        TOO WIDE.** A guard keyed on the card, or on the tenant, would
+        also silence a DIFFERENT reporter's prose on that same card, and
+        nothing above this line would notice. That is the failure mode of
+        a cure like this one, so it is witnessed rather than trusted.
+        """
+        from packages.spine.store.envelope import shred_envelope
+        ref, report_dek = self._reported()
+        first = self._seal_paraphrase([ref])
+        self.assertTrue(
+            self._prose_survives(first),
+            "the prose never reached the store, so the erasure below "
+            "would be proving nothing")
+        shred_envelope(self.conn, tenant_id=T, dek_id=report_dek)
+
+        try:
+            second = self._seal_paraphrase([ref])
+        except Exception as exc:
+            self.fail(
+                f"a member exercised erasure and the next U-step on her "
+                f"card raised {type(exc).__name__}: {exc} — and it would "
+                "raise forever, because the shredded registry row never "
+                "goes away, so understanding that card is over")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.ai_prose "
+                    "WHERE run_id = %s::uuid", second), [(0,)],
+            "a fresh paraphrase of her words was stored under an "
+            "envelope whose salt is already destroyed, so no later act "
+            "can erase it")
+        out = self._q("SELECT output FROM spine.ai_runs "
+                      "WHERE run_id = %s::uuid", second)[0][0]
+        self.assertNotIn(
+            "_prose_commitment", out,
+            "the unerasable row carries a commitment for prose that was "
+            "never stored")
+        self.assertIn(
+            "rationale", out.get("_prose_withheld", []),
+            "the step is silent about having withheld, so an operator "
+            "reads an absent rationale as a model that never gave one")
+
+        ref_b, _b = self._reported("m.reyes@example.edu",
+                                   "the loading dock light is out")
+        third = self._seal_paraphrase([ref_b])
+        self.assertTrue(
+            self._prose_survives(third),
+            "one member's erasure silenced ANOTHER member's prose on the "
+            "same card — the guard is keyed wider than the (person x "
+            "card) slice it is supposed to be")
+
+    def test_the_OPERATOR_SEES_the_rationale_and_LOSES_it_to_the_shred(self):
+        """The interim cure's stated cost, repaid and then re-spent the
+        only way it lawfully can be. `console.card_evidence` folds the
+        prose back under `_prose`; after the erasure the surface WITHHOLDS
+        rather than showing an empty rationale as though the model never
+        gave one."""
+        from packages.spine.store.envelope import shred_envelope
+        ref, report_dek = self._reported()
+        self._seal_paraphrase([ref])
+        self.assertTrue(
+            self._holds(
+                "SELECT 1 FROM console.card_evidence WHERE card_id = %s "
+                "AND evidence_withheld = false "
+                "AND claim -> '_prose' ->> 'rationale' LIKE %s",
+                self.card, "%Rivera%"),
+            "an operator in triage_review still cannot be shown a step's "
+            "rationale — the cost the interim cure named is unpaid")
+        shred_envelope(self.conn, tenant_id=T, dek_id=report_dek)
+        self.assertEqual(
+            self._q("SELECT evidence_withheld, claim FROM "
+                    "console.card_evidence WHERE card_id = %s", self.card),
+            [(True, None)],
+            "the evidence surface must withhold once the content behind "
+            "it is gone")
+
+    def test_the_console_READER_cannot_reach_the_PROSE_STORE_at_all(self):
+        """0017's rule, one table later: the reader is sealed out of every
+        base table and reaches content only through its own projections.
+        The OWNER's reach is 0028's `input_refs` rule — `person_ref` is
+        reporter identity and `card_id` can name a card the viewer may not
+        see, so both are unreachable THROUGH the view rather than merely
+        unselected by it."""
+        cols = self._q(
+            "SELECT column_name, "
+            "has_column_privilege('spine_console_reader', 'spine.ai_prose', "
+            "  column_name, 'SELECT'), "
+            "has_column_privilege('spine_console_owner', 'spine.ai_prose', "
+            "  column_name, 'SELECT') "
+            "FROM information_schema.columns WHERE table_schema = 'spine' "
+            "AND table_name = 'ai_prose' ORDER BY column_name")
+        self.assertEqual(len(cols), 6, "the prose store's shape moved")
+        self.assertEqual(
+            [c for c, reader, _ in cols if reader], [],
+            "the console READER can read a column of the prose store")
+        self.assertEqual(
+            [c for c, _, owner in cols if owner],
+            ["prose", "run_id", "tenant_id"],
+            "the DEFINER's reach onto the prose store moved")
 
     def test_no_prose_reaches_the_PROOF_PAYLOAD_either(self):
         # §5.0 step 2: only content HASHES enter the proof log. This was

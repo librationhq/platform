@@ -892,10 +892,22 @@ class ConsoleReadPathTest(unittest.TestCase):
                 "run_id", "tenant_id", "card_id", "step", "model_id",
                 "model_version", "prompt_hash", "output", "confidence",
                 "latency_ms", "source_refs", "created_at"},
+            # 0124, the shreddable home for a model's paraphrase. NEITHER
+            # `person_ref` NOR `card_id` is here: the first is reporter
+            # identity under another name (`spine.dek_registry`'s rule,
+            # two entries up) and the second can name a card the viewer
+            # may not see (`spine.ai_runs.input_refs`'s rule, one entry
+            # up). `prose` IS here, joined on `run_id`, because the view
+            # withholds it with the claim it belongs to at read time —
+            # the owner holding a column is not the projection rendering
+            # it, and an operator who cannot be shown a step's rationale
+            # was the interim cure's stated cost.
+            "spine.ai_prose": {"run_id", "tenant_id", "prose"},
         }, "the definer's reach changed — widening it is a covenant edit")
         self.assertNotIn("reporter_ref", got["spine.reports"])
         self.assertNotIn("payload", got["spine.intake_overflow"])
         self.assertNotIn("person_ref", got["spine.dek_registry"])
+        self.assertNotIn("person_ref", got["spine.ai_prose"])
 
     def test_the_EXISTENCE_SCOPING_debt_has_a_tripwire(self):
         """P2-5. 0015 argued that an elevated card's ROW stays visible
