@@ -251,9 +251,21 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 75,
+            len(self.surfaces), 76,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (73→75 on 2026-08-28 is 0120's "
+            "view entered or left the system. (75→76 on 2026-09-15 is 0124's "
+            "spine.ai_prose — G-14's first door, the P0 the founder put "
+            "ahead of docket item 1: a model's paraphrase used to land in "
+            "spine.ai_runs.output, which is immutable at rest (0007 R4), so "
+            "a member's erasure reported SUCCESS while the paraphrase of "
+            "her words stayed. This is the shreddable home, deliberately "
+            "NOT in the immutable class. RLS-FORCED and tenant-isolated "
+            "like every person-bearing table, and GRANTED TO NO MATRIX "
+            "ROLE: the console owner holds COLUMN-level SELECT on "
+            "(run_id, tenant_id, prose) only, which has_table_privilege "
+            "cannot see — the same invisibility 0028's ai_runs grant has, "
+            "and the reason the per-column tests stay. Before: 73→75 on "
+            "2026-08-28 is 0120's "
             "spine.oncall_contacts + spine.pages — the page lane under the "
             "founder's \"Prep + on-call page\" + seam rulings: the one "
             "on-call human per campus and the page ledger. Both RLS-FORCED, "

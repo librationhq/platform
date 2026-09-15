@@ -952,3 +952,317 @@ you are writing a plan, and a plan does not go in this file.
   pull request 156, `build/freeze-test-cure/doors/` for 159,
   `build/pause-travels/doors/` for 162, `build/stamp/doors/` for 163, and
   `build/rulings/doors/` for this one.
+
+## 2026-09-15T23:22:57+0530 · claude-code · landing
+
+- **commit** `eb18e29` — `git rev-parse --short HEAD` at the moment this entry was
+  written, on `main`.
+- **tree** `clean at eb18e29 when this landing opened`
+- **what was done** A model's paraphrase gets a home a shred can reach. `spine.ai_runs`
+  is immutable at rest — `0007` R4 makes UPDATE and DELETE both RAISE — while
+  `envelope.shred_envelope` scrubbed exactly `spine.reports.content_text`, so
+  `understand/runs.py::record_step` withheld prose entirely rather than write bytes a
+  member could never erase.
+  `db/migrations/0124_a_shreddable_home_for_ai_prose.sql` adds `spine.ai_prose`, keyed on
+  the run and carrying the ancestor report's `card_id` and `person_ref`, deliberately
+  outside `0007` R4's immutable class and RLS-enabled, RLS-forced and tenant-isolated
+  like every person-bearing sibling. `envelope._CONTENT_OF_CLASS` gains an `ai_prose`
+  entry whose scrub is the same rule as `report_content`'s, and `shred_envelope` now
+  erases the whole (tenant × person × card) slice rather than the single envelope it was
+  handed — so the one act that erases a report erases the paraphrase of it, with no
+  second call for a caller to remember. `record_step` writes the withheld prose to that
+  store in
+  the shape it was removed from, under a commitment computed by the salted house
+  primitive `envelope.content_commitment` and sealed into the unerasable row; it
+  withholds exactly as before whenever `source_refs` resolves to no report or to more
+  than one (card × reporter) slice. `console.card_evidence` folds the prose back under
+  `_prose`, with all four of `0030`'s withholding arms byte for byte unchanged. A third
+  door drove one residual in that fold live, and it is disclosed rather than cured: when
+  a run's `output` is a NON-OBJECT jsonb AND a prose row exists, `claim` becomes an
+  ARRAY — `'[1,2]'` yields `[1, 2, {"_prose": …}]` — because the `WHEN p.run_id IS NULL
+  THEN a.output` arm guards only the no-prose case, which is the hazard `0124:139-146`
+  names in its own comment. It is NOT reachable through `record_step`, which always
+  writes an object `output` (a pydantic `model_dump(mode="json")`) and only then inserts
+  the prose row in the same transaction, and `queue.py:427` types `claim` as `object |
+  None` and assumes no shape; but `0028`'s own `EvidenceRow` note (`queue.py:420-426`)
+  says a non-object `output` HAS
+  occurred in this system before, so the pairing is one hand-written row away. Closing
+  it needs a third `WHEN jsonb_typeof(a.output) <> 'object' THEN a.output` arm in a
+  later forward migration, or a CHECK on a table that is immutable at rest — both the
+  founder's to rule, for the same reason this package refused to widen
+  `ensure_envelope`.
+  Both new set-computing readers call the one guard: the widened `shred_envelope`
+  resolves the slice with a `fetchall` over `spine.dek_registry`, and
+  `runs.py::_prose_slice` resolves the ancestor's (card × reporter) with a `fetchall`
+  over `spine.reports`. Each calls `packages/spine/tenancy.py`'s comparing half first,
+  because each seam is handed its tenant by its caller. Neither is EXEMPT: where RLS
+  binds, a mismatched session makes each read EMPTY — a shred that erases nothing, a
+  paraphrase silently withheld — and where it does not bind, each read succeeds against
+  whatever campus it was handed.
+  Two production defects the round-7 doors drove are cured here, neither a sentence
+  defect. A SEALED CALLER'S ARITY: 0124's first cut widened `runs.py::_withhold_prose`
+  from two values to three and updated the three callers inside that file, leaving the
+  two outside it unpacking two — `understand/prompts.py:631`, the ratified renderer
+  `prompts_for` reaches on every pass, and `tests/test_client.py:855`. Driven,
+  `test_client` + `test_prompts` printed `Ran 70 tests` · `FAILED (errors=23)`, every
+  one `ValueError: too many values to unpack (expected 2, got 3)`, against the same
+  modules `OK` at base. `prompts.py` is SEALED (`tools/session.py:115`) and its header
+  is the founder's ratification ruling, so the caller cannot be edited to meet a new
+  arity — which means the arity was never the thing to change. `_withhold_prose` is
+  restored to its `eb18e29` two-value contract and the prose-keeping shape lives beside
+  it as `_withhold_and_keep_prose`, which `record_step` calls and to which
+  `_withhold_prose` delegates — a third door measured that the word "only" was false
+  there, the delegation itself being a call; the two-value seam
+  DELEGATES to it rather than restating it, because `prompts.py:606`'s ratified law is
+  that the prose is withheld "THROUGH `runs._withhold_prose` ITSELF … The same function
+  the seal uses does it here, recursively, so the two can never disagree about what
+  prose is" — a copy would have made that law false. The two modules now print
+  `Ran 70 tests … OK`. A MEMBER'S ERASURE USED TO BREAK THAT CARD'S UNDERSTANDING PATH
+  FOREVER: `shred_envelope` marks the whole slice shredded, `ensure_envelope` looks a
+  slice up with `AND shredded_at IS NULL` and INSERTs when it finds none, and
+  `dek_envelope_unique` does not exclude shredded rows. Both ingredients are
+  pre-existing and byte-identical at `eb18e29` — the lookup and the constraint, the
+  module's own docstring's wording; `shred_envelope`'s marking statement DID move,
+  from `dek_id = %s` to `dek_id = ANY(%s::uuid[])`. 0124 adds the PATH, so after it the
+  member's own erasure
+  guarantees the `ai_prose` envelope is shredded and every later U-step on that card
+  raises `UniqueViolation` permanently, failing closed to `triage_review` on a path with
+  no human in it (`worker.py::_pending_cards` carries no shredded-card exclusion).
+  Driven live, before and after. The cure is this module's own law — where there is no
+  shreddable home, WITHHOLD — scoped to the `ai_prose` class on that card, which a
+  third door measured and which is said here rather than letting "no shreddable home"
+  read wider: an erasure landing before the first U-step marks no `ai_prose` envelope
+  shredded, because none exists yet, so a later U-step mints one and stores — prose
+  that stays erasable, since `shred_envelope`'s slice query carries no `shredded_at`
+  filter and a re-shred of her report envelope reaches it, and which is not the P0's
+  shape. Keying on ANY shredded envelope in the slice is a behaviour change to the
+  withholding rule, the founder's to weigh, so the guard is NOT widened here. As
+  shipped it is collapsed into the same `None` `_prose_slice` already answers an
+  unresolvable ancestry with. `ensure_envelope` and the constraint are
+  untouched, because `intake.py:155` shares that primitive and widening it is the
+  founder's to rule.
+  It has a witness now — the thing both round-8 doors refused over: `runs.py` gained 84
+  lines including that branch while `test_understand.py` had not moved, so deleting the
+  guard left every test green, and the repository's own law in a file this package edits
+  is that "an anchor that lives only in prose is one nobody recomputes". The sixth
+  witness sits beside the others in `test_understand.py::RunEnvelopeTest`, on their
+  own fixture: shred, seal again on the same card, assert no raise, no second
+  `spine.ai_prose` row, no `_prose_commitment` but `rationale` in `_prose_withheld`, and
+  — the leg that catches a guard written too wide — that a different reporter's prose on
+  that card still stores. Can-it-fail both ways: with the branch disabled it fails on
+  `UniqueViolation` on `dek_envelope_unique`; with the guard widened past the
+  (person × card) slice it fails on the last assertion instead. The re-drive set is DERIVED
+  rather than chosen around the files
+  this package changes — every importer of the one symbol whose shape it moves
+  (`_withhold_prose`, whose shape an earlier cut moved and this one RESTORES, named by
+  the round-7 banner door's refusal rather than by a sweep of mine — an AST comparison
+  of every `def`/`class` in the four changed modules against `eb18e29` shows the
+  shipped package reshapes no pre-existing symbol at all; `git grep -l` at base names
+  `prompts.py`, `test_client.py`, `test_prompts.py`, `runs.py` and `fix_plan.md`), the TEN
+  modules the round-7 code door's own
+  `rglob`/DERIVED sweep returns — re-derived here, nine of which genuinely walk the
+  tree while `test_suite_integrity` enters on a prose match — plus four more that came
+  from that round's required list, the package's own four test modules, the one suite
+  outside those three that imports `store.envelope` (`test_intake`), and
+  `test_taxonomy`, `test_triage` and `test_session_tool` carried forward rather than
+  pruned — both labels narrowed this round, because a label claiming every importer of
+  a changed module covers eighteen suites and not one, and of the three carried only
+  `test_taxonomy` is a caller (of `record_step`); `test_triage` and `test_session_tool`
+  entered earlier rounds' sets on text matches they do not import — the last two
+  groups stated because a round-9 door re-derived the set from the first three and
+  reached twenty, not the twenty-two of the five groups, the set being wider than its
+  stated rule and never
+  narrower. The set is still not every importer, and that is said rather than implied:
+  by AST, eighteen suites import one of the three changed production modules, ten are
+  among the twenty-three and eight are not (`test_api`, `test_model_routing`,
+  `test_pii`,
+  `test_provider`, `test_provider_health`, `test_runs_domain_separation`, `test_spend`,
+  `test_walk_front`), of which a round-10 door drove four green and four were not
+  driven. That door counted ten outside by `git grep -l`; the two it adds name
+  `understand.pipeline` in prose and import nothing this package changes.
+  The gate found the one no derived set could: the whole oracle went RED on
+  `packages/spine/tests/test_tenant_coherence.py`, a census over the live schema that
+  imports nothing this package changes and walks no tree, `FAILED (failures=3)` in
+  shard 5 of 6. The first failure was a real hole in this landing's own migration —
+  0124's `ai_prose`→`ai_runs` edge was single-column into a tenant-scoped table, the
+  shape `0004` was written to destroy, and RI checks bypass RLS — so 0124 now carries
+  the composite `(tenant_id, run_id)` edge and the `ai_runs_tenant_run_key UNIQUE`
+  the edge resolves against, with `run_id` still the primary key. The other two are
+  that file's dated pins, extended in its own voice with 0124's edges and the reason,
+  never by widening a tolerance: the governed foreign-key floor 33 → 35 and the
+  internal RI trigger count 336 → 348, each derived by measuring which constraints
+  the tests' own queries count. The module joins the package and the set as (f), which
+  no rule above reaches — it enters because the gate found it; its whole
+  shard was re-run — `Ran 355 tests … OK`, the same 355 the RED capture reported. And it
+  is the SECOND time the whole oracle has found what a derived set did not reach: the
+  first was round 7's `test_EVERY_SET_COMPUTING_READER_CALLS_THE_ONE_GUARD`, whose
+  module `test_tenancy_guard` is in this set only through criterion (b), the round-7
+  code door's sweep that finding produced.
+  Seven tree-walkers are outside it, not one — by AST over `packages/spine/tests` for a
+  module that resolves the repository root and globs or walks it — the inside-the-set
+  total is left UNCOUNTED here, because three instruments implementing those same words
+  returned three different totals, and they differ only INSIDE the twenty-three: on
+  `test_suite_integrity`, which resolves the TESTS directory rather than the repository
+  root, and on `test_session_tool`, which binds `_REPO` from three `dirname`s and
+  `os.walk`s two subtrees, so a pattern keyed on a bare `REPO` misses it. EVERY ONE OF
+  THEM RETURNS THE SAME SEVEN OUTSIDE, which is the half that governs coverage:
+  `test_adapter_sources`, `test_console_design`,
+  `test_console_freeze`, `test_console_lexicon`, `test_console_panel_sentences`,
+  `test_fictional_register` and `test_readability_floor`. Four walk `web/src` only, over
+  `.ts`/`.tsx`, which this package does not touch; `test_adapter_sources` globs
+  `session/harness/*.md`; `test_fictional_register` walks every top-level directory and
+  its subject includes this package's new `example.edu` fixtures; and
+  `test_console_lexicon` globs `db/migrations/*.sql`, THE ONE DIRECTORY THIS LANDING
+  GROWS — it reads every migration's `CHECK` verbs and every migration's string
+  literals, and `0124` adds NEITHER — it carries no `CHECK` at all and seeds no
+  `spine.event_literals` row, its only `INSERT` being the `schema_migrations` stamp, so
+  BOTH derivations are unchanged by it; it is driven because it globs the directory this
+  landing grows, not because it reads new words from it. A round-9 door drove
+  `test_fictional_register` at `Ran
+  12 … OK`; a round-13 banner door found `test_console_lexicon` and drove it at `Ran 17
+  … OK`; a round-13 code door's report named six of the seven under "tree-walkers
+  outside the set" and COVERED the seventh, `test_adapter_sources`, inside its shard-1
+  run: that door derived `test_migrations` into shard 1 of 6, twenty modules, and
+  `test_adapter_sources` sits in that same shard — a membership any reader can recompute
+  from `evals/statespec_shards.py`'s own `partition()`, so THE STEP from that door's
+  shard-1 run to this module's coverage rests on nothing the repository does not hold —
+  while what that report itself named, and how it sharded, stand on that report, which
+  is outside the tree. This clause's earlier form was that door's OWN loose wording,
+  carried over unchanged from its round-14 report; the correcting came a round
+  later, in round 15, at that door's own request — which is the order those two steps
+  happened in. All seven
+  are driven here,
+  serially on one worker under `python3.14`: `test_adapter_sources` `Ran 17 … OK`,
+  `test_console_design` `Ran 20 … OK`, `test_console_freeze` `Ran 15 … OK`,
+  `test_console_lexicon` `Ran 17 … OK`, `test_console_panel_sentences` `Ran 16 … OK`,
+  `test_fictional_register` `Ran 12 … OK`, `test_readability_floor` `Ran 4 … OK`. The
+  earlier form of this sentence said ONE, and a closed count at the end of this
+  landing's central disclosure is the count that most has to be right. Twenty-three
+  in all, `Ran 749 tests in 561.656s … OK` under `python3.14`
+  at `SPINE_TEST_WORKER=3020`. Four of the twenty-three import under `python3.12`, which
+  carries neither `psycopg` nor `pydantic` here; two pass and two fail identically at
+  `eb18e29` with no package applied, so those two are the missing dependency and not
+  this landing.
+- **what this entry corrects** The interim cure's own stated cost — *"an operator in
+  `triage_review` cannot yet be shown a step's rationale, because there is nowhere
+  shreddable to put it"* — is paid back, and three clauses that justified a refusal by
+  "this module has nowhere shreddable to keep them" (`understand/runs.py`'s invented-leaf
+  refusal and its two citations in `understand/pipeline.py`) are struck rather than left
+  to age: the home exists, and the refusals now stand on the reason that outlives the
+  storage question. Two counting anchors moved and are re-pinned with their measurements
+  rather than adjusted quietly: `ENABLE ROW LEVEL SECURITY` over the comment-stripped
+  migration corpus goes 55 → 56 in `test_migrations.py`, and 52 of 66 `spine` tables
+  carry RLS live with 52 FORCE; `test_access_matrix.py`'s surface count goes 75 → 76
+  with the sentence the failure message asks for, dated 2026-09-15 — this landing's own
+  commit date, which every dated stamp this package adds now carries: a banner door and
+  a third door each measured the convention — for the twelve most recent `⟢` heads in
+  `fix_plan.md`, 12 of 12 match their introducing commit's authored date — so the banner
+  head, this file's move date and `test_migrations.py`'s `52 of 66` were levelled from
+  2026-09-13, while the `ruling 25 of 2026-09-13` citations keep the RULING's own date.
+  A third door's hedge is carried in its own words: the `52 of 66` stamp is "arguably a
+  measurement date, which may lawfully precede the landing". It is levelled anyway, so
+  one landing carries one date. The ALWAYS-trigger anchors do NOT move — 62
+  in text, 57 live; the new table is outside the immutable class on purpose.
+  `test_console.py`'s catalogue pin of the console owner's
+  base-table columns gains `spine.ai_prose` as `{run_id, tenant_id, prose}` — that
+  entry's comment placed `spine.dek_registry` four entries up where the dict, counted
+  in place, puts it two, and the round-7 code door read it in place;
+  `person_ref` and `card_id` are withheld from the DEFINER itself, on `0021`'s rule for
+  reporter identity and `0028`'s for a ref that can name a card the viewer may not see.
+  `0124` is FORWARD-ONLY and its header says so in those words: this repository has no
+  down-migrations, and the honest undo is a later forward migration that drops the table
+  and removes the class entry in the same change. One more clause was half-true
+  when it was written and is now whole: the widened resolution query uses `IS NOT
+  DISTINCT FROM` for the card, but both scrubs still match it with a plain `=`, so a
+  card-less slice (S7-1's
+  un-anchored appeal) is RESOLVED and then REFUSED at the rowcount rather than erased.
+  `report_content`'s `=` is byte-identical at `eb18e29` — this landing neither caused
+  it nor cures it — while `ai_prose`'s is NEW here, written to that same shape so the
+  two stay one rule rather than two that can drift. It fails in the safe
+  direction, and no path reaches it today, because both
+  registry writers pass a real card and `spine.ai_prose.card_id` is NOT NULL by
+  `0124`. The comment beside it stated only the first half, which would have read as
+  end-to-end handling; it now states both.
+- **what is next** The docket entry this closes named the ceiling it was landing under —
+  *"it must land before the pipeline meets real content, which costs nothing today
+  because nothing runs"* — and that ceiling still holds: there is no production caller of
+  `shred_envelope`, so the erasure act this landing widens is exercised by the suite and
+  by nothing else yet. Ruling 25 of 2026-09-13 — recorded in
+  `exchange/STANDING_AUTHORITY.md` among the session rulings the hand wrote down,
+  not among the six he was asked closed questions on — put this ahead of docket item
+  1; item 1 is F-010 (A), routing seals the leaf, and its briefs are
+  `evidence/briefs/arc-f010a-dispatch-prompt.md` and
+  `evidence/briefs/door-f010a-prompt.md`, both scrubbed against an older main and needing
+  re-derivation against HEAD before dispatch. Three things this landing deliberately did
+  not do, each left to a hand that can rule on it: `session/STATE.toml` gains no row,
+  because the docket rows there are the founder's numbered order and this item is not one
+  of them; the card-less scrub is not built, because moving those two
+  statements to `IS NOT DISTINCT FROM` is a behaviour change to a destructive
+  primitive; and `db/apply_harness.py`'s new §4c probes were written but not RUN, because
+  the harness names a fixed scratch container (`db/apply_harness.py:107`,
+  `CONTAINER = "spine-scratch-pg"`) that a concurrent hand would collide with — every
+  assertion in them was instead witnessed live against a worker-isolated database built
+  from migration zero. The landing's basis is UNATTENDED, RULING 19 — the trailer reads
+  `unattended · ruling 19 · exchange/STANDING_AUTHORITY.md at eb18e29 · banner door and
+  code door, both SAFE TO LAND on earlier bytes, carried verbatim into evidence/doors/`,
+  and UNATTENDED is NOT ruling 19's word — ruling 19 in `exchange/STANDING_AUTHORITY.md`
+  reads "The hand lands without asking when all three hold" — it is the basis vocabulary
+  of restraint's deterministic checker for a landing the hand makes under ruling 19
+  without the founder's dated live word, and the trailer token itself stands: that
+  checker takes `founder
+  <YYYY-MM-DD>` or `unattended` and nothing else, and it refused an earlier form of this
+  trailer that began `ruling 19 ·`. Ruling 19 is recorded in
+  `exchange/STANDING_AUTHORITY.md` at this landing's base: two checkers
+  that built none of this each signed SAFE TO LAND, and both reports land with it
+  verbatim and unedited at `evidence/doors/banner-door-p0-prose.md` and
+  `evidence/doors/code-door-p0-prose.md`, with `evidence/doors/README.md` re-derived
+  over them by the campaign's shared generator. Each carried report states a model and
+  an effort as bare fact — `Model: claude-opus-5 · Effort: maximum`, at line 3 of each —
+  without saying whether the model was read back from the harness's own answer or taken
+  from the request, which is the distinction §4.7(7) asks for. Nothing retrievable at
+  this commit establishes either, so those two lines are carried as THE REPORTS' OWN
+  WORDS and not as an established fact about what judged; they are not amended to say
+  so, because amending them would falsify the verbatim-and-unedited claim above. The
+  same holds for the hand that built this, and the hand is the SESSION rather than any
+  one model in it: this landing is gated from Claude Code session
+  `session_01RBrvKWgA736kcFfRnNATCt`, with Fable 5.1 orchestrating and its maker and its
+  doors Opus 5 subagents at requested effort, which is why the attribution trailer reads
+  `Co-Authored-By: Claude Fable 5.1`. Model and effort are REQUESTED, NOT MEASURED for
+  every one of them.
+  Those two paths are COUNTED,
+  never digested, which is the round-7 code door's second refusal: the window pinned
+  all eleven package files of that day by digest, and a digest is the wrong instrument
+  for those
+  two — it would have to be computed before the bytes exist wherever a carried report
+  is ever replaced, and a table signing a report beside it would need its own digest
+  inside that report, which does not terminate. The window now pins TEN and
+  checks the two carried paths for presence and for a verdict — the last non-empty line,
+  `*`/`_` and whitespace stripped, ending `SAFE TO LAND`, with `NOT SAFE TO LAND`
+  excluded first, which is the campaign's `build/coordinator/post-door-reports.sh` —
+  outside this repository, like the window itself — copied character for character. The
+  five-statement shred log and the 176 → 189 / 603 → 618 line citations
+  this entry carried last round described a report that no longer lands and are struck
+  rather than re-pointed. And the docket close is an APPEND, not a tick:
+  `exchange/THE_HANDOFF.md` §4.7(1) makes `fix_plan.md` append-only ("zero deletions,
+  every base line present in order") and all eight prior landings carry −0, while the
+  window rewrote `- [ ]` to `- [x]` in place — `+169 −1` as the round-7 banner door
+  measured it. The base entry is now left byte-for-byte and the close is a new line
+  above it; driven at base, §2c produced −0 with all 22,137 base lines present in order.
+  Neither door signed these exact bytes:
+  the banner door signed the round-2 texts, round 3 cured the four non-refusing
+  findings it left, the code door signed the round-3 bytes, and the rebase from
+  `0358020` onto `eb18e29` moved them a third time (`6d36d0a2dfcbd5a6`, the bytes both
+  doors judged in round 4), and the H-1, H-2 and H-3 cures moved them a fourth,
+  this tenancy-guard cure a fifth, the round-7 doors' two refusals a sixth, and the
+  round-8 doors' a seventh. Both
+  reports still measure against
+  `0358020`, the base each actually read, and say so in their own headers — a maker
+  does not restate a checker's measurement against a tree the checker never saw. The
+  verdicts on these exact bytes are the doors' own later reports, which are not
+  in this repository and cannot be: carrying a door report in changes the package that
+  report describes, so a carried report necessarily predates the package containing it
+  and the regress has no fixed point. The gap is stated with its digests rather than
+  closed, and no door has judged it a reason to hold, and those verdicts live outside this
+  repository — neither
+  carried report judges it, which the round-7 banner door measured and this
+  sentence no longer claims.

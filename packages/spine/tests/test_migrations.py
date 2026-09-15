@@ -563,6 +563,44 @@ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
     # two ratified words are present; a reassigned+open pair stands
     # while a second open row refuses at the index.
     "0122": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+    # 0124 is G-14's first door, the P0 the founder put ahead of docket
+    # item 1 — ruling 25 of 2026-09-13, recorded in
+    # `exchange/STANDING_AUTHORITY.md` among the session rulings the hand
+    # wrote down, not among the six he was asked closed questions on:
+    # `spine.ai_runs` is immutable at rest
+    # (0007 R4) while `shred_envelope` scrubbed exactly
+    # `spine.reports.content_text`, so a model's paraphrase — §5.0's W5-1,
+    # "a model's paraphrase is new bytes" — landed where no erasure could
+    # ever reach it. TWO weakening shapes, in file order:
+    #   `GRANT` — column-level SELECT on the new `spine.ai_prose` to the
+    #   console OWNER, which is 0028's grant one table over and the same
+    #   class of reach: a DEFINER widened onto member-derived content.
+    #   `person_ref` (reporter identity) and `card_id` (a card the viewer
+    #   may not see) are DELIBERATELY ABSENT on 0028's `input_refs` rule,
+    #   so they are unreachable through the view rather than merely
+    #   unselected by it.
+    #   `CREATE OR REPLACE VIEW` — `console.card_evidence` folds the prose
+    #   the seal withheld back under `_prose`, which is the interim cure's
+    #   own stated cost repaid ("an operator in `triage_review` cannot yet
+    #   be shown a step's rationale"). ALL FOUR withholding arms are byte
+    #   for byte 0030's; the concatenation is guarded on a prose row
+    #   existing, because `output` is jsonb with no object constraint and
+    #   `x || '{}'` on an array APPENDS rather than merges. `OWNER TO`,
+    #   `security_invoker = false` and `security_barrier = true` are all
+    #   re-issued, because `CREATE OR REPLACE VIEW` erases reloptions.
+    # RE-WITNESSED LIVE in db/apply_harness.py §4c beside 0028's own
+    # probes, both halves: the reader is refused `spine.ai_prose` on three
+    # reach shapes — named="permission denied" — while the OWNER is
+    # refused `person_ref` and `card_id` and HOLDS `prose`, so the
+    # discriminator is there and "denied everything" cannot pass for a
+    # surface that works. RE-WITNESSED in packages/spine/tests/
+    # test_understand.py, each by its own named test: the paraphrase is
+    # erased by the act that erases the report, the row keeps only a
+    # SALTED commitment, an ancestry that resolves to no slice or to two
+    # withholds instead of storing prose it could not promise to erase,
+    # and the operator reads the rationale back through the view until the
+    # shred, after which the view withholds and the store holds '{}'.
+    "0124": ["GRANT", "CREATE OR REPLACE VIEW"],
     # 0094's DROP CONSTRAINT is 0091's own allowlist act, one table over
     # and one word wider: the founder's R6 (frontier council 2026-08-12)
     # opens the restore-reach task from a THIRD fact — a channel the
@@ -1289,8 +1327,12 @@ _WEAKENING = re.compile(
     # witness; it closed the behaviour and left the SPELLING to him,
     # because a spelling is paid for in false positives. There are none
     # to pay here — the corpus carries this shape ZERO times, against
-    # 62 `ENABLE ALWAYS TRIGGER` and 53 `ENABLE ROW LEVEL SECURITY`
-    # that a looser pattern would have reddened. Both are anchored in
+    # 62 `ENABLE ALWAYS TRIGGER` and ~~53~~ **56** `ENABLE ROW LEVEL
+    # SECURITY` that a looser pattern would have reddened. (53 was
+    # ALREADY STALE before 0124 — the anchor below read 55 — and 0124's
+    # `spine.ai_prose` makes it 56. This comment names that anchor, so
+    # it moves with it rather than being left to rot beside it.)
+    # Both are anchored in
     # `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`, where
     # the measurement that produces both numbers is written down.
     # **NOT WIDENED BEYOND HIS WORDS:** bare `ALTER TABLE … ENABLE
@@ -1595,9 +1637,16 @@ class TestMigrationCorpus(unittest.TestCase):
         loops (0034, 0035, 0046, 0047) that re-enable whatever the
         catalog query in front of them returns. 57 distinct pairs, 57
         ALWAYS triggers live, and no spine trigger in any other state.
-        55 for `ENABLE ROW LEVEL SECURITY` was correct and is the same
-        under both text readings (51 spine tables carry RLS live, of 65;
-        0120's oncall_contacts and pages both ENABLE+FORCE).
+        ~~55~~ **56** for `ENABLE ROW LEVEL SECURITY` is the same under
+        both text readings (~~51 spine tables carry RLS live, of 65~~ —
+        **52 of 66 on 2026-09-15**, and 52 FORCE, so the two still
+        reconcile). The one that moved is 0124's `spine.ai_prose`, the
+        shreddable home for a model's paraphrase; it ENABLEs and FORCEs
+        like every person-bearing sibling. **The ALWAYS-trigger anchors
+        did NOT move.** 0124
+        adds a table that is deliberately OUTSIDE 0007 R4's
+        immutable-at-rest class, because prose in a row that forbids
+        UPDATE is prose a member can never erase.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1612,7 +1661,7 @@ class TestMigrationCorpus(unittest.TestCase):
             "that lives only in prose is one nobody recomputes")
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
-                               re.IGNORECASE)) for s in stripped), 55,
+                               re.IGNORECASE)) for s in stripped), 56,
             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
             "two places")
 
