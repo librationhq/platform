@@ -1088,3 +1088,27 @@ you are writing a plan, and a plan does not go in this file.
   presumed ruling PR-6, a read of these texts that refused or disclosed a defect lands
   under `evidence/doors/` in the evidence landing that follows, and a routine clean read
   stays in the campaign directory under `build/rulings/`.
+
+## 2026-09-19T08:29:15+0530 · claude-code · landing
+
+- **commit** `92c1933` — `git rev-parse --short=7 HEAD` at the moment this entry was
+  written, on `main`. The width is pinned because `--short` is auto.
+- **tree** `clean at 92c1933 when this landing opened`
+- **what was done** `AGENTS.md` and `CLAUDE.md` each carried one stanza saying a
+  delegated, scheduled or unattended session is the accountable hand only when its landing
+  carries an approving review posted by the door identity `libration-door`. Rulings 12 and
+  13 of `exchange/RULINGS_2026-09-12.md` retired that mechanism and put a declared basis
+  plus a checker in its place; the stanza taught it anyway. One stanza in each file is
+  replaced and the replacement is byte-identical in both. The diff of this commit is the
+  whole of what changed, and is the evidence for it. BASIS. Ruling 43 of
+  `exchange/RULINGS_2026-09-15.md`, his word of 2026-09-15 for this sealed edit: "Sealed
+  pair only, under ruling 21." and "This narrows ruling 21's grant of fourteen to two; it
+  does not widen it." Ruling 21, which it narrows, is recorded in
+  `exchange/STANDING_AUTHORITY.md`. Both files are in the tree at `92c1933`, this commit's
+  base.
+- **what this entry corrects** NOT ESTABLISHED HERE. That the replacement is the best
+  available wording. What the other files ruling 21's grant names now say — this landing
+  reads none of them. What model or effort served any hand that touched this: no harness
+  answer was read back.
+- **what is next** The files ruling 21's grant names beyond this pair are untouched here
+  and are not docketed by this landing.
