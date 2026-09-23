@@ -1,0 +1,6 @@
+precheck 20260923T200942Z — CLEAN — 26/26 checks
+report: /Users/deepankerseth/Work/Libration AI Platform/.claude/worktrees/new-session-10d07a/exchange/inference-whole-pass-2026-09-23/candidate12/precheck/precheck-20260923T200942Z.txt
+child start-to-first-read, three runs (ms): 21 22 21
+launching at 2026-09-23T20:09:42Z from /Users/deepankerseth/Work/Libration AI Platform/.claude/worktrees/new-session-10d07a/exchange/inference-whole-pass-2026-09-23/candidate12/phase-rehearsal-v2
+invocation: /private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python -I -S -B -X pycache_prefix=/Users/deepankerseth/Work/Libration AI Platform/.claude/worktrees/new-session-10d07a/exchange/inference-whole-pass-2026-09-23/candidate12/phase-rehearsal-v2/parent-pycache-absent /Users/deepankerseth/Work/Libration AI Platform/.claude/worktrees/new-session-10d07a/exchange/inference-whole-pass-2026-09-23/candidate12/phase-rehearsal-v2/run_db.py --runner-sha 2310a3dc80dc630880502ccd5499493e6f8fdcad7af3dca6019f94c69e040ed7 --preflight-result-sha e308fe85acd58feb3c922abec4a09bde4a1ddf23a10ad5254664397479217132
+{"passed": true, "error": null, "child_exit_code": 0, "child_reaped": true, "owned_container_absent": true, "input_drift": [], "elapsed_seconds": 62.5301411250839}
