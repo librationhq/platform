@@ -579,11 +579,42 @@ def main() -> int:
                     tenant=TENANT) == "true,NULL", \
             "a run with NO recorded ancestry rendered its claim — the " \
             "shield fails OPEN on the one case reachable by plain omission"
+        # 0124's SHREDDABLE HOME joins this section, because its GRANT is
+        # the same class of reach: a DEFINER widened onto a table that
+        # holds a model's paraphrase of member content. Both halves again.
+        for reach in ("SELECT prose FROM spine.ai_prose",
+                      "SELECT person_ref FROM spine.ai_prose",
+                      "SELECT * FROM spine.ai_prose"):
+            psql(f"SET ROLE spine_console_reader; {reach};",
+                 tenant=TENANT, expect_fail=True,
+                 named="permission denied")
+        # `person_ref` (reporter identity) and `card_id` (a card the
+        # viewer may not see) are withheld from the OWNER ITSELF, on
+        # 0028's `input_refs` rule — unreachable through the view rather
+        # than merely unselected by it. Asked of the privilege system.
+        for column in ("person_ref", "card_id"):
+            assert psql("SELECT has_column_privilege('spine_console_owner',"
+                        f" 'spine.ai_prose', '{column}', 'SELECT')::text;"
+                        ) == "false", \
+                f"the console OWNER can read `spine.ai_prose.{column}` — a " \
+                "definer that holds it can project it at any time"
+        # …and the discriminator, or "denied" would be equally true of a
+        # table nobody granted anything on, which would pass while making
+        # the rationale surface impossible to build.
+        assert psql("SELECT has_column_privilege('spine_console_owner',"
+                    " 'spine.ai_prose', 'prose', 'SELECT')::text;"
+                    ) == "true", \
+            "the console OWNER cannot read `spine.ai_prose.prose` — the " \
+            "view that gives an operator a step's rationale cannot work"
         print("• evidence surface (0028): reader DENIED spine.ai_runs on "
               "three reach shapes · `input_refs` denied to the OWNER "
               "itself (asked of has_column_privilege, not of a query "
               "shape) · its own projection readable · no-context empty · "
               "empty ancestry WITHHELD live (fail-closed)")
+        print("• prose store (0124): reader DENIED spine.ai_prose on three "
+              "reach shapes · `person_ref` and `card_id` denied to the "
+              "OWNER itself · `prose` held by the OWNER, so the rationale "
+              "surface can actually be built")
 
         # 4d · THE WORKER RESTRAINT — §5.4/Goal §11: cross-card
         # per-worker aggregation is a **missing capability, not a

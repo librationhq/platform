@@ -914,9 +914,14 @@ def _the_graph_release_must_be_the_one_in_force(step, output, in_force):
 
     **THE ECHOED VALUE IS NOT REPEATED INTO `detail`**, for the reason
     `parse_response` gives when it refuses an invented leaf: those are
-    model-authored bytes and this module has nowhere shreddable to keep
-    them. The release IN FORCE is ours and is named instead, which is the
-    half an operator actually needs.
+    model-authored bytes ~~and this module has nowhere shreddable to keep
+    them~~. **THE SECOND CLAUSE IS STALE AND IS STRUCK RATHER THAN LEFT
+    TO AGE:** 0124 built the shreddable home, and `detail` reaches it
+    whenever a run's ancestry resolves to one slice. `parse_response`
+    carries the reason that survives — a model-chosen string would be
+    present or gone depending on an ancestry the operator cannot see. The
+    release IN FORCE is ours and is named instead, which is the half an
+    operator actually needs.
 
     **`in_force is None` SKIPS, and that is not a hole.** An unseeded
     campus has no graph to verify against; `spend.py`'s law for a missing
@@ -1098,8 +1103,11 @@ def _an_identifier_must_be_on_the_list(step, output, on_the_list):
     floor's own reading, and that is 0018's to make, not this seam's.
 
     **The offending ids are NOT echoed into `detail`** —
-    model-authored bytes, and this module has nowhere shreddable to keep
-    them (`parse_response`'s rule for an invented leaf). The SIZE of the
+    model-authored bytes ~~, and this module has nowhere shreddable to
+    keep them~~ (`parse_response`'s rule for an invented leaf, whose
+    second clause 0124 retired: the home exists, and the reason that
+    survives is that a model-chosen string would be present or gone
+    depending on an ancestry the operator cannot see). The SIZE of the
     list we showed is ours and is named instead, which is the half an
     operator actually needs: `0` says the campus was never seeded, and
     any other number says the model was shown a list and went outside it.

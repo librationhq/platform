@@ -1250,3 +1250,115 @@ you are writing a plan, and a plan does not go in this file.
   answer was read back.
 - **what is next** The files ruling 21's grant names beyond this pair are untouched here
   and are not docketed by this landing.
+
+## 2026-09-24T04:14:08+0530 · claude-code · landing
+
+- **commit** `50e5fd6`
+- **what was done** WHY. `spine.ai_runs` is immutable at rest — migration `0007` R4
+  makes UPDATE and DELETE both RAISE — so a model's retelling of a member's words had no
+  erasable home, and `packages/spine/understand/runs.py::record_step` withheld the prose
+  rather than write bytes she could never erase. The shape is the founder's, ruled as
+  ruling 48 of `exchange/RULINGS_2026-09-15.md`: "Slice-scoped as built; narrower erase
+  when a real need appears." WHAT CHANGED.
+  `db/migrations/0124_a_shreddable_home_for_ai_prose.sql` adds `spine.ai_prose`: one row
+  per run, carrying the ANCESTOR report's `card_id` and `person_ref` and the model's
+  prose as `jsonb`. It is RLS-enabled, RLS-forced and tenant-isolated, and deliberately
+  OUTSIDE migration `0007` R4's immutable class, because prose in a row that forbids
+  UPDATE is prose a member can never erase. It carries three foreign keys: `tenant_id`
+  into the tenant registry `spine.tenants`, and two COMPOSITE edges —
+  `(tenant_id, card_id)` into `spine.cards` and `(tenant_id, run_id)` into
+  `spine.ai_runs`. Those two are composite because RI checks bypass RLS by design, so a
+  single-column edge into a tenant-scoped table admits a row in one campus pointing at
+  another campus's row; `ai_runs_tenant_run_key UNIQUE (tenant_id, run_id)` is added for
+  the second to resolve against, and `run_id` stays the primary key. Its lines, counted:
+  ```
+  $ git grep -c -e '' -- db/migrations/0124_a_shreddable_home_for_ai_prose.sql
+  db/migrations/0124_a_shreddable_home_for_ai_prose.sql:233
+  ```
+  `packages/spine/store/envelope.py` registers `ai_prose` in `_CONTENT_OF_CLASS` with
+  the same scrub rule as `report_content`, sentinel branch and all, because the store's
+  `person_ref` is `spine.reports.reporter_ref` verbatim and nullable like its source.
+  `shred_envelope` now erases the whole (tenant × person × card) SLICE — every
+  registered class in it, each through its own scrub — instead of the single envelope it
+  was handed, so the one act that erases a report erases the paraphrase of it with no
+  second call for a caller to remember. `packages/spine/understand/runs.py::record_step`
+  writes the withheld prose into that store under a salted commitment computed by
+  `envelope.content_commitment` and sealed into the unerasable run row.
+  `_withhold_prose` keeps its two-value contract and delegates to
+  `_withhold_and_keep_prose`, so the sealed renderer and the seal still strip prose
+  through one implementation. `_prose_slice` resolves the ancestor's (card × reporter);
+  `_slice_already_shredded` withholds where that slice's `ai_prose` envelope is already
+  shredded. Both new set-computing readers call `packages/spine/tenancy.py`'s COMPARING
+  half first, because each seam is handed its tenant by its caller.
+  `console.card_evidence` folds the prose back under `_prose`, so an operator in
+  `triage_review` is shown a step's rationale again; migration `0030`'s four withholding
+  arms are byte for byte unchanged. `db/apply_harness.py` gains the grant probes for the
+  new table beside migration `0028`'s. `packages/spine/understand/pipeline.py` changes
+  docstring prose only: two docstrings strike the clause that the module has nowhere
+  shreddable to keep model-authored bytes. Assertions move with the schema, each in the
+  file that carries it and each visible in the diff: `ENABLE ROW LEVEL SECURITY` over
+  the comment-stripped corpus, in `packages/spine/tests/test_migrations.py`; the
+  access-matrix surface count, in `packages/spine/tests/test_access_matrix.py`; and in
+  `packages/spine/tests/test_tenant_coherence.py` the governed foreign-key floor and the
+  internal RI trigger count. Each pin, at the base (`HEAD~1`) and at this landing
+  (`HEAD`), stands on the line above its assertion's own message:
+  ```
+  $ git grep -n -B1 -e 'the ENABLE ROW LEVEL SECURITY anchor moved' -e 'the surface count moved to ' -e 'the governed foreign-key count moved to ' -e 'the internal RI trigger count moved to ' HEAD~1 HEAD -- packages/spine/tests/test_migrations.py packages/spine/tests/test_access_matrix.py packages/spine/tests/test_tenant_coherence.py
+  HEAD~1:packages/spine/tests/test_access_matrix.py-254-            len(self.surfaces), 75,
+  HEAD~1:packages/spine/tests/test_access_matrix.py:255:            f"the surface count moved to {len(self.surfaces)}. A table or "
+  --
+  HEAD~1:packages/spine/tests/test_migrations.py-1615-                               re.IGNORECASE)) for s in stripped), 55,
+  HEAD~1:packages/spine/tests/test_migrations.py:1616:            "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
+  --
+  HEAD~1:packages/spine/tests/test_tenant_coherence.py-285-            governed, 33,
+  HEAD~1:packages/spine/tests/test_tenant_coherence.py:286:            f"the governed foreign-key count moved to {governed} (32 → 33 "
+  --
+  HEAD~1:packages/spine/tests/test_tenant_coherence.py-353-            len(triggers), 336,
+  HEAD~1:packages/spine/tests/test_tenant_coherence.py:354:            f"the internal RI trigger count moved to {len(triggers)} "
+  --
+  HEAD:packages/spine/tests/test_access_matrix.py-254-            len(self.surfaces), 76,
+  HEAD:packages/spine/tests/test_access_matrix.py:255:            f"the surface count moved to {len(self.surfaces)}. A table or "
+  --
+  HEAD:packages/spine/tests/test_migrations.py-1664-                               re.IGNORECASE)) for s in stripped), 56,
+  HEAD:packages/spine/tests/test_migrations.py:1665:            "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
+  --
+  HEAD:packages/spine/tests/test_tenant_coherence.py-285-            governed, 35,
+  HEAD:packages/spine/tests/test_tenant_coherence.py:286:            f"the governed foreign-key count moved to {governed} (33 → 35 "
+  --
+  HEAD:packages/spine/tests/test_tenant_coherence.py-365-            len(triggers), 348,
+  HEAD:packages/spine/tests/test_tenant_coherence.py:366:            f"the internal RI trigger count moved to {len(triggers)} "
+  ```
+  `packages/spine/tests/test_console.py`'s catalogue gains `spine.ai_prose` as
+  `{run_id, tenant_id, prose}`, with `person_ref` and `card_id` withheld from the
+  definer itself. `packages/spine/tests/test_understand.py` gains the witness block for
+  the new behaviour. THE BASIS. The basis is declared in the trailer: `unattended`, the
+  hand landing under ruling 19 of `exchange/STANDING_AUTHORITY.md` without the founder's
+  dated live word. The signatures are the three door reports carried under
+  `evidence/doors/` — `evidence/doors/code-door-p0-0124.md`,
+  `evidence/doors/banner-door-p0-0124.md` and `evidence/doors/records-door-p0-0124.md`,
+  from a code door, a banner door and a records door that built none of this — and
+  `evidence/doors/README.md` is re-derived to list them. Each states a MANIFEST whose
+  rows are a full sha256, TWO SPACES and a repository-relative path, covering every
+  package path outside that directory, so a reader with the commit alone can recompute
+  every signature the basis rests on. Migration `0124` is this landing's number by
+  ruling 44 of `exchange/RULINGS_2026-09-15.md`; the tree this was prepared against is
+  `50e5fd6`. This banner is added under `## Now` in `fix_plan.md`, and this entry is
+  appended to `session/HANDOFF_LOG.md`. DISCLOSED RESIDUALS. A shred of one class's
+  envelope now destroys every registered class in that person's slice on that card, and
+  a slice that cannot be erased whole reports no shred and raises. The slice query
+  matches the card with `IS NOT DISTINCT FROM` while both scrubs match it with `=`, so a
+  card-less slice resolves and then raises at the rowcount, erasing nothing. An erasure
+  that lands before the first U-step marks no `ai_prose` envelope shredded, so a later
+  step mints one and stores prose that remains erasable by a re-shred. When a run's
+  `output` is a non-object `jsonb` and a prose row exists, `console.card_evidence`
+  returns `claim` as an array; `record_step` writes an object `output` and no production
+  path pairs the two. `packages/spine/worker.py::_pending_cards` carries no
+  shredded-card exclusion. Migration `0124` is forward-only; the undo is a later forward
+  migration that drops the table and removes the class entry in the same change. NOT
+  ESTABLISHED. The oracle on these bytes is the gate's; no run is claimed here. The
+  model and effort that built and judged this are not read back from the harness and are
+  not asserted. `python3.12` is not run locally for the modules that import `psycopg`.
+- **what is next** Item 1 lands after this landing, as ruling 25 of
+  `exchange/STANDING_AUTHORITY.md` records.
+- **what is unfinished** Each residual disclosed above stays open until a later landing
+  cures it.

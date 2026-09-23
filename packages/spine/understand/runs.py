@@ -13,8 +13,10 @@ trace.
 
 **AND THE ONE THAT COST A P0 — `spine.ai_runs` IS UNERASABLE.** It
 joined the immutable-at-rest class in 0007 (R4), so UPDATE and DELETE
-both RAISE. Meanwhile `envelope.shred_envelope` scrubs exactly one
-column, `spine.reports.content_text`. The first version of this file
+both RAISE. Meanwhile `envelope.shred_envelope` scrubbed exactly one
+column, `spine.reports.content_text` (~~scrubs~~ — PAST TENSE SINCE
+0124, which is the cure this paragraph's harm earned; it now erases the
+person's whole slice). The first version of this file
 said the claim "lives in the domain row, where the shield and the
 retention clock can reach it". **That was false, and a door proved it
 live: after a member exercised erasure and the shred reported SUCCESS,
@@ -26,25 +28,46 @@ bytes." This is the first module in the repo that manufactures them.
 So this module **refuses to seal prose at all**. `_PROSE_FIELDS` names
 every field that can carry a person's words or a model's retelling of
 them; those are withheld from the stored envelope, and the row records
-WHICH were withheld. Nothing unerasable is written — and nothing is
-hashed either, because an unsalted digest of a paraphrase is guessable
-and the house primitive (`envelope.content_commitment`) is salted for
-exactly that reason.
+WHICH were withheld. Nothing unerasable is written — and ~~nothing is
+hashed either~~ **SINCE 0124 A COMMITMENT IS SEALED, AND IT IS SALTED**,
+because an unsalted digest of a paraphrase is guessable and the house
+primitive (`envelope.content_commitment`) is salted for exactly that
+reason. The clause that stood here was true only while there was no
+envelope to take a salt from; there is one now, and a store with no
+commitment binding it to its run would be prose nobody can prove the
+model wrote.
 
-What that costs, stated rather than hidden: an operator in
+~~What that costs, stated rather than hidden: an operator in
 `triage_review` cannot yet be shown a step's rationale, because there is
 nowhere shreddable to put it. **That home is the next piece of this
-slice and is docketed. No U-step may run against real member content
-until it exists** — which costs nothing today, since nothing runs.
+slice and is docketed.**~~ **THE HOME EXISTS (0124), and the cost is
+paid back.** The withheld prose is now written to `spine.ai_prose` — a
+table deliberately OUTSIDE 0007 R4's immutable class, because prose in a
+row that forbids UPDATE is prose a member can never erase — under an
+`ai_prose` envelope on the ANCESTOR REPORT's slice, and
+`envelope.shred_envelope` erases that whole slice, so **the one act that
+erases the report erases the paraphrase of it**. What keeps the store
+honest is not immutability but a SALTED commitment sealed here, into the
+unerasable row, whose salt dies with the envelope (E10.3, D-022): after
+the erasure the digest is neither recomputable nor guessable.
+
+Withholding is still the answer whenever the ancestry does not resolve
+to exactly ONE (card × reporter) slice — see `_prose_slice`. A
+paraphrase of two people kept under one person's envelope would let one
+member's erasure report SUCCESS while the other's words stayed, which is
+the P0 this store exists to end.
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import uuid
 from typing import Any, NamedTuple
 
 from pydantic import ValidationError
 
+from packages.spine.store.envelope import content_commitment, ensure_envelope
+from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.contracts import (
     Abstained, CLAIM_TYPES, MODEL_DECLINABLE_CAUSES, STEPS,
 )
@@ -216,23 +239,129 @@ def report_ref(report_id) -> str:
 
 
 def _withhold_prose(body: dict) -> tuple[dict, list[str]]:
-    """Strip prose, recursively, and report what was withheld."""
+    """Strip prose, recursively, and report what was withheld.
+
+    **THE TWO-TUPLE SEAM IS THE ONE THAT EXISTED AT `eb18e29`, AND IT IS
+    KEPT BECAUSE IT IS NOT THIS MODULE'S TO MOVE.** 0124's first cut
+    widened this function itself to three values and updated the three
+    callers inside this file — and left the two OUTSIDE it unpacking two:
+    `understand/prompts.py:631`, the ratified renderer the pipeline reaches
+    on every pass, and `tests/test_client.py:855`. A door drove it: 23
+    `ValueError: too many values to unpack (expected 2, got 3)` across
+    `test_client` and `test_prompts`, and `test_corpus` terminating in
+    `prompts.py`, against a clean control at base. **`prompts.py` is SEALED
+    (`tools/session.py:115`) and its header is the founder's ratification
+    ruling, so the caller cannot be edited to meet a new arity — which
+    means the arity was never the thing to change.** The prose-keeping
+    shape lives beside this one under its own name; this seam is
+    byte-compatible with every caller that existed before the landing.
+    """
+    kept, withheld, _ = _withhold_and_keep_prose(body)
+    return kept, withheld
+
+
+def _withhold_and_keep_prose(body: dict) -> tuple[dict, list[str], dict]:
+    """Strip prose, recursively; report what was withheld AND hand it back.
+
+    The third value is the prose ITSELF, in the SAME SHAPE it was removed
+    from, for 0124's shreddable store. Before 0124 it was dropped on the
+    floor — nothing unerasable was written, and the operator's view of a
+    step's rationale went with it.
+
+    **The shape is structural rather than a flat dotted map, and that is
+    not a style choice.** `withheld` collapses to `sorted(set(…))`, so
+    two elements of a list both withholding `detail` produce ONE name; a
+    flat map keyed the same way would keep one element's prose and lose
+    the other's silently. Nesting is the only shape under which nothing
+    goes missing, and it is also the shape an operator needs to read a
+    rationale back where the claim put it.
+    """
     kept: dict = {}
     withheld: list[str] = []
+    removed: dict = {}
     for key, value in body.items():
         if key in _PROSE_FIELDS:
             withheld.append(key)
+            removed[key] = value
         elif isinstance(value, dict):
-            sub, sub_w = _withhold_prose(value)
+            sub, sub_w, sub_r = _withhold_and_keep_prose(value)
             kept[key] = sub
             withheld += [f"{key}.{w}" for w in sub_w]
+            if sub_r:
+                removed[key] = sub_r
         elif isinstance(value, list) and value and isinstance(value[0], dict):
-            subs = [_withhold_prose(v) for v in value]
-            kept[key] = [s for s, _ in subs]
-            withheld += [f"{key}.{w}" for _, ws in subs for w in ws]
+            subs = [_withhold_and_keep_prose(v) for v in value]
+            kept[key] = [s for s, _, _ in subs]
+            withheld += [f"{key}.{w}" for _, ws, _ in subs for w in ws]
+            if any(r for _, _, r in subs):
+                removed[key] = [r for _, _, r in subs]
         else:
             kept[key] = value
-    return kept, sorted(set(withheld))
+    return kept, sorted(set(withheld)), removed
+
+
+def _prose_slice(conn, tenant_id: str, refs: list[str]):
+    """The ONE (card_id, reporter_ref) slice this run's prose belongs to.
+
+    A paraphrase belongs to the person whose words it retells, and the
+    envelope that can erase it is keyed on that person × that card
+    (D-022). This resolves the slice from the SAME ancestry the read-time
+    shield walks (`source_refs`, 0028→0030), so the store and the shield
+    can never disagree about whose content sits behind the row. It is the
+    ANCESTOR's card, never the run's: 0030 measured live that the two can
+    differ — a run on card A whose ancestry is a report on card B.
+
+    **`None` is an ANSWER, not an error**, and it has two causes that
+    deserve to be named apart:
+
+      · *no ref resolves* — the honest state of every caller that seals a
+        synthetic ancestry (`"report:1"` in the suite), and of any ref
+        naming a report this tenant cannot see;
+      · *more than one slice resolves* — a paraphrase of two people.
+        Storing it under ONE person's envelope would let that member's
+        erasure report SUCCESS while the other's words stayed.
+
+    Either way `record_step` WITHHOLDS, exactly as it did before 0124.
+    The single-slice case is the only live one today: `worker.py::
+    _pending_cards` states, measured, that *"no writer here builds a card
+    with two reports … so today every card reaching this queue carries
+    exactly one"*.
+    """
+    ids = []
+    for ref in refs:
+        if not ref.startswith(REPORT_REF_PREFIX):
+            continue
+        try:
+            # `report:1` is not a UUID and `spine.reports.report_id` is —
+            # parsed here rather than handed to the database, which would
+            # raise and take the whole seal down with it (the same reason
+            # `spine.try_uuid` exists on the read side).
+            ids.append(str(uuid.UUID(ref[len(REPORT_REF_PREFIX):])))
+        except ValueError:
+            continue
+    if not ids:
+        return None
+    with conn.cursor() as cur:
+        # `assert_session_tenant`, the COMPARING half, because this seam
+        # CARRIES the tenant: `record_step` hands `tenant_id` down and
+        # this read scopes by it. Where RLS binds and the session names
+        # another campus the read comes back EMPTY, `len(rows) != 1`, and
+        # the prose is WITHHELD — the pre-0124 harm again, wearing the
+        # lawful `None` this function documents. Where it does NOT bind
+        # the read resolves ANOTHER campus's (card, reporter) slice and
+        # the paraphrase is filed under THAT person's envelope, so their
+        # erasure would report SUCCESS over words that were never theirs.
+        # `session_tenant`, the sourcing half, is wrong here for the same
+        # reason it is right in `prompts.py`: this seam already names the
+        # campus, so sourcing a second one could only let this read and
+        # `record_step`'s own INSERT disagree.
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT DISTINCT card_id, reporter_ref FROM spine.reports "
+            "WHERE tenant_id = %s AND report_id = ANY(%s::uuid[])",
+            (tenant_id, ids))
+        rows = cur.fetchall()
+    return rows[0] if len(rows) == 1 else None
 
 
 #: **A FIELD WHOSE VALIDATOR ENFORCES A LAW, AND THE WORD THAT LAW GETS.**
@@ -344,11 +473,80 @@ def parse_response(step: str, response: Any,
                          detail=f"{len(exc.errors())} field(s) off contract")
     if step == "u2" and claim.leaf not in leaves:
         # The invented leaf is NOT echoed into `detail`: it is
-        # model-authored bytes (W5-1) and this module has nowhere
-        # shreddable to keep them.
+        # model-authored bytes (W5-1). ~~and this module has nowhere
+        # shreddable to keep them~~ — CORRECTED BY 0124, which built the
+        # home: `detail` is in `_PROSE_FIELDS`, so it now reaches
+        # `spine.ai_prose` whenever the ancestry resolves to one slice,
+        # and is withheld when it does not. The value still stays out,
+        # for the reason that outlives the storage question: an invented
+        # leaf is a string the MODEL chose, and it would ride the
+        # withheld path on exactly the runs whose ancestry nobody can
+        # resolve — present sometimes, gone sometimes, for reasons an
+        # operator cannot see. The word we CAN stand behind is ours.
         return Abstained(cause="invalid_output",
                          detail="leaf outside the ratified release")
     return claim
+
+
+def _slice_already_shredded(conn, tenant_id: str, person_ref: str,
+                            card_id: str) -> bool:
+    """Has this person's `ai_prose` envelope on this card ALREADY been
+    erased? Then there is no shreddable home left and `record_step`
+    withholds, exactly as it does for an ancestry it cannot resolve.
+
+    **A DOOR PROVED THE ALTERNATIVE LIVE, AND IT IS NOT A CRASH THIS
+    LANDING MAY LEAVE BEHIND.** `ensure_envelope` looks a slice up with
+    `AND shredded_at IS NULL` (`envelope.py:29`, pre-existing), so after
+    an erasure it finds nothing and INSERTs — into `dek_envelope_unique`,
+    `UNIQUE NULLS NOT DISTINCT (tenant_id, person_ref, data_class,
+    card_id)` (`0007:166-167`), which does NOT exclude shredded rows. The
+    door drove it: `UniqueViolation: duplicate key value violates unique
+    constraint "dek_envelope_unique"`. Both ingredients are pre-existing
+    and byte-identical at `eb18e29`; what 0124 adds is the PATH — before
+    it `record_step` never called `ensure_envelope` at all, and
+    `shred_envelope` marked only the envelope it was handed. After it, a
+    member's own erasure is what guarantees the `ai_prose` envelope is
+    shredded, and the next automated U-step is what trips the constraint
+    — FOREVER, because the shredded row never goes away. It fails closed
+    (`pipeline.py`'s `except BaseException` lands the card for a human
+    and re-raises), but it fails closed PERMANENTLY, on a path with no
+    human in it: `worker.py::_pending_cards` carries no shredded-card
+    exclusion.
+
+    **WHY THE CURE IS HERE AND NOT IN THE CONSTRAINT OR IN
+    `ensure_envelope`.** Widening that lookup, or making the constraint
+    partial, changes a shared primitive `intake.py:155` also depends on,
+    and a destructive one's neighbourhood at that — the founder's to
+    rule, not a maker's. Withholding is this module's OWN existing law
+    (`_prose_slice`: *"`None` is an ANSWER, not an error"*), and it is
+    right on the merits where it bites: a new paraphrase is not re-stored
+    under a dead envelope whose salt no longer exists.
+
+    **ITS SCOPE IS THE `ai_prose` CLASS ON THIS CARD, AND A THIRD DOOR
+    MEASURED THE GAP THAT LEAVES.** An erasure landing BEFORE the first
+    U-step marks no `ai_prose` envelope shredded, because none exists
+    yet — the slice at shred time is `report_content` alone — so a later
+    U-step mints a fresh one and stores. That prose stays ERASABLE:
+    `shred_envelope`'s slice query carries no `shredded_at` filter, so a
+    re-shred of her report envelope reaches it. It is not the P0's
+    shape, which is a paraphrase surviving the act that erased its
+    source. Closing it means keying on ANY shredded envelope in the
+    (person x card) slice — a behaviour change to the withholding rule,
+    and the founder's to weigh rather than a maker's, for the same
+    reason the paragraph above gives.
+
+    `fetchone`, not `fetchall` — this looks ONE thing up and is not a
+    set-computing reader; the tenant predicate is its own belt and
+    `_prose_slice`'s guard has already refused a session that cannot see
+    this campus, in this same transaction.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM spine.dek_registry WHERE tenant_id = %s "
+            "AND person_ref = %s AND data_class = 'ai_prose' "
+            "AND card_id = %s AND shredded_at IS NOT NULL",
+            (tenant_id, person_ref, card_id))
+        return cur.fetchone() is not None
 
 
 def record_step(conn, *, tenant_id: str, card_id: str, step: str,
@@ -410,7 +608,8 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
 
     output = parse_response(step, response, leaves)
     abstained = isinstance(output, Abstained)
-    body, withheld = _withhold_prose(output.model_dump(mode="json"))
+    body, withheld, prose = _withhold_and_keep_prose(
+        output.model_dump(mode="json"))
     if withheld:
         body["_prose_withheld"] = withheld
     # ONE source of truth for confidence: the claim's own. Taking it as a
@@ -419,6 +618,53 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
     confidence = getattr(output, "confidence", None)
 
     with conn.transaction():
+        # 0124's shreddable home, and the ORDER is the point: the
+        # envelope is born, the commitment is computed from its salt, and
+        # only then is the unerasable row written — so a row can never
+        # carry a commitment whose envelope failed to exist. Everything
+        # here rides the caller's transaction, exactly as the report and
+        # its own envelope do (`intake.intake_report`).
+        stored = None
+        if prose:
+            slice_ = _prose_slice(conn, tenant_id, refs)
+            if slice_ is not None and _slice_already_shredded(
+                    conn, tenant_id, slice_[1] or "anonymous",
+                    str(slice_[0])):
+                # The home this person had on this card is ALREADY
+                # erased, so there is nowhere shreddable to put a new
+                # paraphrase of her words. Collapsed into the `None` this
+                # block already withholds on rather than given a branch
+                # of its own — the module has ONE answer for "no
+                # shreddable home", and a second spelling of it is a
+                # second rule that can drift. See
+                # `_slice_already_shredded` for the crash this replaces.
+                slice_ = None
+            if slice_ is not None:
+                prose_card, prose_person = slice_
+                dek_id, salt = ensure_envelope(
+                    conn, tenant_id=tenant_id,
+                    # the registry column is NOT NULL and intake writes
+                    # `reporter_ref or "anonymous"`; the store keeps the
+                    # nullable original, and `_CONTENT_OF_CLASS` matches
+                    # both halves by the same sentinel rule.
+                    person_ref=prose_person or "anonymous",
+                    data_class="ai_prose", card_id=str(prose_card))
+                # **THE HOUSE PRIMITIVE, SALTED — NEVER A BARE DIGEST.**
+                # `prompt_hash` above is a bare sha256 and says so: it has
+                # no envelope to reach. This one does. A paraphrase is a
+                # restatement of the report, so an adversary with read
+                # access and a candidate report could confirm it against
+                # an unsalted digest — and the digest lives in a row that
+                # forbids repair, so it would outlive the erasure it is
+                # supposed to survive harmlessly. The salt is the
+                # envelope's, it is destroyed by the shred, and after the
+                # shred this commitment is neither recomputable nor
+                # dictionary-attackable (E10.3, D-022).
+                body["_prose_commitment"] = {
+                    **content_commitment(salt,
+                                         json.dumps(prose, sort_keys=True)),
+                    "dek_ref": dek_id}
+                stored = (str(prose_card), prose_person, prose)
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.ai_runs (tenant_id, card_id, step, "
@@ -434,6 +680,14 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
                  tokens_estimated, latency_ms, json.dumps(refs), provider,
                  model_served))
             run_id = cur.fetchone()[0]
+            if stored is not None:
+                prose_card, prose_person, prose_body = stored
+                cur.execute(
+                    "INSERT INTO spine.ai_prose (run_id, tenant_id, "
+                    "card_id, person_ref, prose) "
+                    "VALUES (%s, %s, %s, %s, %s)",
+                    (run_id, tenant_id, prose_card, prose_person,
+                     json.dumps(prose_body)))
             payload = {"step": step, "ai_run_id": str(run_id),
                        "model": {"id": model_id, "version": model_version},
                        # **Q-40 (D-094, 0108): BOTH, NAMED FOR WHAT THEY
