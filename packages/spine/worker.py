@@ -1016,6 +1016,13 @@ def _draft_work_orders(conn, *, tenant_id: str) -> dict:
                     f"AND {elevated}", (tenant_id,))
         withheld = int(cur.fetchone()[0])
         # OLDEST FIRST with the sibling organs' own tiebreak (organ 1's P2-1).
+        # ponytail: a card that raises BEFORE the lease INSERT stays owed and
+        # keeps its place at the head of this window, so ten such cards
+        # would hold all ten slots every beat and starve every younger card.
+        # No deterministic cause is known (packet strings are name-shaped by
+        # schema; a port error lands after the INSERT and leaves a `stranded`
+        # row, which exits the set). Upgrade: a per-card failure backoff, or
+        # an `attempted_at` column the window orders by — a migration.
         cur.execute(f"SELECT c.card_id FROM spine.cards c WHERE {owed} "
                     f"AND NOT {elevated} "
                     "ORDER BY c.created_at, c.card_id LIMIT %s",
@@ -1044,9 +1051,12 @@ def _draft_work_orders(conn, *, tenant_id: str) -> dict:
             else:
                 drafted += 1
         except Exception as exc:  # noqa: BLE001 — one card, never the campus
-            # IDS AND COUNTS IN A LOG, NEVER THE PEOPLE (C3-4).
+            # IDS AND COUNTS IN A LOG, NEVER THE PEOPLE (C3-4): the card id
+            # and the exception's TYPE (design §3.1), never its message — a
+            # sentence this organ does not own (a port's refusal echoes the
+            # value it refused).
             failures.append({"card_id": card_id,
-                             "error": f"{type(exc).__name__}: {exc}"})
+                             "error": type(exc).__name__})
     return {"drafted": drafted, "in_flight": in_flight,
             "push_failed": push_failed, "elevated_withheld": withheld,
             "stranded": stranded, "failures": failures}

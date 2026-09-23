@@ -11,6 +11,7 @@
 #     (`@example.edu` / `555-01xx` register), because an empty string
 #     proves nothing about a leak.
 import concurrent.futures
+import contextlib
 import json
 import re
 import threading
@@ -18,6 +19,7 @@ import pathlib
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -2427,6 +2429,141 @@ class WorkOrderTest(unittest.TestCase):
                              "the stranded row was re-drafted or moved")
         self.assertEqual([lit for lit, _ in self._seals(card)],
                          ["workorder.drafted"])
+
+    # ── DOOR 4426 (2026-09-24): the organ's WINDOW, driven, not read ────
+    @contextlib.contextmanager
+    def _rolled_back(self):
+        """Each witness below moves cards to the HEAD of the shared campus's
+        line, and `T1` is the whole class's — so it runs inside one
+        transaction the `_RollbackProbe` abandons, and no other test
+        inherits a card, a report, a work order or a seal from it."""
+        try:
+            with self.conn.transaction():
+                yield
+                raise _RollbackProbe
+        except _RollbackProbe:
+            pass
+
+    def _first_in_line(self, cards):
+        """Make `cards` the campus's OLDEST, in the order given: the organ's
+        window is oldest-first over ALL of `T1`, so a witness about the
+        window must stand at its head. (Inside one transaction `now()` is
+        one instant, so the column's DEFAULT would tie every card.)"""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT min(created_at) FROM spine.cards WHERE "
+                        "tenant_id = %s", (T1,))
+            head = cur.fetchone()[0]
+            for back, card in enumerate(reversed(cards), start=1):
+                cur.execute("UPDATE spine.cards SET created_at = %s WHERE "
+                            "tenant_id = %s AND card_id = %s",
+                            (head - timedelta(minutes=back), T1, card))
+
+    def _wo_states(self, card):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.work_orders WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            return [s for (s,) in cur.fetchall()]
+
+    def test_ELEVEN_WITHHELD_cards_never_STARVE_a_younger_PLAIN_one(self):
+        """A4(b), the set-read exclusion's own reason. One more elevated
+        card than the window holds, every one OLDER than one plain card:
+        judged per card alone (the belt), the ten oldest would hold all ten
+        slots on every beat and the plain card would never be reached.
+        Excluded in the SQL, it is drafted on the SAME call — and the count
+        covers all eleven, though the window holds ten."""
+        from packages.spine.worker import CARDS_PER_BEAT
+        with self._rolled_back():
+            before = self._organ()["elevated_withheld"]
+            withheld = []
+            for _ in range(CARDS_PER_BEAT + 1):
+                card = self._routed_card(shield="elevated")
+                override(self.conn, tenant_id=T1, card_id=card,
+                         owner_ref="seat-locksmith-day",
+                         actor_ref="dispatch.rivera",
+                         reason="placed by the shield officer's own hand")
+                withheld.append(card)
+            plain = self._routed_card()
+            self._first_in_line(withheld + [plain])
+            out = self._organ()
+            self.assertEqual(self._wo_states(plain), ["linked"],
+                             f"the plain card was STARVED by withheld "
+                             f"cards older than it: {out}")
+            self.assertEqual(out["elevated_withheld"],
+                             before + CARDS_PER_BEAT + 1, out)
+            self.assertEqual([self._wo_states(c) for c in withheld],
+                             [[]] * len(withheld),
+                             "the organ drafted for an elevated card")
+
+    def test_ONE_ELEVATED_report_among_SEVERAL_withholds_the_card(self):
+        """A4(c): a card's shield is `bool_or` over ALL its reports (0016's
+        mixed-scope law), so ONE elevated report, inserted between two
+        plain ones, withholds the card. Routed while its one report was
+        plain, it stands at `(active, owner_assigned)` at the head of the
+        window when the organ runs."""
+        with self._rolled_back():
+            before = self._organ()["elevated_withheld"]
+            card = self._routed_card()
+            with self.conn.cursor() as cur:
+                for shield in ("elevated", "default"):
+                    cur.execute(
+                        "INSERT INTO spine.reports (tenant_id, card_id, "
+                        "source_channel, reporter_ref, verification_tier, "
+                        "shield_level, content_text, provenance, "
+                        "intake_priority) VALUES (%s, %s, 'member_web', "
+                        "'rowan.second@example.edu', 'unverified', %s, "
+                        "'the west door is propped again', '{}', 'normal')",
+                        (T1, card, shield))
+            self._first_in_line([card])
+            out = self._organ()
+            self.assertEqual(out["elevated_withheld"], before + 1, out)
+            self.assertEqual(self._wo_states(card), [],
+                             "the organ drafted for a card one of whose "
+                             "reports is elevated")
+            self.assertEqual(self._seals(card), [])
+
+    def test_the_PRE_FILTER_not_the_LEASE_keeps_a_LIVE_order_out(self):
+        """A4(d): a card that holds a live work order never reaches
+        `draft_work_order` at all — the set read's NOT EXISTS mirrors 0040's
+        lease predicate, so the lease's `Refused(in_flight)` is a racing
+        writer's answer and never a healthy beat's. The card stands at the
+        head of the window, where nothing but the pre-filter keeps it out:
+        without it, the lease would refuse it here and count `in_flight`."""
+        from packages.spine import worker
+        with self._rolled_back():
+            card = self._routed_card()
+            draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                             port=OwnStore(self.conn, T1))
+            self._first_in_line([card])
+            with mock.patch.object(worker, "draft_work_order",
+                                   wraps=draft_work_order) as spy:
+                out = self._organ()
+            self.assertNotIn(card, [c.kwargs["card_id"]
+                                    for c in spy.call_args_list],
+                             "a card holding a LIVE work order was offered "
+                             "to the lease — the pre-filter did not hold it")
+            self.assertEqual(out["in_flight"], 0, out)
+
+    def test_a_FAILING_card_is_named_by_ID_and_TYPE_never_its_MESSAGE(self):
+        """A5, design §3.1: a per-card failure lands in `failures` as the
+        card id and the exception's TYPE — C3-4's ids and counts. The
+        message is a sentence the organ does not own, so it never rides
+        the beat's record."""
+        from packages.spine import worker
+        with self._rolled_back():
+            card = self._routed_card()
+            self._first_in_line([card])
+
+            def dies(conn, *, tenant_id, card_id, port):
+                if card_id == card:
+                    raise RuntimeError("call rowan at 555-0199 about it")
+                return draft_work_order(conn, tenant_id=tenant_id,
+                                        card_id=card_id, port=port)
+
+            with mock.patch.object(worker, "draft_work_order", dies):
+                out = self._organ()
+            self.assertIn({"card_id": card, "error": "RuntimeError"},
+                          out["failures"], out)
+            self.assertNotIn("555-0199", repr(out))
 
 
 if __name__ == "__main__":
