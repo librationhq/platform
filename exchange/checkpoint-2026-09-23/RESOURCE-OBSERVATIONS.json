@@ -1,0 +1,26 @@
+{
+  "observed_at_utc": "2026-09-23T16:55:15.383870+00:00",
+  "method": [
+    "collaboration.list_agents and completed messages",
+    "ps PID/PPID/executable-name only",
+    "lsof cwd for remaining Python/Node PIDs",
+    "docker ps -a ID/name/status/ports only"
+  ],
+  "engineering_agents": "All three preceding engineering assignments completed; new checkpoint-only audit assignments active until final review. No runtime assigned.",
+  "runtime_sessions": "40810 and 98986 consumed exit0 in preceding work. No unresolved exec runtime session in this task.",
+  "machine_observation": "Remaining native Python process observed in another Claude job directory, not this task; another process exited between ps and lsof. Node20303 belongs to context7-mcp; CUA/Docker app processes retained. No current c380 test process observed.",
+  "containers": [
+    {
+      "id": "ba3d2b352192",
+      "name": "spine-intake-test-pg-1019",
+      "status": "Exited (0) 9 days ago"
+    },
+    {
+      "id": "bd93eff2941b",
+      "name": "spine-intake-test-pg-732",
+      "status": "Exited (0) 9 days ago"
+    }
+  ],
+  "cleanup_action": "None: no task-owned active resource found; unrelated/existing stopped resources left untouched.",
+  "limits": "Point-in-time process/container observation; no claim that every background process on the machine is stopped. No arguments, environment, secrets, private task content or container contents were read."
+}

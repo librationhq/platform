@@ -1,0 +1,28 @@
+{
+  "at_utc": "2026-09-23T16:57:27.742798+00:00",
+  "classification": "T0 off-cliff checkpoint cleanup; no product source changed",
+  "inventory_archive_sha256": "4fa591d2e8ade3c22c1aaaa044d763751ea47943a3045109438bd053d81820c3",
+  "removed_generated_entries": 19127,
+  "removed_generated_entry_bytes": 213245064,
+  "removed_ignored_pyc": 55,
+  "removed_ignored_pyc_bytes": 633375,
+  "removed_duplicate_audit_files": [
+    "untracked-paths.nul",
+    "untracked-inventory.tsv",
+    "ignored-paths.nul",
+    "ignored-inventory.tsv",
+    "symlinks.tsv",
+    "credential-pattern-paths.txt",
+    "cache-reference-paths.txt",
+    "EXCLUDE-generated.txt",
+    "machine-local-reference-paths.txt",
+    "retained-sha256.txt",
+    "ignored-without-source.txt",
+    "private-source-reference-paths.txt"
+  ],
+  "retained_regular_files_verified_before_and_after": 24541,
+  "symlink_targets_deleted": false,
+  "historical_candidates_reviews_refusals_outputs": "preserved unchanged",
+  "scope": "Exact archived path lists only; no directories recursively removed; no tracked paths deleted; parked packages and other worktrees untouched",
+  "prior_precheck": "First attempt refused a node_modules symlink because Path.is_dir follows it; no deletion occurred. Corrected precheck permits unlinking the exact link only, after all checks."
+}

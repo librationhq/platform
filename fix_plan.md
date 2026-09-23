@@ -22135,3 +22135,8 @@ pre-edit sha.
 **Runs: subject 7 → 8 OK; shard 1 of 6, 282 → 283 OK.** The door notes the **282
 "before" is entailed rather than re-run**, and says so rather than implying it
 measured both ends.
+
+
+---
+
+**FOUNDER-REQUESTED PARK — 2026-09-23.** Buildout remains incomplete. Its current state, evidence limits, saved-work inventory and exact next technical action are in `exchange/checkpoint-2026-09-23/HANDOFF.md`, reached through the newest `session/HANDOFF_LOG.md` entry. Earlier active/next-firing banners are historical and do not arm work. Resume only on a new founder continuation instruction. This T0 continuity entry enacts no amendment, approves no candidate, and advances no landing or parked package.

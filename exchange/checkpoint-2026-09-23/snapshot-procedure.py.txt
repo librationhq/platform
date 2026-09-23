@@ -1,0 +1,63 @@
+from pathlib import Path
+import subprocess,os,json,hashlib,gzip,stat,tempfile,datetime,tarfile
+root=Path('/Users/deepankerseth/.codex/worktrees/c380/Libration AI Platform');os.chdir(root)
+base=root/'exchange/checkpoint-2026-09-23'
+expected='7b2f5f7a5f1c230373f133936f296d798b8226d1'
+ref='refs/heads/codex/checkpoint-platform-20260923'
+def git(*args,env=None,data=None):
+ p=subprocess.run(['git',*args],input=data,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,check=False)
+ if p.returncode:raise RuntimeError((args,p.returncode,p.stderr.decode()))
+ return p.stdout
+assert git('rev-parse','HEAD').decode().strip()==expected
+assert not git('diff','--cached','--name-only')
+assert subprocess.run(['git','show-ref','--verify','--quiet',ref]).returncode==1
+before_index=hashlib.sha256(git('ls-files','--stage','-z')).hexdigest()
+assert before_index=='7719b80909747db71dbe3853df99e5f0aff95453b7341c7ec3828ed8883d835a'
+paths=sorted(set(x.decode() for x in git('ls-files','--others','--exclude-standard','-z').split(b'\0') if x)|set(x.decode() for x in git('diff','--name-only','-z').split(b'\0') if x))
+assert 'exchange/checkpoint-2026-09-23/FRESH-READER-REVIEW.md' in paths
+assert 'exchange/checkpoint-2026-09-23/PRIVACY-REVIEW.md' in paths
+with tarfile.open(base/'INVENTORY-data.tar.gz','r:gz') as t: excluded=set(t.extractfile('EXCLUDE-generated.txt').read().decode().splitlines())
+assert not set(paths)&excluded
+records=[]
+def record(rel):
+ p=root/rel;s=p.lstat();assert stat.S_ISREG(s.st_mode) or stat.S_ISLNK(s.st_mode),rel
+ data=os.readlink(p).encode() if p.is_symlink() else p.read_bytes()
+ mode='120000' if p.is_symlink() else ('100755' if s.st_mode & 0o111 else '100644')
+ return {'path':rel,'mode':mode,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),'git_blob':hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()}
+for rel in paths:records.append(record(rel))
+manifest_rel='exchange/checkpoint-2026-09-23/SNAPSHOT-MANIFEST.json.gz';manifest=base/'SNAPSHOT-MANIFEST.json.gz'
+assert not manifest.exists()
+manifest.write_bytes(gzip.compress((json.dumps({'base_head':expected,'ref':ref,'scope':'All changed/untracked paths after audited cleanup, excluding this manifest itself and later publication receipt','files':records},sort_keys=True,separators=(',',':'))+'\n').encode(),mtime=0))
+paths.append(manifest_rel);records.append(record(manifest_rel));by_path={r['path']:r for r in records}
+product=[p for p in paths if p.startswith(('packages/','web/','db/'))]
+metadata=[p for p in paths if p.startswith('exchange/checkpoint-2026-09-23/') or p in ('session/HANDOFF_LOG.md','session/STATE.toml','fix_plan.md','exchange/BUILDOUT-CONTINUATION-2026-09-15.md')]
+preparation=sorted(set(paths)-set(product)-set(metadata))
+assert len(set(product+preparation+metadata))==len(paths)
+steps=[('snapshot: preserve unfinished approval integrity cure',product,'Preserve the existing work and founder-directed 0125 allocation. The latest product oracle is RED; 0124 is absent at the saved base. This is a non-landing checkpoint, not product acceptance.'),('snapshot: preserve buildout candidates and verification history',preparation,'Preserve selected source, patches, instruments, actual results, refusals and historical fixtures. Disabled candidates remain disabled and failures remain failures. No feature is enacted or merged by this snapshot.'),('checkpoint: record verified handoff and founder-requested park',metadata,'Record the full objective, current stopping point, outstanding authority and evidence limits, reviewed cleanup, independent continuity audits and explicit park. No build execution or landing is armed.')]
+tmp=Path(tempfile.mkdtemp(prefix='libration-checkpoint-index-'));env=dict(os.environ,GIT_INDEX_FILE=str(tmp/'index'));git('read-tree',expected,env=env)
+commits=[];parent=expected
+for title,group,body in steps:
+ assert group
+ git('update-index','--add','-z','--stdin',env=env,data=('\0'.join(sorted(group))+'\0').encode())
+ tree=git('write-tree',env=env).decode().strip()
+ msg=title+'\n\n'+body+'\n\nLanding-Basis: founder checkpoint-and-park request 2026-09-23; exchange/checkpoint-2026-09-23/FOUNDER-INSTRUCTIONS.md; preservation only, not a landing\nCo-Authored-By: Codex <noreply@openai.com>\nCodex-Session: codex://threads/01a09ccd-a436-7882-bc8e-b126f3faf16a\n'
+ commit=git('-c','user.name=Codex','-c','user.email=noreply@openai.com','commit-tree',tree,'-p',parent,env=env,data=msg.encode()).decode().strip()
+ parsed=git('interpret-trailers','--parse',data=msg.encode()).decode().splitlines();assert len(parsed)==3
+ commits.append({'commit':commit,'tree':tree,'title':title,'paths':len(group),'trailers':parsed});parent=commit
+entries={}
+for row in git('ls-files','--stage','-z',env=env).split(b'\0'):
+ if not row:continue
+ meta,rel=row.split(b'\t',1);mode,oid,stage=meta.decode().split();assert stage=='0';entries[rel.decode()]=(mode,oid)
+for rel,r in by_path.items():
+ assert entries[rel]==(r['mode'],r['git_blob']),rel
+ assert record(rel)==r,rel
+assert git('rev-parse','HEAD').decode().strip()==expected
+assert hashlib.sha256(git('ls-files','--stage','-z')).hexdigest()==before_index
+assert not git('diff','--cached','--name-only')
+final_paths=set(x.decode() for x in git('ls-files','--others','--exclude-standard','-z').split(b'\0') if x)|set(x.decode() for x in git('diff','--name-only','-z').split(b'\0') if x)
+assert final_paths==set(paths),sorted(final_paths.symmetric_difference(paths))
+git('update-ref',ref,parent,'0'*40)
+post_ref_paths=set(x.decode() for x in git('ls-files','--others','--exclude-standard','-z').split(b'\0') if x)|set(x.decode() for x in git('diff','--name-only','-z').split(b'\0') if x)
+assert post_ref_paths==set(paths),sorted(post_ref_paths.symmetric_difference(paths))
+result={'at_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'base_head':expected,'ref':ref,'head':parent,'commits':commits,'preserved_paths':len(paths),'manifest_sha256':hashlib.sha256(manifest.read_bytes()).hexdigest(),'every_index_blob_matches_source':True,'real_index_fingerprint':before_index,'source_branch_head_unchanged':True,'temporary_index':str(tmp/'index'),'remote_persistence':'not attempted by this local builder'}
+Path('/private/tmp/libration-checkpoint-local-result.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result,indent=2))

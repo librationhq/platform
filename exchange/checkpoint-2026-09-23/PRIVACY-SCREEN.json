@@ -1,0 +1,1822 @@
+{
+  "scanner": "packages/spine/pii.py",
+  "scanner_sha256": "368cae733a0827f2664c2d3c2a1a6646fee00d2ceea5a721b4005d3e85dfb6a7",
+  "scope": "prospective untracked and tracked-diff UTF8 text; symlinks not followed; archive/binary skipped",
+  "text_files": 24564,
+  "distinct_text_contents": 10153,
+  "flagged_paths": [
+    {
+      "path": "exchange/buildout-sequence-preparation-2026-09-14/boundary-verification.json",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/card-context-foundation-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/card-context-foundation-2026-09-19/shared/compatibility/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/confession-origin-owner-composition-2026-09-19/owner-regressions/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/candidate.patch",
+      "kinds": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/files/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/own-delta.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-one/reconstruction/c45/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-one/reconstruction/c45/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-one/reconstruction/original/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-one/reconstruction/original/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-one/reconstruction/v3-actual/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-one/reconstruction/v3-actual/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-one/reconstruction/v3-v2/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-one/reconstruction/v3-v2/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-two/reconstruction/candidate/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-two/reconstruction/candidate/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-two/reconstruction/own-delta/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-two/reconstruction/own-delta/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-two/runtime/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/reviewer-two/runtime/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v2/candidate.patch",
+      "kinds": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v2/files/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/candidate.patch",
+      "kinds": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/console-server-composition-2026-09-15/v3/files/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/candidate.patch",
+      "kinds": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/files/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/history/final-48/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/history/freeze-50/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/history/g4-red/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/history/qualification-01/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/history/qualification-02/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/history/withdrawal-final-26/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/origin-only.patch",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-one/reconstruction/cumulative/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-one/reconstruction/cumulative/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-one/reconstruction/delta/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-one/reconstruction/delta/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-one/runtime/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-one/runtime/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-two/reconstruction/cumulative/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-two/reconstruction/cumulative/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-two/reconstruction/delta/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-two/reconstruction/delta/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-two/runtime/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-audience-anchor-2026-09-15/reviewer-two/runtime/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-origin-review-preparation-2026-09-15/PROTOCOL-PROPOSAL.md",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-staging-receipt-2026-09-15/candidate.patch",
+      "kinds": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-staging-receipt-2026-09-15/reviewer-one/reconstruction/candidate/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-staging-receipt-2026-09-15/reviewer-one/reconstruction/candidate/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-staging-receipt-2026-09-15/reviewer-two/reconstruction-cumulative/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/correction-staging-receipt-2026-09-15/reviewer-two/reconstruction-cumulative/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/decision-enactment-2026-09-14/publication-verification.json",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/decision-enactment-2026-09-14/record-land-msg.txt",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/candidate.patch",
+      "kinds": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/reviewer-one/reconstructed-source/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/reviewer-one/reconstructed-source/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/reviewer-two/reconstruct-v2-candidate/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/reviewer-two/reconstruct-v2-candidate/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v2/candidate.patch",
+      "kinds": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v2/reviewer-two/reconstruct-candidate/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v2/reviewer-two/reconstruct-candidate/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v3/candidate.patch",
+      "kinds": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-two/reconstruct-candidate/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v3/reviewer-two/reconstruct-candidate/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v4/candidate.patch",
+      "kinds": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v4/reviewer-two/reconstruct-candidate/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/dispatch-recovery-implementation-2026-09-15/v4/reviewer-two/reconstruct-candidate/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/founder-rulings-followthrough-2026-09-15/commit-1-message.txt",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/founder-rulings-followthrough-2026-09-15/commit-2-message.txt",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/founder-rulings-followthrough-2026-09-15/commit-3-message.txt",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/founder-rulings-followthrough-2026-09-15/replacement-commits.json",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/freeze-tenant-unit-2026-09-15/build_candidate.py",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/gate-a-infrastructure-preparation-2026-09-14/official-rates.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/gate-a-infrastructure-preparation-2026-09-14/rate-source-check.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/rehearsal-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/rehearsal-v3/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attempt-store-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v1/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v2/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/budget-no-dispatch-preparation/rehearsal-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-rehearsal-v1/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/cleanup-rehearsal-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/fairness-rehearsal-v1/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/publication-recovery-preparation/fairness-rehearsal-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/unit-rehearsal-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/unit-rehearsal-v2/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/unit-rehearsal-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/unit-rehearsal-v3/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/unit-rehearsal-v3/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/unit-rehearsal-v4/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-attention-2026-09-23/unit-rehearsal-v4/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-completion-integration-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/candidate01/composition.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-dispatch-composition-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal-v3/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-dispatch-source-2026-09-19/rehearsal-v4/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/rehearsal-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-effective-spend-2026-09-20/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/candidate01/composition.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/rehearsal-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-ordered-observer-2026-09-20/rehearsal-v3/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-qualification-store-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/candidate01/composition.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v2/run01/tests.txt",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v3/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-stage-acceptance-2026-09-20/rehearsal-v4/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/candidate01/composition.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/rehearsal-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-terminal-metering-2026-09-20/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/admission-diagnostic/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate01/composition.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate02/composition.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate06/composition.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate09/rehearsal-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate10/composition.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate10/rehearsal-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/attempt-boundary-rehearsal-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate11/registry-boundary-rehearsal-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/candidate12/composition.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/cleanup-rehearsal-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-feasibility/microcheck-result.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source09-v1/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source09-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source10-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-source11-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-wait-v1/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/monitoring-worker-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/pipeline.py.v2.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/qualification-multistage-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v5/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v7/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/regression-rehearsal-v8/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/regression-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/regression-rehearsal/run01/tests.txt",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v3/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v4/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/worker-batch-diagnostic/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/worker-batch-diagnostic/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/worker-cost-diagnostic/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/worker-cost-diagnostic/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/worker-cpu-diagnostic-v3/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/worker-cpu-diagnostic-v3/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/worker-cpu-diagnostic-v4/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/worker-cpu-diagnostic-v4/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/worker-cpu-diagnostic/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/worker-cpu-diagnostic/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/inference-whole-pass-2026-09-23/worker-path-diagnostic-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/intake-api-source-owner-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/run01/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/run02/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/run03/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/living-loop-runtime-qualification-2026-09-19/run04/child-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/dispatch-owner/db-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/driver-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/diagnostic-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run02/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run03/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run04/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run05/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run06/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/living-loop-rehearsal/run08/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/machine-rehearsal-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-rehearsals/expiration/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/owner-regression-rehearsals/stale/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-baseline-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-order-cure-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-rehearsal-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-receipt-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/publisher-rehearsal-v2/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-cure-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/integrated-worker/ratification-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/journey-rehearsal/run02/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-candidate01/pipeline.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/pipeline-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/recovery-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/machine-owner/tail-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/owner-rehearsals/expiration-run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/owner-rehearsals/stale-run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-appeal-workflow-2026-09-15/case-authority/security/source-fence/worker-ratified-owner/retention-schema-rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/implementation-v2.diff",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/member-own-record-foundation-2026-09-15/backend/implementation.diff",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/before-capture-corrected-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/before-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/candidate-final-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/candidate-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/candidate-v2-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/candidate-v3-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/candidate-verified-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/review-one-boundary-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/review-one-confirmation-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/review-one-reproduction-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/boundary-final-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/confirmation-final-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/matrix-final-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/old-boundary-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/old-confirmation-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/original-matrix-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/review-boundary-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/review-confirmation-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/review-one-boundary-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/review-one-confirmation-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/review-one-settings-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/review-two-confirmation-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/review-two-integrity.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/review-two-matrix-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/review-two-settings-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/review-two-unicode-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/settings-final-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/settings-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/settings-whitespace-isolated-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v2/settings-whitespace-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/boundary-final-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/confirmation-final-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/identifier-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/matrix-final-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/old-unicode-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/review-one-identifier-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/review-one-prior-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/review-one-settings-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/review-one-unicode-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/review-two-controls-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/review-two-integrity.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/review-two-unicode-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/root-review-unicode-control-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/settings-final-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v3/unicode-final-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-cure-2026-09-14/v4/encoded-control-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-verification-2026-09-14/independent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/migration-release-verification-2026-09-14/probe-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/candidate.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/quarantine-review-binding-2026-09-15/server-candidate/own-delta.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/quarantine-review-binding-2026-09-15/server-v2/candidate.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/candidate.patch",
+      "kinds": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/reviewer-one/reconstruction/candidate/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/reviewer-one/reconstruction/candidate/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/reviewer-one/reconstruction/own-delta/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/reviewer-one/reconstruction/own-delta/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/reviewer-one/reconstruction/v2-only/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/reviewer-one/reconstruction/v2-only/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/reviewer-two/reconstruction-cumulative/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/reviewer-two/reconstruction-cumulative/packages/spine/tests/test_correction_origin.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/r3-receipt-engagement-2026-09-15/v2/candidate.patch",
+      "kinds": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/r6-dispatch-server-2026-09-14/candidate.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-dispatch-server-2026-09-14/dispatch-only.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-freeze-review-binding-2026-09-14/candidate.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-freeze-review-binding-2026-09-14/composition-v2/candidate.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-freeze-review-binding-2026-09-14/freeze-only.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-freeze-review-binding-2026-09-14/posture-cure/v2/cumulative-core-v1.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/candidate.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/first-attempt/candidate.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/first-attempt/freeze-only.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-freeze-review-binding-2026-09-14/v2/freeze-only.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-holds-review-binding-2026-09-14/candidate.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-holds-review-binding-2026-09-14/own-delta.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-last-inch-binding-2026-09-14/candidate.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-notice-review-binding-2026-09-14/candidate.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/r6-notice-review-binding-2026-09-14/notice-only.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/ratification-card-authority-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/ratification-operation-identity-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/ratification-operation-reconciliation-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/report-text-boundary-2026-09-15/candidate/validation.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/candidate.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/guard-candidate/v2/candidate.patch",
+      "kinds": [
+        "email"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/README.md",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/candidate.patch",
+      "kinds": [
+        "email",
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/files/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/history/test_actual_card_state-first.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/own-delta.patch",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/reconstruction/candidate/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/reconstruction/own-delta/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/reviewer-one/candidate/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/reviewer-one/cumulative-base/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/reviewer-one/delta-base/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/reviewer-one/probes.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/reviewer-two/probes.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/reviewer-two/reconstruction-candidate.patch/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/terminal-hold-invariants-2026-09-15/state-candidate/reviewer-two/reconstruction-own-delta.patch/packages/spine/tests/test_actual_card_state.py",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/understanding-pass-basis-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/understanding-pass-basis-2026-09-19/rehearsal/run02/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/rehearsal/run02/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/understanding-pass-inputs-2026-09-19/rehearsal/run03/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/understanding-pass-orchestration-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/verification-retained-ratification-2026-09-19/abi-regressions/rehearsal/pipeline/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/verification-retained-ratification-2026-09-19/abi-regressions/rehearsal/tail/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/verification-retained-ratification-2026-09-19/rehearsal/run01/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    },
+    {
+      "path": "exchange/verification-retained-ratification-2026-09-19/rehearsal/run02/parent-results.json",
+      "kinds": [
+        "phone"
+      ]
+    }
+  ],
+  "status": "flags require context review; not a full oracle or proof of absent arbitrary personal data/secrets"
+}

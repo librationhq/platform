@@ -91,10 +91,10 @@ in_doubt = "you are report-only — stop and ask"
 # PR — consistent. LAW (3.10): ONE LAND AT A TIME; never edit the tree while a
 # gate runs. UPDATE THIS ROW when you dispatch a maker or open a window.
 [in_flight]
-status = "none"           # none | landing | arc | door
-description = ""
+status = "arc"            # none | landing | arc | door
+description = "PARKED by founder 2026-09-23; unfinished build work preserved in codex/checkpoint-platform-20260923. Read latest HANDOFF_LOG entry and exchange/checkpoint-2026-09-23/HANDOFF.md. No execution armed."
 pr = 0
-branch = ""
+branch = "codex/approval-review-regression"
 
 # --------------------------------------------------------------------------
 # THE DOCKET — the founder's order, preserved exactly. Source: THE_HANDOFF

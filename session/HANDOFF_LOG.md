@@ -952,3 +952,79 @@ you are writing a plan, and a plan does not go in this file.
   pull request 156, `build/freeze-test-cure/doors/` for 159,
   `build/pause-travels/doors/` for 162, `build/stamp/doors/` for 163, and
   `build/rulings/doors/` for this one.
+
+---
+
+## 2026-09-14T07:23:21+05:30 · codex · decision-session stop
+
+- **commit / branch:** `8cdf05de0c1f59aa5f3cbb9bbba02f378873e233` / `codex/approval-review-regression` in the c380 worktree. This is an explicit local stop at an unanswered founder decision, not a clean-tree handover or a landing. No continuation is scheduled or armed.
+- **main measurement:** the primary checkout `/Users/deepankerseth/Work/Libration AI Platform` was measured on `main` at `eb18e296d91b619dfa7359eb26694c789e6d84c7`, with zero porcelain status entries. The isolated worktree remains dirty with the prepared cure and evidence.
+- **decisions:** 29 explicit selections are recorded in `/Users/deepankerseth/Work/libration-campaign/BUILDOUT-CHOICES-2026-09-14.md`. The assessment and reserved-act candidates are beside it. Broader autonomous execution begins after the decision session and required sequence amendment. Draft exact amendments are not enacted.
+- **what remains unanswered:** hidden-test custody; willing people and decision windows; the exact named keeper seat/trigger; and new AskUserTool question D10 on bounded ordinary console-copy delegation versus approving the six initial phrases alone. The new concrete packet is `/Users/deepankerseth/Work/libration-campaign/BUILDOUT-WORDING-DECISION-2026-09-14.md`. No pending answer, appointment or access grant is inferred. Resource gaps hold dependent qualification or activation, not all ordinary engineering.
+- **prepared product:** approval content is bound to an authenticated coherent review; the supported assessment and approval writers coordinate transactions; private proof material remains beside the immutable approval, outside the public projection/export. The full audience-basis reader remains owed. The existing timed hold is retained; the selected untimed confirmation is a separate unimplemented amendment. Local commits `fb89a80`, `33c8c22`, `8cdf05d` preserve red regressions; product changes remain uncommitted. Those three local test-history commits have no session/coauthor trailers; this is disclosed, not retrospectively rewritten.
+- **verification:** two independent code reviewers approve their measured 21-file cure submission. A fresh hash comparison at this stop found all 21 unchanged. Their original refusals and cured reports are preserved under `evidence/doors/approval-review-2026-09-14/`; additional copied evidence and this stop entry are not covered by those product manifests. The complete web suite passed 259 tests and the build passed. The repeated full oracle is RED: 118 modules / 2,254 tests, refused by `test_console_panel_sentences.py` on unratified `CaseRoom.tsx` prose. Its capture is `evidence/captures/approval-review-oracle-cure-2026-09-14.txt`. This is not a green gate, and there is no landing banner or PR from this work.
+- **new finding / next dependent work:** the scanner also misparses a TypeScript projection, and a sixth authored frontend fallback is outside its documented scan. D10 asks for six exact frontend candidates and a bounded authority choice; its initial guard amendment/merge remains reserved. The stale-review refusal also overstates both the reason and scope of failure; the packet proposes an attempt-scoped truthful correction. That correction is not yet applied, and later changed product bytes require renewed verification/review. The independent documentary review is `/Users/deepankerseth/Work/libration-campaign/approval-integrity-2026-09-14/wording-authority-review.md`. Do not ratify code as prose, hide strings from the guard, or change the guard under ordinary-regression permission.
+- **scope and boundaries:** no gate/safeguard, sealed source, repository setting, primary main, privileged infrastructure or parked campaign package was changed by this preparation. All four packages under the campaign's `build/` remain parked; doctrine's §4.8b HOLD is the founder's alone. No freeze/stamp, real-data activation or outward send occurred. Fictional browser rehearsal servers were stopped.
+- **record edits at this decision point:** one oracle capture copied byte-for-byte; off-tree choices and reserved-candidate records appended; an off-tree wording packet and independent review created; this handoff entry appended. Product and safeguard bytes were held stable. No checkpoint ref was pushed. Resume from the latest answered choices and current tool-measured tree, preserving this RED and these open dependencies.
+
+
+## 2026-09-14T10:22:09.065051+00:00 · codex · founder continuation; decisions recorded and verified
+
+- **Instruction:** the founder settled consolidated Q1–Q10, explicitly deferred Q11/Q12 and gave his blessing to continue. In context this is the session-close/start instruction; his actual words and that interpretation are recorded in the off-tree BUILDOUT-CHOICES-2026-09-14.md. The older decision-session stop above is historical. Do not ask the settled choices again or invent resource answers.
+- **Current c380 tree:** `codex/approval-review-regression` at `8cdf05de0c1f59aa5f3cbb9bbba02f378873e233`, still dirty with the prepared approval cure. All 21 explicitly allowed frozen manifest members were freshly hashed and remain unchanged. Its last full oracle is still RED; the new green below is a different candidate. Local test-history trailer omissions remain disclosed, not rewritten.
+- **Primary:** freshly measured clean main `eb18e296d91b619dfa7359eb26694c789e6d84c7` at `/Users/deepankerseth/Work/Libration AI Platform`. Nothing landed or pushed in this continuation.
+- **New isolated record worktree:** `/Users/deepankerseth/Work/libration-campaign/execution/buildout-decisions-20260914`, branch `codex/buildout-decisions-20260914`, same main base. Only the public-record patch is applied, uncommitted. Creation needed approved sandbox escalation for common Git metadata; it did not alter primary source. Dependencies were installed from the local npm cache, no purchase.
+- **Record candidate:** `exchange/decision-enactment-2026-09-14/01-public-selections.patch`, SHA `1b7ca7046fb0b77cba718774563e804fb348e7a2c5097207afe70a58bc1ae4dc`. Two independent fidelity reviews accept; the eleven bound files still match. Web 257/257 in ten files and production build pass. The full oracle passed with Docker access; capture `record-full-oracle-docker.txt` SHA `8b421c118c7915d7e62e1bef6a29512df45c010a4b6a84571276d63d4deca492`. The first sandbox-denied RED is retained. The existing two waivers remain. No oracle process is running from this check.
+- **Reserved R1/R2 candidate:** current `02-approved-sequence-authority-v2.patch` SHA `17d8a8804a37654a3fb8be74b86dd996e8474c460ad5f4c5e12bb1a321524bde`. Original v1 is retained. The sole v2 correction declares cliffs 6 and 8, T3, under E17.1; both independent readers accept the correction. Exact founder-approved fragments are unchanged, Markdown appends preserve prior bytes, and checker AST changes only the contract constant. Final prepared contract `b0b4d5df36df9ef44511615c3ab826d25038f509f0b038e69098fe1185625d97`; checker `3c9ec1152cbc84c2e7d1c2b8664d83ed891410d06bc4db3fec6ff30782dcd104`. Actual prior-base record, semantic review/citation, full oracle on this separate candidate, genuine founder authorship and reserved merge are owed. A review-fidelity SAFE is not the constitutional loop or landing permission.
+- **Retrieval limit:** selected exact texts are carried by the record; some older investigation/context links are not. The recording act rests on actual selections, not a fresh assertion of those research claims. Later evidence-dependent acts must provide permitted retrievable evidence. Never copy protected material to cure a citation.
+- **Access:** `gh` authentication is invalid. GitHub connector reads for actual origin `librationhq/platform` returned search422/commit404. Remote main/open-PR state is unknown. No credential or account change was attempted. Restore access before publication/merge; it does not stop local engineering/preparation.
+- **Active bounded maker:** `/root/wording_enactment_candidate` owns only `exchange/wording-enactment-2026-09-14/`. It is finishing the D10 TypeScript extraction/authority/catalog/dependency candidate and separate malformed-seat/switch-error source regressions. Do not claim its in-progress tests as completed qualification. Its new routine entries remain pending independent semantic reviews; no grandfather exemption or fabricated founder cite. It must retain the Python oracle tooth, explicitly couple Node/npm CI prerequisites and required sealed enactment, and keep R6 untimed design separate. Read its final report and actual captures before integrating. No live product/safeguard edit from that agent is authorized.
+- **Next continuation:** the existing platform goal remains active. Finish that bounded candidate, independently review its policy fidelity and regression evidence, and complete the ordered enactment preparation. Broader execution authority still takes effect through R1/R2; an unattended continuation remains report-only absent the required independent door identity. No landing automation is armed. Q11/Q12 constrain only their actual dependent acceptance milestones; pilot-first Q10 still constrains complete integration acceptance. Keep the full committed destination, no simulator-as-integration claims, no essential defect deferred to the later comprehensive pass.
+- **Boundaries:** no four-package read, gate, edit, merge or duplication; doctrine HOLD remains founder-only. No vault/protected-source/secret access, outside message, purchase, account setup, repository setting, deployment, appointment, real data, freeze or stamp. This entry and preparation records are append-only T0 records under the current live command.
+
+
+**GitHub access correction — 2026-09-14T10:24:58.869376+00:00.** The earlier conclusion that
+credentials needed repair was wrong. The sandboxed `gh auth status` result was
+misleading: with approved network permission, the existing keyring login succeeds.
+No credential change was necessary or performed. `git ls-remote origin refs/heads/main`
+returned `eb18e296d91b619dfa7359eb26694c789e6d84c7`; the authenticated open-PR
+query returned `[]`. These are fresh read results, not guesses from local refs.
+The connector's access remains insufficient for this repository, but the existing
+CLI/Git transport works. Use the authorized network execution path for these
+operations; do not ask the founder to repair working credentials. Publication is
+not blocked by a missing GitHub login. All ordinary landing checks and the
+founder's genuinely reserved acts still apply. No remote mutation accompanied
+these checks.
+
+
+**D10 continuation checkpoint — 2026-09-14T10:28:19.106706+00:00.**
+The bounded maker completed its candidate handoff at
+`exchange/wording-enactment-2026-09-14/README.md`. Root verified the frozen patch
+hashes: authority/guard/dependency `74893ad2e694835e0ebf8f72d71a033c652363e3144222519b472fe833b4a344`;
+separate product cure `961f10d863a8a30dff329e862f7a5f8d8527a43fb57a766f653e927af9b9da5a`.
+Root inspected the retained capture tails: 20 Python checks pass; the authority
+check refuses exactly seven pending routine reviews; the old seat and switch
+behaviors fail their targeted expectations; candidate seat tests pass 55/55 and
+the additional switch regression passes separately. These are bounded maker
+captures, not independent qualification, actual committed red/green history or
+an integrated full oracle. The parser probe and code still need independent review.
+Fresh independent agents `/root/d10_review_one` and `/root/d10_review_two` are
+running with separate report ownership and no maker reasoning supplied initially.
+They must judge the seven routine entries rather than assume approval. CI Node22,
+§22 mirror/reseal, relevant semantic review, reserved enactment and the integrated
+oracle remain outstanding. No actual product or safeguard application occurred.
+The completed public-record oracle has no live process. Continue from the actual
+review results and the current R1/R2 v2 candidate; GitHub transport is working
+with network permission as corrected above. No new policy question is pending
+apart from the deliberately deferred Q11/Q12 inputs. The active goal continues.
+
+
+## 2026-09-23T16:58:19.245309+00:00 · codex · founder-requested durable checkpoint and PARK
+
+The founder's latest instruction is to preserve, verify and hand off the full work, then park. It supersedes every earlier active-goal/next-firing statement in this log and in exchange/BUILDOUT-CONTINUATION-2026-09-15.md. The platform goal is incomplete and paused. No implementation, rehearsal, landing or timer is armed.
+
+Start at **exchange/checkpoint-2026-09-23/HANDOFF.md** for the single current-state record, then its founder instruction record, independent audits and publication receipt. The receipt will name the exact remotely verified snapshot. Preservation is not feature acceptance, amendment enactment or a merge. The original c380 branch HEAD is7b2f5f7a5f1c230373f133936f296d798b8226d1; the dedicated snapshot ref iscodex/checkpoint-platform-20260923. Snapshot publication leaves the original worktree/index and other hands' work intact.
+
+Source12 dispatch11's full instrument review is the first technical action after a new continuation instruction; no runtimePASS exists for it. The source12 worker adapter and finalization candidate02 are disabled and independently unreviewed. Source11's worker failure and the original finalization refusal remain. The focused attempt2/registry2 results and their cleanup are saved. Root's registry outcome incorrectly disclaimed product authorship: root made source11. The checkpoint authority audit corrects this without modifying the hashed report; do not count it as independent product approval.
+
+R1/R2 and reserved enactments, Q11/Q12/Q13, current migration/order and actual integration dependencies remain explicit. All four parked packages and doctrine's founder-only HOLD are unchanged. No real data, secret, account, spend, activation, freeze/stamp, repository setting or external communication was involved. Read the current handoff before acting on any older note.

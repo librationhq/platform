@@ -1,0 +1,47 @@
+# Checkpoint privacy-flag context review — 2026-09-23
+
+**Disposition: all listed flags have a supported context classification; none of these specific matches establishes unsafe contact data or a secret requiring file exclusion.** One match is real, person-associated GitHub no-reply authorship provenance and eight are a service no-reply attribution address. They are explicitly not fictional fixtures. The remaining matches are code syntax or numbers with demonstrated non-contact meaning. This is a narrow independent review of the reported flags, not a clean full-oracle result, a scanner waiver, a general secrets audit, or authorization to publish unrelated content.
+
+I wrote only this report. No reviewed file, scanner, guard or prior evidence was changed. There was no target import, product execution, SQL, provider/network action, Git mutation, vault or parked-package access. The source patterns were read as AST literal values and used by a temporary standard-library reader; no target module was imported or executed. Git was queried read-only for one exact provenance comparison. Work remains parked.
+
+## Exact subject and method
+
+The subject is `PRIVACY-SCREEN.json`, SHA-256 `806a3f77520849e143c4d37eb58b871979ecfc00b558f9061d3530b2809ee869`, whose stated scope is prospective untracked and tracked-diff UTF-8 text, with symlinks not followed and archives/binaries skipped. Its recorded scanner is `packages/spine/pii.py`, SHA-256 `368cae733a0827f2664c2d3c2a1a6646fee00d2ceea5a721b4005d3e85dfb6a7`; that digest still matches the file read here. The screen reports 24,564 text files and 10,153 distinct text contents. I did not repeat that full-population scan; I reviewed its **300 flagged paths**, deduplicated by exact SHA-256 into **237 distinct contents**.
+
+Every flagged path was present, was not a symlink, and its independently reproduced email/phone kind set agreed with the screen. Within the deduplicated contents there are **509 email-pattern matches and 11,097 phone-pattern matches**, all classified. These are occurrence counts, not counts of people, unique values or all duplicate-path matches. I inspected the reduced context populations: 31 distinct redacted email-containing line forms and 55 compact redacted phone-context forms, including their exceptional provenance/fixture uses. Numeric meanings were checked against actual nearby keys, statements and test obligations; digits alone were not dismissed.
+
+For exact reproducibility, the canonical disposition-map digest is `d5f1fc2212d64b7d8acbba497d81e6130763c64f4fad80ccbe3dad72c73dfbd4`. Its preimage is UTF-8 JSON serialized with `sort_keys=True,separators=(',',':')`: a list sorted by content SHA-256, each item containing `sha256`, raw byte length `bytes`, `paths` in the original screen order, and sorted `categories` occurrence counts using the labels below. This binds all 300 path-to-content and classification associations without repeating potentially identifying matched values. Recomputed kinds and the no-unclassified assertion completed successfully on this final read.
+
+| Classification | Matches in deduplicated contents | Distinct contents | Flagged paths containing class |
+|---|---:|---:|---:|
+| person_associated_noreply_provenance | 1 | 1 | 1 |
+| docker_resource_limits | 478 | 143 | 143 |
+| code_decorator_syntax | 500 | 39 | 39 |
+| signed_sql_index_boundaries | 165 | 25 | 88 |
+| service_commit_attribution | 8 | 6 | 6 |
+| pricing_decimal_digits | 20 | 2 | 2 |
+| runtime_identity_numbers | 10417 | 22 | 22 |
+| sql_timeout_numeric_cap | 9 | 9 | 9 |
+| integer_usage_fixture_values | 8 | 2 | 2 |
+
+A file may contain more than one class, so the last two columns must not be summed as a distinct population.
+
+## Supported dispositions
+
+**Code syntax, 500 email-shaped matches.** Unified-diff additions/deletions immediately before Python decorators produce email-shaped substrings. The actual constructs are router POST/GET decorators, a context-manager decorator and an application exception-handler decorator. One builder string searches for the same decorator boundary. Examples are `exchange/console-server-composition-2026-09-15/candidate.patch` around lines 489/648, `exchange/inference-whole-pass-2026-09-23/pipeline.py.v2.patch` around line 247, and `exchange/report-text-boundary-2026-09-15/candidate/validation.patch` around line 25. These are not mailbox addresses or person fixtures. Identical content was grouped before review; repeated aggregate patches remain separately bound when their bytes differ.
+
+**Runtime identities, 10,417 phone-shaped matches.** JSON keys are `thread`, `thread_ident`, `ident`, `connection_identity` and `state_identity`; the four positional microcheck matches are inside `checks/local_frames_and_threads/rows`. They are thread/object identity observations, not telephone destinations. Examples include the budget and cleanup child results, the whole-pass monitor child results and the living-loop child results. This classification does not elevate those identities to stable cross-process identifiers or make any product privacy claim.
+
+**Container limits, 478 matches.** These are numeric `NanoCpus`/`nano_cpus` and `MemorySwap` resource limits, both in directly structured results and escaped Docker-inspect stdout. Compact contexts were inspected around the actual match rather than truncating a long stdout field before it. They are not contact numbers. This does not certify every other field of those Docker records; the review is of the flagged contexts.
+
+**Numeric boundaries and cost calculations, 202 matches.** There are 165 signed SQL integer-index boundary occurrences in fixture setup, assertions, patches and explanatory prose; nine SQL timeout-cap occurrences; eight incoming/outgoing integer-usage fixture values in saved test output; and 20 fractional digits inside explicitly keyed pricing/cost decimal strings. The index cases exercise sparse signed audience indices, including minimum/maximum bounds. The timeout expression caps an actual computed millisecond value. The saved usage failures belong to the named integer-usage test, not a person record. The pricing matches are under USD/rate/cost keys in `gate-a-infrastructure-preparation-2026-09-14/official-rates.json` and `rate-source-check.json`. None is a telephone field. Preserving a failed test's numeric evidence does not turn that test into a pass.
+
+**Service attribution, eight matches across six files.** The address is the OpenAI no-reply service address in `Co-Authored-By: Codex` records: the decision-enactment publication verification and landing-message text, three founder-directed replacement-commit message files, and three entries in their replacement-commits JSON. This is actual tool attribution consistent with the founder's required trailers, not a fictional campus contact or a newly discovered person's mailbox. The matched address is deliberately not reproduced here. Its presence remains a positive scanner flag; this review does not amend the fictional register or grant a new code-level exception.
+
+**Person-associated no-reply provenance, one match.** `exchange/buildout-sequence-preparation-2026-09-14/boundary-verification.json:46`, field `standing_authority_last_author`, contains the GitHub privacy no-reply address of the recorded authority commit's author. The file SHA-256 is `32ebf223933fe86fe4327a064e4d265ccde3d7524563dfcf7ac6b9ca36ffd19e`. A read-only comparison established that this exact address matches the stored commit's actual author email and that the commit is an ancestor of locally observed main. It is therefore supported commit-authorship provenance, not an invented fixture, credential, campus/member contact or private mailbox discovered in report content. It still identifies a real author through a no-reply identity; calling it fictional or anonymous would be false. Retention is justified here as the specific authority-authorship witness already recorded, not as permission to collect or circulate unrelated real contact data. No value is reproduced in this report, no new external publication was performed, and no claim of independently checking its current remote availability is made.
+
+## Limits and publication boundary
+
+No private mailbox, real telephone destination, member/campus person record, authentication token or secret is evidenced by the flagged contexts reviewed. On those specific facts I identify **no path that must be excluded solely because of these pattern hits**. The original positive findings must remain visible alongside this disposition. If the applicable complete scanner still refuses them, this contextual report is not an exemption or permission to bypass it; its own governing authority remains unchanged.
+
+The scanner intentionally does not detect arbitrary names, addresses, split/encoded content or all secrets. This review covers neither unflagged text nor skipped archives/binaries/symlinks, and it does not certify the complete checkpoint for all possible confidential data. It also does not establish consent or a new data purpose merely because an identifier appears in Git history. The specific no-reply witness is distinguished and justified by its authority provenance; any later broader reuse needs its own basis. Changed bytes or newly selected paths require a fresh assessment. The root remains responsible for the actual checkpoint publication selection and the founder's park instruction.
