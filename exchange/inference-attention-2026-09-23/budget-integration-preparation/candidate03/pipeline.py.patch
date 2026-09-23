@@ -1,0 +1,23 @@
+--- exchange/inference-attention-2026-09-23/budget-integration-preparation/candidate02/pipeline.py
++++ exchange/inference-attention-2026-09-23/budget-integration-preparation/candidate03/pipeline.py
+@@ -450,12 +450,14 @@
+                     item.visibility_error=type(exc).__name__
+                     if not isinstance(exc,Exception) and control is None:control=exc
+         finally:
+-            with owner.lock:owner.active=False
+-            if control is not None:
+-                # First selected control propagates only after the bounded
+-                # cleanup opportunity. Retained slots cannot replay it next beat.
+-                for slot in observed_controls:slot.control_observed=True
+-                raise control
++            try:
++                with owner.lock:owner.active=False
++            finally:
++                if control is not None:
++                    # First selected control propagates only after the bounded
++                    # cleanup opportunity. Retained slots cannot replay it next beat.
++                    for slot in observed_controls:slot.control_observed=True
++                    raise control
+     return fictional_recovery_status(runtime)
+ 
+ 
