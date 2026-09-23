@@ -286,11 +286,37 @@ def _card_is_elevated(conn, tenant_id, card_id) -> bool:
 
 def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
                entities: list[str], urgency: str, calendar_window: str,
-               now) -> Assignment | RoutingException:
+               now, issue_class_run: str | None = None
+               ) -> Assignment | RoutingException:
     """Resolve, then move the card and seal the reason — atomically.
 
     The card must be in `triaged`: §5.9 rules routing out of triage, and
     a card further along belongs to whatever moved it.
+
+    **THE LEAF IT ROUTED ON IS SEALED — F-010 (A), the founder's ruling
+    of 2026-09-02.** `issue_class` rides into the payload of ALL THREE
+    sealing branches below, because the leaf is a fact of the ROUTING
+    ACT whether the walk resolved an owner or excepted: the same card,
+    excepted here and placed by a human through `override`, was still
+    routed on this leaf, and the record that forgets which one cannot be
+    repaired. Before this, the machine-confident path
+    (`walk.py::understand_and_route`) routed on U2's leaf and sealed it
+    nowhere a card reader could see — it lived only in `ai_runs` — so
+    `verification.py::attest_verification` refused every machine-routed
+    card. It now reads this key when no ratification exists; a
+    ratification, when present, always wins.
+
+    **`issue_class_run` IS THE RUN THAT CHOSE THE LEAF, NOT THE ROUTING**
+    (the same ruling's residue clause: *"the routing seal also carries
+    the run's reference so a backfill is provable"*). Routing is not a
+    model act; this is the `spine.ai_runs` row id whose U2 claim the leaf
+    came from, so a reader can prove the sealed class against the
+    immutable row that produced it. `None` is LAWFUL and means the leaf
+    came from somewhere other than a run of this pass — `worker.py::
+    _route_ratified` routes on a leaf a NAMED HUMAN ratified, whose proof
+    is the `claim.ratified` seal already on the card's chain. It is never
+    back-filled with a guess, the discipline `ai_runs.provider` already
+    has.
     """
     # `resolve` reads through the routing views and takes a CURSOR; this
     # takes a connection because it must own a transaction for §5.7's
@@ -321,6 +347,8 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
             "card")
         payload = {
             "reason": reason,
+            "issue_class": issue_class,
+            "issue_class_run": issue_class_run,
             "implicated_scope": scope,
             "implicated_scope_basis": "presumed_from_resolved_chain",
             "reached": list(outcome.reached),
@@ -342,6 +370,8 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     if isinstance(outcome, Assignment):
         payload = {
             "owner_ref": outcome.owner_ref,
+            "issue_class": issue_class,
+            "issue_class_run": issue_class_run,
             "backups": list(outcome.backups),
             "accepted_sla_minutes": int(
                 outcome.accepted_sla.total_seconds() // 60),
@@ -375,6 +405,8 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     else:
         payload = {
             "reason": outcome.reason,
+            "issue_class": issue_class,
+            "issue_class_run": issue_class_run,
             "reached": list(outcome.reached),
             "partial_path": [list(step) for step in outcome.partial_path],
             "unknown_entities": list(outcome.unknown_entities),
@@ -399,6 +431,20 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     The actor is a NAMED HUMAN, not a system job. Everything else in this
     module seals `{"type": "system_job"}` because the graph decided;
     here a person did, and the record must be able to tell those apart.
+
+    **THIS ACT SEALS NO LEAF, AND THAT IS DELIBERATE (F-010 (A)).**
+    `route_card` above seals the `issue_class` it routed on; an operator
+    naming an OWNER is not naming an issue CLASS, and a payload that
+    carried one here would be this act asserting a verdict its human
+    never gave. The consequence is load-bearing for
+    `verification.py::attest_verification` and is stated there too:
+    `manual_route` refines to `route.resolved` — the SAME literal the
+    routing success seals — so an excepted-then-overridden card has a
+    NEWER `route.resolved` carrying no leaf in front of the
+    `route.exception` that carries one. Attestation therefore selects on
+    the KEY'S PRESENCE, never on the literal alone; reading "the newest
+    route seal" would find this payload and refuse a card whose leaf is
+    two rows back.
     """
     if not has_visible_character(reason):
         raise ValueError(

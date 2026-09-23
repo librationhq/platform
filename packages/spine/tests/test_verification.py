@@ -73,7 +73,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.assign.store import acknowledge, assign_card  # noqa: E402
-from packages.spine.route.apply import route_card  # noqa: E402
+from packages.spine.route.apply import override, route_card  # noqa: E402
+from packages.spine.route.resolve import Assignment  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.triage.ratify import ratify  # noqa: E402
@@ -202,6 +203,57 @@ class Attestation(unittest.TestCase):
         self.assertEqual((self._tracks(card), self._staged(card)), before,
                          "a refused attestation still wrote something")
         return str(caught.exception)
+
+    def _triaged_card(self):
+        """A card standing exactly where the WALK leaves it: `triaged`,
+        with its report, and NO ratification anywhere on its chain. This
+        is the machine road's own card — the one F-010 was opened over,
+        and the one nothing built could move until it was ruled."""
+        card = str(self._q(
+            "INSERT INTO spine.cards (tenant_id, base) VALUES "
+            "(%s,'triaged') RETURNING card_id", T)[0][0])
+        self._q("INSERT INTO spine.reports (tenant_id, card_id, "
+                "source_channel, reporter_ref, verification_tier, "
+                "shield_level, content_text, provenance, intake_priority) "
+                "VALUES (%s, %s, 'member_web', 'mallory.witness@example.edu', "
+                "'unverified', 'default', 'the west door will not open', "
+                "'{}', 'normal')", T, card)
+        return card
+
+    def _walk_to_work_done(self, card, *, expect_no_claims=True):
+        """Arcs 1–3's REAL road from an owned card to ('active',
+        'work_done') — the same calls witness 2 makes, hoisted because
+        three machine-path witnesses now walk it."""
+        assign_card(self.conn, tenant_id=T, card_id=card,
+                    assignee_ref="seat-locksmith-day",
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(self.conn, tenant_id=T, card_id=card,
+                    now=NOW + timedelta(minutes=4))
+        wo, out = draft_work_order(self.conn, tenant_id=T, card_id=card,
+                                   port=OwnStore(self.conn, T))
+        self.assertIsInstance(out, Created)
+        for status in ("in_progress", "closed"):
+            record_poll(self.conn, tenant_id=T, wo_id=wo,
+                        result=PollResult(their_ref=out.their_ref,
+                                          status=status))
+        self.assertEqual(self._tracks(card)[:2], ("active", "work_done"))
+        if expect_no_claims:
+            self.assertEqual(
+                [lit for lit, _ in self._staged(card)
+                 if lit.startswith("claim.")], [],
+                "this road was supposed to carry NO ratification — a "
+                "claim seal here would make every machine witness below "
+                "vacuous, because the ratified read would answer them "
+                "all. The precedence witness is the one case that WANTS "
+                "a ratification and says so with expect_no_claims=False")
+
+    def _class_selected(self, card):
+        """The one `verification.class_selected` payload on this card."""
+        seals = [pl for lit, pl in self._staged(card)
+                 if lit == "verification.class_selected"]
+        self.assertEqual(len(seals), 1, "expected exactly one class seal")
+        return seals[0]
 
     # ── 1 · THE EDGE IS REAL ─────────────────────────────────────────────
     def test_a_card_at_WORK_DONE_reaches_VERIFIED_RESOLVED_by_attestation(
@@ -418,9 +470,18 @@ class Attestation(unittest.TestCase):
         self.assertIn("unknown", text)
         self.assertIn("cannot inherit", text)
         text = self._refused(self._card(leaf=None),
-                             "a card with no ratified leaf was attested",
+                             "a card with NO leaf anywhere was attested",
                              reason_code=A_CODE, evidence=EVIDENCE)
-        self.assertIn("no ratified issue class", text)
+        # ~~"no ratified issue class"~~ — AMENDED for F-010 (A): a card
+        # with no ratification is no longer refused on that ground alone,
+        # so the old substring would pass on a build that had simply
+        # failed to look at the routing seal. The pin is TIGHTER, not
+        # looser: the sentence must name BOTH absences and must name the
+        # remedy as the founder's.
+        self.assertIn("neither a ratified issue class nor a routed one",
+                      text)
+        self.assertIn("THE REMEDY IS THE FOUNDER'S", text)
+        self.assertIn("backfill", text)
 
     # ── 5 · A WEAKENING IS RECORDED OR REFUSED ───────────────────────────
     def test_a_WEAKENING_to_the_floor_records_its_five_fields_or_is_REFUSED(
@@ -511,6 +572,202 @@ class Attestation(unittest.TestCase):
                          "a live notice held the RESOLVE edge — that hold "
                          "belongs to closed_unverified and to the base "
                          "move, never to the work's own verification")
+
+    # ── 8 · F-010 (A) · ROUTING SEALS THE LEAF ───────────────────────────
+    def test_a_MACHINE_ROUTED_card_attests_on_the_leaf_it_was_ROUTED_ON(
+            self):
+        """**THE STUCK CARD, MOVING — F-010 (A), the founder's ruling of
+        2026-09-02.** This is the exact card the fork was opened over,
+        driven on the REAL road and carrying NO `claim.*` seal: inserted
+        at `triaged` as the walk leaves it, routed by `route_card` on
+        U2's leaf, then assigned, acknowledged, work-ordered and polled
+        closed. On the tree before this arc it sat at ('active',
+        'work_done') forever — `attest_verification` refused it for want
+        of a ratified class and `ratify` refused it for being `active`,
+        so nothing built could move it.
+
+        It moves now because the routing seal carries the leaf it routed
+        on, and the record says a MACHINE chose it. `access.entrance` is
+        mapped `reporter_ride_back`, so this also drives door E: a
+        machine-selected leaf takes the SAME weakening rule a ratified
+        one does — no widening, no exemption for being the machine's."""
+        card = self._triaged_card()
+        run = str(uuid.uuid4())
+        route_card(self.conn, tenant_id=T, card_id=card,
+                   issue_class="access.entrance",
+                   entities=["asset-opener-aspen-w"], urgency="urgent",
+                   calendar_window="business_hours", now=NOW,
+                   issue_class_run=run)
+        self.assertEqual(self._tracks(card)[:2], ("active", "owner_assigned"))
+        routed = [pl for lit, pl in self._staged(card)
+                  if lit == "route.resolved"]
+        self.assertEqual(len(routed), 1)
+        self.assertEqual(routed[0]["issue_class"], "access.entrance",
+                         "routing did not seal the leaf it routed on")
+        self.assertEqual(routed[0]["issue_class_run"], run,
+                         "routing did not seal the run that chose the "
+                         "leaf — his ruling 22 of the same day: the seal "
+                         "carries the run's reference so a backfill is "
+                         "provable")
+        self._walk_to_work_done(card)
+        _attest(conn=self.conn, tenant_id=T, card_id=card, actor_ref=HANDLE,
+                reason_code=A_CODE, evidence=EVIDENCE,
+                override_reason="the reporter asked not to be contacted "
+                                "again and the entrance serves no other "
+                                "affected person the estimate names")
+        self.assertEqual(self._tracks(card)[:2],
+                         ("active", "verified_resolved"))
+        seal = self._class_selected(card)
+        self.assertEqual(seal["leaf"], "access.entrance")
+        self.assertEqual(seal["leaf_source"], "machine",
+                         "the class was chosen by the machine and the "
+                         "record must say so — that attribution IS the "
+                         "ruling's price for letting it stand")
+        self.assertEqual(seal["override"]["old"], "reporter_ride_back",
+                         "a machine-selected leaf must take the same "
+                         "WEAKENING record a ratified one takes")
+
+    def test_a_RATIFICATION_ALWAYS_WINS_over_a_ROUTED_leaf_BOTH_ORDERS(self):
+        """**A RATIFICATION ALWAYS WINS** — the ruling's last clause, and
+        the one this act must never get backwards. The human's leaf is
+        mapped to the FLOOR and the machine's to `reporter_ride_back`, so
+        an inverted precedence does not merely seal the wrong word: it
+        raises, demanding an override reason for a weakening nobody
+        asked for. Both orders in time are driven, because "newest wins"
+        is the rule INSIDE the ratifications, never between a human and
+        the machine.
+
+        `routed_first` stages its ratification directly: no built act can
+        ratify an `active` card (§5.9 admits `triage_review`/`triaged`),
+        and this witness is about the READ's order, not the writer's."""
+        human, machine = "condition.security_hardware", "access.entrance"
+        for order in ("ratified_first", "routed_first"):
+            with self.subTest(order=order):
+                card = str(self._q(
+                    "INSERT INTO spine.cards (tenant_id, base) VALUES "
+                    "(%s,'triage_review') RETURNING card_id", T)[0][0])
+                self._q(
+                    "INSERT INTO spine.reports (tenant_id, card_id, "
+                    "source_channel, reporter_ref, verification_tier, "
+                    "shield_level, content_text, provenance, "
+                    "intake_priority) VALUES (%s, %s, 'member_web', "
+                    "'mallory.witness@example.edu', 'unverified', "
+                    "'default', 'the west door will not open', '{}', "
+                    "'normal')", T, card)
+                if order == "ratified_first":
+                    ratify(self.conn, tenant_id=T, card_id=card,
+                           issue_class=human,
+                           entity_ref="asset-opener-aspen-w",
+                           urgency="urgent", safety_adjacent=False,
+                           actor_ref=HANDLE,
+                           reason="the opener is the report's whole subject")
+                else:
+                    self._q("UPDATE spine.cards SET base='triaged' WHERE "
+                            "tenant_id=%s AND card_id=%s", T, card)
+                route_card(self.conn, tenant_id=T, card_id=card,
+                           issue_class=machine,
+                           entities=["asset-opener-aspen-w"],
+                           urgency="urgent",
+                           calendar_window="business_hours", now=NOW,
+                           issue_class_run=str(uuid.uuid4()))
+                self._walk_to_work_done(card, expect_no_claims=False)
+                if order == "routed_first":
+                    self._q(
+                        "INSERT INTO spine.event_staging (tenant_id, "
+                        "card_id, literal, payload) VALUES "
+                        "(%s,%s,'claim.ratified',%s)", T, card,
+                        json.dumps({
+                            "issue_class": human, "entities": ["asset-x"],
+                            "urgency": "routine", "safety_adjacent": False,
+                            "ratification_reason": "the human's own word, "
+                                                   "recorded after routing",
+                            "_actor": {"type": "human", "ref": HANDLE}}))
+                _attest(conn=self.conn, tenant_id=T, card_id=card,
+                        actor_ref=HANDLE, reason_code=A_CODE,
+                        evidence=EVIDENCE)
+                seal = self._class_selected(card)
+                self.assertEqual(seal["leaf"], human,
+                                 "the machine's leaf outranked a human's")
+                self.assertEqual(seal["leaf_source"], "ratified")
+
+    def test_a_PRE_ARC_routing_seal_carries_NO_leaf_and_is_still_REFUSED(
+            self):
+        """**THE RESIDUE HE RULED, UNBUILT ON PURPOSE (ruling 22 of
+        2026-09-02).** A card routed BEFORE this arc has a
+        `route.resolved` with no `issue_class`; its leaf survives only in
+        `ai_runs`, and this act does not read that table. The refusal
+        names the gap and names the remedy as the founder's — neither a
+        backfill nor a human door is built now.
+
+        The seal is written here EXACTLY as HEAD wrote it, by taking the
+        payload the live act produces and deleting the two keys this arc
+        added — so this witness cannot drift from the shape it models."""
+        live = self._triaged_card()
+        route_card(self.conn, tenant_id=T, card_id=live,
+                   issue_class="access.entrance",
+                   entities=["asset-opener-aspen-w"], urgency="urgent",
+                   calendar_window="business_hours", now=NOW,
+                   issue_class_run=str(uuid.uuid4()))
+        pre_arc = [pl for lit, pl in self._staged(live)
+                   if lit == "route.resolved"][0]
+        pre_arc.pop("issue_class")
+        pre_arc.pop("issue_class_run")
+        card = self._card(leaf=None)
+        self._q("INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s,%s,'route.resolved',%s)",
+                T, card, json.dumps(pre_arc))
+        text = self._refused(card, "a card routed before the seal existed "
+                                   "was attested on a guess",
+                             reason_code=A_CODE, evidence=EVIDENCE)
+        self.assertIn("neither a ratified issue class nor a routed one",
+                      text)
+        self.assertIn("THE REMEDY IS THE FOUNDER'S", text)
+        self.assertIn("backfill", text)
+        self.assertIn("ai_runs", text,
+                      "the refusal must name where the leaf actually is")
+
+    def test_an_EXCEPTED_then_OVERRIDDEN_card_reads_the_EXCEPTION_leaf(self):
+        """**THE HAZARD `override` CREATES, DRIVEN ON THE REAL ROAD.**
+        `manual_route` refines to `route.resolved` — the SAME literal a
+        routing success seals — and it seals no leaf, because an operator
+        naming an OWNER has not named a CLASS. So this card's NEWEST
+        routing seal is leafless and stands in front of the
+        `route.exception` that holds the leaf the machine routed on.
+
+        An act that selected the newest row of the two routing literals
+        would find that leafless payload and refuse a card whose leaf is
+        one row behind it. Selecting on the KEY is what makes this pass.
+        `condition.security_hardware` maps to the floor, so no override
+        reason is owed and the refusal this witness would raise on a
+        regression is unambiguous."""
+        card = self._triaged_card()
+        run = str(uuid.uuid4())
+        out = route_card(self.conn, tenant_id=T, card_id=card,
+                         issue_class="condition.security_hardware",
+                         entities=["asset-opener-aspen-w"], urgency="urgent",
+                         calendar_window="business_hours", now=NOW,
+                         issue_class_run=run)
+        self.assertNotIsInstance(out, Assignment)
+        self.assertEqual(self._tracks(card)[0], "routing_exception")
+        override(self.conn, tenant_id=T, card_id=card,
+                 owner_ref="seat-locksmith-day", actor_ref=HANDLE,
+                 reason="placed by hand after the machine excepted")
+        seals = [(lit, pl.get("issue_class"))
+                 for lit, pl in self._staged(card)
+                 if lit.startswith("route.")]
+        self.assertEqual(
+            seals, [("route.exception", "condition.security_hardware"),
+                    ("route.resolved", None)],
+            "the hazard this witness exists for is not present: the "
+            "override must seal a NEWER route.resolved carrying no leaf")
+        self._walk_to_work_done(card)
+        _attest(conn=self.conn, tenant_id=T, card_id=card, actor_ref=HANDLE,
+                reason_code=A_CODE, evidence=EVIDENCE)
+        seal = self._class_selected(card)
+        self.assertEqual(seal["leaf"], "condition.security_hardware",
+                         "the leaf came from the override's leafless seal "
+                         "or from nowhere — it lives on the exception")
+        self.assertEqual(seal["leaf_source"], "machine")
 
 
 if __name__ == "__main__":
