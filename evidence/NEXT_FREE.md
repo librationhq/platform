@@ -22,3 +22,5 @@ grep -rho 'SPINE_TEST_WORKER[= ]*[0-9]*' /Users/deepankerseth/Work/libration-cam
 **Update this file whenever you spend one**, in the same edit that writes the
 brief. The campaign's own law is that a count carries its definition and its
 driver; this one now has both.
+
+**Spent 2026-09-24 by the Claude Code continuation session (branch `claude/checkpoint-continuation-20260923`), appended, never edited above:** worker ids **4411–4420** (report-only investigators and doors; none started a container) · `PROBE_WORKER` **4412** and probe port **9899** (`monitoring-wait-source12-v1/latency_probe.py`, one owned container of the pinned image, removed by id) · the instrument ports 9878/9890/9891 during the one enabled worker run. The other hand's ids on record: campaign 2071–2077, 3004–3009, 3080, 3085; Codex 26, 91, 257–268, 733–973, 24123–24131. **Next free id for a new agent here: 4421.** Re-derive rather than trust: `grep -rhoE 'worker id [0-9]{4}' evidence/maps exchange/*2026-09-24* | sort -u`.

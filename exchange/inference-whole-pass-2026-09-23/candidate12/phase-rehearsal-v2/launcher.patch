@@ -1,0 +1,17 @@
+--- exchange/inference-whole-pass-2026-09-23/candidate12/phase-rehearsal-v1/run_db.py
++++ exchange/inference-whole-pass-2026-09-23/candidate12/phase-rehearsal-v2/run_db.py
+@@ -1,4 +1,4 @@
+-"""DISABLED source12 dispatch11 with original finite lifecycle and explicit pipeline call refusal."""
++"""ENABLED-ONLY successor of the disabled v1: source12 dispatch11 with original finite lifecycle and explicit pipeline call refusal."""
+ import ast
+ import hashlib
+ import importlib
+@@ -18,7 +18,7 @@
+ ROOT = HERE.parents[3]
+ OUTPUT = HERE / 'run01'
+ SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = '6dce2dbd5507696fc7abfff1e888a50fd730efca07f6e321a5ed30969ac8493d'
++SELECTION_SHA = 'e9bca1377353e25f4420f931136f132386ef4e3768640f085d83430cf7848e4f'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'

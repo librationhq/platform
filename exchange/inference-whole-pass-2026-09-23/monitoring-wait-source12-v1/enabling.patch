@@ -1,0 +1,19 @@
+--- run_db.py
++++ run_db-enabled.py
+@@ -1,4 +1,4 @@
+-"""DISABLED source12 lexical phase-composition worker diagnostic; current component qualification pending."""
++"""ENABLED-ONLY successor of the disabled source12 lexical phase-composition worker diagnostic; binds the independently audited source12 dispatch11 PASS."""
+ import ast
+ import hashlib
+ import importlib
+@@ -17,8 +17,8 @@
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[2]
+ OUTPUT = HERE / 'run01'
+-SELECTION = HERE / 'SELECTION.json'
+-SELECTION_SHA = 'd7df3d80b8e8411861a0584d921850f731c63829bb7d2f7b3f308663b97f0b27'
++SELECTION = HERE / 'SELECTION-enabled.json'
++SELECTION_SHA = 'bd68aa8c5f1864df7e237e3303a9142ce8ad391b7e3c2b1fa48e24f3ed140778'
+ RUNTIME_DIR = ROOT / 'exchange/living-loop-runtime-qualification-2026-09-19'
+ RUNTIME_SHA = '9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946'
+ PREFLIGHT_SHA = '82a8d306769d4f47f44a381a6c31096b1910e2daac12a1e4374dd5db8a4355ec'
