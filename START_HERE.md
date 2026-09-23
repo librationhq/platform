@@ -74,12 +74,24 @@ complete lawful basis for the work; what is held close does not travel and is
 not needed"* (`.claude/hooks/libration-initiate.sh`).
 
 **Orienting needs none of this; the GATE does.** `scripts/land.sh` needs `gh` on
-PATH (`:337`), runs `npm --prefix web test` and `npm run build` (`:373-374` —
-node), then `python3 evals/run_evals.py` (`:375`). `db-apply` drives real
-PostgreSQL over Docker; a daemon-down machine reads an honest RED
-(`evals/run_evals.py:68-71`). CI installs Python 3.12
-(`.github/workflows/ai-code-gates.yml:53`); `land.sh` prints the one it actually
-ran (`:436`) — not the same oracle.
+PATH, and it installs the web dependencies itself — `npm --prefix web ci`, from
+the tracked `web/package-lock.json` — before running `npm --prefix web test`,
+`npm --prefix web run build` and `python3 evals/run_evals.py`. **That install
+line is what makes a fresh clone able to gate at all.** A clone has no
+`web/node_modules`, and the web tests run from it; the control installs the
+locked set in the real gate rather than trusting whatever is on disk — it is the `else` of `land.sh`'s
+`LAND_VERIFY` branch, so a run with `LAND_VERIFY` set installs nothing. You need **node** and **npm** on PATH for it.
+
+`db-apply` drives real PostgreSQL over Docker; a daemon-down machine reads an
+honest RED from `evals/run_evals.py`. CI installs Python 3.12
+(`.github/workflows/ai-code-gates.yml`); `land.sh` prints the one it actually
+ran — **not the same oracle**.
+
+**A landing must also declare its basis**, or the gate refuses before it starts:
+the message's last paragraph carries `Landing-Basis: founder <YYYY-MM-DD> · …`
+or `Landing-Basis: unattended · …`, contiguous with the session and attribution
+trailers and with no blank line between them. `exchange/THE_HANDOFF.md` §4.9 has
+the shape; `evals/check_landing.py` is the checker that reads it in CI.
 
 ## The three laws, held from the first minute
 
@@ -101,10 +113,28 @@ the ceremony in `exchange/THE_HANDOFF.md` §4. **Anything delegated, scheduled, 
 unattended, or spawned by another agent is report-only** — canon is not yours to
 edit; you write under `exchange/` and you report. That is the founder's ruling 5
 of 2026-09-05, which generalises decision D-074 and removes the need for a
-per-harness charter. Amended 2026-09-08 (`exchange/RULINGS_2026-09-08.md` ruling 4):
-a delegated, scheduled or unattended session is the accountable hand only when its
-landing carries the approving review of the door identity `libration-door`; absent
-that review it stays report-only.
+per-harness charter.
+
+**What lets an unattended session land, since 2026-09-12.** Ruling 4 of
+2026-09-08 made the door identity `libration-door`'s approving review the
+substitute for his presence. **That mechanism is retired.** Ruling 12 of
+2026-09-12 set `required_approving_review_count` on `main` from 1 to 0 — the
+approval requirement is gone and the reader stays. What a refusal is instead is
+ruling 28 of 2026-09-13, recorded at `exchange/STANDING_AUTHORITY.md`: a checker
+that judges and refuses "always blocks, with no override below him", while one
+that cannot judge "is recorded as could-not-judge and does not block, provided
+the oracle is green and at least two checkers that built none of it signed".
+That binds the hands that merge; it says nothing about what GitHub enforces at
+the merge.
+Ruling 13 of 2026-09-12 named the
+replacement: *"A landing merges when the suite is green, a checker that did not
+build it has signed, and the landing declares its basis in its own commit."*
+His ruling 19 of 2026-09-13 grants the hand standing authority to land
+corrections, cures and mechanical fixes on exactly those three conditions. The
+principle of the 2026-09-08 amendment is not reversed; only its mechanism is.
+So a delegated or unattended session declares `Landing-Basis: unattended · …`
+and names the checker that signed. A door's APPROVE is not a gate; a door's
+REFUSAL binds the hand that merges.
 
 How you tell which case you are in: you are the accountable hand only if the
 founder himself is present in this session and the instruction you are acting on

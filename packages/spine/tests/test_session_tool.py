@@ -3033,6 +3033,139 @@ class TestTheCheckpointIsNotCanon(CheckpointCase):
         for ref in self.refs(where=self.bare):
             self.assertTrue(ref.startswith(session.CHECKPOINT_PREFIX))
 
+
+class TestTheWarningCountsWhatDoesNotTravel(CheckpointCase):
+    """WHAT DOES NOT TRAVEL counts the changed paths the checkpoint this pause
+    pushed does not carry. The checkpoint carries the three record files, so a
+    second pause straight after the first, or a change to `fix_plan.md` alone,
+    says nothing; when the push fails, what the checkpoint already on origin
+    carries byte for byte is not counted and every other changed path is."""
+
+    DIRTY = "the working tree is DIRTY — %d path(s) whose changes no pushed commit carries"
+
+    def test_the_warning_counts_only_what_does_not_travel(self):
+        rc, first = self.pause()
+        self.assertEqual(rc, 0)
+        self.assertNotIn("WHAT DOES NOT TRAVEL", first)
+        rc, second = self.pause()
+        self.assertEqual(rc, 0)
+        self.assertNotIn("WHAT DOES NOT TRAVEL", second)
+        self.put("fix_plan.md", "# fix_plan\n\nhalf a banner\n")
+        rc, plan = self.pause(in_flight="a banner half-written", kind="door")
+        self.assertEqual(rc, 0)
+        self.assertNotIn("WHAT DOES NOT TRAVEL", plan)
+        self.put("half-made.txt", "half\n")
+        rc, third = self.pause(in_flight="a half-made file", kind="door")
+        self.assertEqual(rc, 0)
+        self.assertIn(self.DIRTY % 1, third)
+        self.assertIn("?? half-made.txt", third)      # named in the entry's `tree:` rows
+        os.remove(os.path.join(self.repo, "half-made.txt"))
+        git(self.repo, "checkout", "-q", "-b", "stranded")
+        self.put("stranded.txt", "only here\n")
+        git(self.repo, "add", "stranded.txt")
+        git(self.repo, "commit", "-qm", "never pushed")
+        git(self.repo, "checkout", "-q", "main")
+        rc, fourth = self.pause(in_flight="a banner half-written", kind="door")
+        self.assertEqual(rc, 0)
+        self.assertIn("1 branch(es) carry commits no remote has (stranded)", fourth)
+        self.assertNotIn("the working tree is DIRTY", fourth)
+        # AN ORIGIN THAT REFUSES THE PUSH, after the pushes above: the log's new entry
+        # and the re-changed `fix_plan.md` count; the state file, byte for byte what
+        # the checkpoint already on origin holds, does not.
+        self.put("fix_plan.md", "# fix_plan\n\ntwo thirds of a banner\n")
+        hook = os.path.join(self.bare, "hooks", "pre-receive")
+        write(hook, "#!/bin/sh\nexit 1\n")
+        os.chmod(hook, 0o755)
+        rc, refused = self.pause(in_flight="a banner half-written", kind="door")
+        self.assertEqual(rc, 0)
+        self.assertIn("THE PUSH FAILED", refused)
+        self.assertIn(self.DIRTY % 2, refused)
+        self.assertIn("this pause pushed no checkpoint", refused)
+        self.assertIn("the other machine receives none of that work", refused)
+        # NO CHECKPOINT BUILT, after the pushes above (the guard cannot run): the
+        # removed guard, the log's new entry and `fix_plan.md` count; the state file
+        # does not.
+        os.remove(os.path.join(self.repo, "packages", "spine", "pii.py"))
+        rc, unbuilt = self.pause(in_flight="a banner half-written", kind="door")
+        self.assertEqual(rc, 0)
+        self.assertIn("THE PERSON-DATA GUARD COULD NOT BE RUN", unbuilt)
+        self.assertIn(self.DIRTY % 3, unbuilt)
+
+    def test_a_record_file_origin_never_held_is_counted(self):
+        """A record file origin's checkpoint does not hold is counted, although it
+        is untracked: `git diff` against the checkpoint reads through the index and
+        calls such a file equal."""
+        git(self.repo, "rm", "-q", "fix_plan.md")
+        git(self.repo, "commit", "-qm", "no plan yet")
+        git(self.repo, "push", "-q", "origin", "main")
+        rc, _ = self.pause()
+        self.assertEqual(rc, 0)
+        self.put("fix_plan.md", "# fix_plan\n\nwritten after the last push\n")
+        hook = os.path.join(self.bare, "hooks", "pre-receive")
+        write(hook, "#!/bin/sh\nexit 1\n")
+        os.chmod(hook, 0o755)
+        rc, refused = self.pause(in_flight="a plan begun offline", kind="door")
+        self.assertEqual(rc, 0)
+        self.assertIn(self.DIRTY % 3, refused)
+
+    def test_a_record_file_the_index_hides_is_counted(self):
+        """A record file the index hides from `git status` (`--skip-worktree`) and
+        whose bytes differ from what origin's checkpoint holds is counted."""
+        rc, _ = self.pause()
+        self.assertEqual(rc, 0)
+        git(self.repo, "update-index", "--skip-worktree", "fix_plan.md")
+        self.put("fix_plan.md", "# fix_plan\n\nchanged where the index cannot see\n")
+        hook = os.path.join(self.bare, "hooks", "pre-receive")
+        write(hook, "#!/bin/sh\nexit 1\n")
+        os.chmod(hook, 0o755)
+        rc, refused = self.pause()
+        self.assertEqual(rc, 0)
+        self.assertIn(self.DIRTY % 2, refused)
+
+    def test_a_hidden_file_outside_the_record_is_counted(self):
+        """A tracked file that is not a record file, hidden from `git status` by
+        `--skip-worktree`, is counted when it is changed and again when it is
+        deleted, if origin refuses the push."""
+        rc, _ = self.pause()
+        self.assertEqual(rc, 0)
+        git(self.repo, "update-index", "--skip-worktree", "a.txt")
+        self.put("a.txt", "changed where the index cannot see\n")
+        hook = os.path.join(self.bare, "hooks", "pre-receive")
+        write(hook, "#!/bin/sh\nexit 1\n")
+        os.chmod(hook, 0o755)
+        rc, changed = self.pause()
+        self.assertEqual(rc, 0)
+        self.assertIn(self.DIRTY % 2, changed)
+        os.remove(os.path.join(self.repo, "a.txt"))
+        rc, deleted = self.pause()
+        self.assertEqual(rc, 0)
+        self.assertIn(self.DIRTY % 2, deleted)
+
+    def test_a_sparse_checkout_is_not_a_deletion(self):
+        """Paths a sparse checkout leaves out are skip-worktree and absent on
+        purpose: a clean sparse checkout says nothing."""
+        self.put("docs/far.md", "far\n")
+        git(self.repo, "add", "docs/far.md")
+        git(self.repo, "commit", "-qm", "a path to leave out")
+        git(self.repo, "push", "-q", "origin", "main")
+        git(self.repo, "sparse-checkout", "set", "--cone", "session", "packages", "tools")
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "docs", "far.md")))
+        rc, out = self.pause()
+        self.assertEqual(rc, 0)
+        self.assertNotIn("WHAT DOES NOT TRAVEL", out)
+
+    def test_a_refused_first_pause_counts_what_it_wrote(self):
+        """The tree is read again after the pause writes: a first pause over a
+        clean tree, refused by origin, has written the log and the state file, and
+        neither travelled."""
+        hook = os.path.join(self.bare, "hooks", "pre-receive")
+        write(hook, "#!/bin/sh\nexit 1\n")
+        os.chmod(hook, 0o755)
+        rc, refused = self.pause()
+        self.assertEqual(rc, 0)
+        self.assertIn(self.DIRTY % 2, refused)
+
+
 if __name__ == "__main__":
     print("tool       = %s" % session.__file__)
     print("REAL_STATE = %s" % (REAL_STATE or "NOT FOUND — the real-file comparison will skip"))

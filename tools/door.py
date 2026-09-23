@@ -7,9 +7,29 @@ against §4.7 of `exchange/THE_HANDOFF.md`. Until this program, that door ran on
 the maker's own machine, dispatched by the maker's own hand, and its SAFE verdict
 was carried to the merge by that same hand — maker ≠ checker held by covenant.
 The founder ruled on 2026-09-08 that it should hold by MECHANISM: the door judges
-in CI, and its verdict is posted as an approving review by a GitHub App whose
-key no maker holds. This program is the judging half. The workflow that runs it
-(`.github/workflows/door.yml`) is the posting half.
+in CI, posted by a GitHub App whose key no maker holds. This program is the
+judging half. The workflow that runs it (`.github/workflows/door.yml`) is the
+posting half.
+
+WHAT THE VERDICT IS NOW, because this changed on 2026-09-12 and a stale
+docstring outranks any banner that says otherwise. Ruling 12 RETIRED THE VETO
+AND KEPT THE READER: `required_approving_review_count` on `main` went from 1 to
+0, so no merge waits for this program's APPROVE. Ruling 13 named what replaced
+it — a green suite, a checker that did not build the change, and the landing's
+own declared basis.
+
+WHAT A REFUSAL OF THIS PROGRAM IS. The law is ruling 28 of 2026-09-13, recorded
+at `exchange/STANDING_AUTHORITY.md`, in his words: "A checker that **cannot**
+judge is recorded as could-not-judge and does not block, provided the oracle is
+green and at least two checkers that built none of it signed. A checker that
+**does** judge and refuses **always blocks**, with no override below him. The two
+must never be conflated, and a could-not-judge may never be written as an
+approval." That binds the hands that merge; it says nothing about what GitHub
+enforces at the merge. The mechanical invariants this door was actually
+reliable at moved to
+`evals/check_landing.py` under ruling 16, which decides them without a model and
+works when the subscription does not. What is left here is the judgment a script
+cannot make, and it is advisory by his ruling.
 
     python3 tools/door.py --base <sha> --head <sha> --out <transcript> --report <report>
 
@@ -148,9 +168,12 @@ MAX_DIFF_BYTES = 800_000
 # MANIFESTED, NEVER INLINED. Gate captures are pure evidence — tens of kilobytes
 # of test-runner output each, which a judge with no tools can verify against
 # nothing — and the proof's evidence landing carries 1,888,315 bytes of them in 35
-# files, over twice the cap above, so inlining them would make that landing
-# unmergeable under a protection that requires this door's APPROVE. A path under
-# one of these prefixes is listed with its size and digest instead of its bytes.
+# files, over twice the cap above, so inlining them would have made that landing
+# unmergeable under the protection that THEN required this door's APPROVE.
+# Ruling 12 of 2026-09-12 retired that requirement, and the cap still stands for
+# its own reason: a diff the door cannot read whole is a diff it cannot judge.
+# A path under one of these prefixes is listed with its size and digest instead
+# of its bytes.
 MANIFEST_PREFIXES = ("evidence/captures/",)
 # The harness's own exit status for "you have hit a usage limit" in `-p`. It is
 # not a verdict and it is not a defect in the landing: the founder's window will
@@ -390,9 +413,19 @@ def build_brief(root: str, base: str, head: str, pr_body: str = "") -> tuple[str
     system = (
         "You are the INDEPENDENT RECORDS DOOR for the Libration platform campaign. "
         "You built nothing here; you verify and you attack. A maker cannot audit its "
-        "own hand — you exist because it cannot. Your verdict gates a merge, and it "
-        "is posted as an approving review by an identity the maker cannot wear, so it "
-        "stands in for the founder's own presence. Derive every number yourself from "
+        "own hand — you exist because it cannot. YOUR APPROVE GATES NOTHING. It is "
+        "posted publicly on the pull request and it is EVIDENCE, which a named human "
+        "reads and weighs; it is not an approval, it does not stand in for the "
+        "founder's presence, and no merge waits for your APPROVE. What a REFUSAL of "
+        "yours IS, is his ruling 28 of 2026-09-13, recorded at "
+        "exchange/STANDING_AUTHORITY.md: a checker that judges and refuses always "
+        "blocks, with no override below him, while a checker that cannot judge is "
+        "recorded as could-not-judge and does not block, provided the oracle is "
+        "green and at least two checkers that built none of it signed. That binds "
+        "the hands that merge; it says nothing about what GitHub enforces at the "
+        "merge. So refuse only "
+        "on a ground you have driven, and say plainly when you could not judge "
+        "rather than refusing in its place. Derive every number yourself from "
         "the diff; never accept a stated figure. A UNIVERSAL IS A COUNT OVER THE WHOLE "
         "POPULATION: for every 'every', 'all', 'none', 'nothing', 'only', enumerate the "
         "population. Distinguish 'this is false' from 'I could not verify this'. Carry "
@@ -446,6 +479,23 @@ def exit_code(verdict: str | None) -> int:
     return EXIT.get(verdict, COULD_NOT_JUDGE)
 
 
+#: The families this program can name. A model id carries its family as a word
+#: — `claude-opus-4-1-20250805`, `claude-sonnet-4-5-…` — and an ALIAS (`best`,
+#: `default`) carries none, which is the case `_family` returns None for and the
+#: read-back below treats as nothing to compare.
+#: ponytail: substring over a fixed tuple. Add a name here when Anthropic ships
+#: a family this tuple does not carry; an unknown family reads as None, which
+#: fails OPEN on the comparison and is why the tuple is the thing to keep
+#: current rather than a regex to keep clever.
+MODEL_FAMILIES = ("opus", "sonnet", "haiku", "fable")
+
+
+def _family(name: str) -> str | None:
+    """The model family named inside `name`, or None if it names none."""
+    low = (name or "").lower()
+    return next((f for f in MODEL_FAMILIES if f in low), None)
+
+
 def call_harness(system: str, user: str, model: str, effort: str,
                  hard_timeout: float) -> tuple[str, str]:
     """Run the judgement as `claude -p` and return `(text, meta)`.
@@ -462,7 +512,8 @@ def call_harness(system: str, user: str, model: str, effort: str,
         raise CouldNotJudge(
             "CLAUDE_CODE_OAUTH_TOKEN is not set, or is empty; the door judges through "
             "the Claude Code harness on the founder's subscription and cannot judge "
-            "without it (RUNBOOK step 6; use --dry-run to see the brief)")
+            "without it (export the token before running the door; use --dry-run "
+            "to see the brief without a call)")
     env = dict(os.environ)
     env["CLAUDE_CODE_OAUTH_TOKEN"] = token
     env.pop("ANTHROPIC_API_KEY", None)   # in `-p` a key always outranks the token
@@ -529,6 +580,39 @@ def call_harness(system: str, user: str, model: str, effort: str,
     # `modelUsage` is keyed by the model that actually served — the requested name
     # is only what was asked for, and `best` is an alias that resolves server-side.
     served = ", ".join(payload.get("modelUsage") or {}) or model
+    # A SUBSTITUTION ACROSS FAMILIES IS COULD-NOT-JUDGE, NOT A VERDICT. The
+    # founder's ruling 7 of 2026-09-10 asks for the most capable model the
+    # harness can reach. When `DOOR_MODEL` NAMES a family and the harness served
+    # a different one — the cap fell back, the alias resolved elsewhere — the
+    # report would carry a verdict from a judge nobody asked for, under a meta
+    # line that is the only place the swap is visible. §4.7's seventh fact makes
+    # the substitution VISIBLE; this makes an unrequested one INADMISSIBLE.
+    #
+    # WHAT THIS CANNOT SEE, named because a silent ceiling is how a guard gets
+    # trusted past its reach: `best` is an alias with NO family name in it, so a
+    # run left on the program's own default has nothing to compare and this
+    # never fires.
+    # It fires only when a hand has pinned `DOOR_MODEL` to a named family.
+    # Nor does it fire on a MIXED SERVE that includes the requested family —
+    # `want not in got` is false when `got` is `{opus, haiku}` — which
+    # `evidence/doors/records-door-165.md`'s own meta line records happening,
+    # nor when `modelUsage` is absent or empty, nor when EVERY family it
+    # names is outside `MODEL_FAMILIES` — each reads as None, `if f` drops
+    # it, and `got` is empty though the harness named what served, which is
+    # the fails-open case the tuple's own note above states. THE CONDITION IS
+    # ONE LINE AND THE CASES ABOVE ARE ITS EXAMPLES, not a closed list: it
+    # fires only when `want` names a family, `got` names at least one, and
+    # `want` is not among them. ONE served family outside the tuple is NOT
+    # enough: with `got` then `{haiku}` against `opus`, this fires.
+    want = _family(model)
+    got = {f for f in (_family(m) for m in (payload.get("modelUsage") or {})) if f}
+    if want and got and want not in got:
+        raise CouldNotJudge(
+            "the harness served a different model FAMILY than the one requested: "
+            "asked for %r (family %s), served %s (families %s). A verdict from an "
+            "unrequested family is not this door's verdict; re-run once the "
+            "requested model is reachable, or re-point DOOR_MODEL deliberately."
+            % (model, want, served, ", ".join(sorted(got))))
     # `total_cost_usd` is what the harness computes locally from a bundled price
     # table — "client-side estimates, not authoritative billing data". On the
     # subscription route nothing is billed per token at all, so the figure is
