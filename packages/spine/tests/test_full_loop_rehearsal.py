@@ -630,7 +630,9 @@ class FullLoopRehearsal(unittest.TestCase):
         self._sign_in()
         signed = self.client.post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects every Rehearsal Hall "
+            json={"review_commitment": self.client.get(
+                f"/api/console/notices/{notice}/approval-review"
+            ).json()["commitment"], "reason": "the outage affects every Rehearsal Hall "
                             "resident"})
         self.assertEqual(signed.status_code, 200, signed.text)
         self.assertEqual(signed.json()["approved_by"], SEAT,
@@ -890,7 +892,9 @@ class FullLoopRehearsal(unittest.TestCase):
             if n["notice_id"] == followup][0]["recipient_count"]
         self.assertEqual(
             self.client.post(f"/api/console/notices/{followup}/approve",
-                             json={"reason": "the repair window is set and "
+                             json={"review_commitment": self.client.get(
+                f"/api/console/notices/{followup}/approval-review"
+            ).json()["commitment"], "reason": "the repair window is set and "
                                              "the hall must be told"}
                              ).status_code, 200)
         with self.conn.cursor() as cur:

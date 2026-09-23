@@ -464,6 +464,25 @@ function draft(over: Partial<CardNotice> = {}): CardNotice {
            words: UNSIGNED, ...over }
 }
 
+/** The authenticated review supplies the same default fixture values here.
+ * ApprovalReview.test.tsx deliberately separates them from the public read. */
+function reviewResponse(body: unknown) {
+  const n = (body as CardNotices).notices[0]
+  const unavailable = n.recipient_count === null || n.words.body === null
+  return new Response(JSON.stringify(unavailable ? {
+    detail: n.words.refusal || 'no sealed assessment in this notice’s lineage — '
+      + 'the consequence cannot be stated, so this notice cannot be signed here',
+  } : {
+    format: 'notice-approval-review/v1', notice_id: n.notice_id,
+    approver_ref: SEAT.handle, state: n.state, owner_ref: n.owner_ref,
+    urgency: n.urgency, harm_correction: n.harm_correction, expiry: n.expiry,
+    commitment: 'a'.repeat(64),
+    view: { rendered_body: n.words.body, instruction: n.words.instruction,
+      recipient_count: n.recipient_count, criteria_version: 'fixture/v1' },
+  }), { status: unavailable ? 409 : 200,
+    headers: { 'Content-Type': 'application/json' } })
+}
+
 /** The wire, dispatching on URL so the POST is a real, separately-asserted
  *  call rather than an echo of the read's body. Returns the call log. */
 function mockWire(body: unknown, status = 200) {
@@ -475,6 +494,9 @@ function mockWire(body: unknown, status = 200) {
   vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
                                                      init?: RequestInit) => {
     calls.push({ url: String(url), init })
+    if (String(url).endsWith('/approval-review')) {
+      return Promise.resolve(reviewResponse(body))
+    }
     return Promise.resolve(
       String(url).includes('/approve')
         ? json({ approval_id: 'ap-1', state: 'approved',
@@ -491,6 +513,10 @@ async function withAct(n: CardNotice, seat: Seat | null = SEAT) {
   )
   await waitFor(() =>
     expect(view.container.querySelector('.casenote')).toBeTruthy())
+  if (seat && ['draft', 'pending_approval'].includes(n.state)) {
+    await waitFor(() => expect(view.container.querySelector(
+      '.theact:not(.refuseact)')).toBeTruthy())
+  }
   return { ...view, calls }
 }
 
@@ -617,7 +643,8 @@ describe('§7.5 — the hold IS the ceremony', () => {
     }, { timeout: HOLD_MS * 3 })
     expect(post.init!.method).toBe('POST')
     const body = JSON.parse(String(post.init!.body))
-    expect(body).toEqual({ reason: 'the outage affects Cadwell Commons' })
+    expect(body).toEqual({ reason: 'the outage affects Cadwell Commons',
+                          review_commitment: 'a'.repeat(64) })
     // THE LOAD-BEARING NEGATIVE: no approver rides the body. The name is the
     // session's, and the server FORBIDS a body that carries one.
     expect(Object.keys(body)).not.toContain('approver_ref')
@@ -654,6 +681,9 @@ describe('§7.5 — the hold IS the ceremony', () => {
     vi.mocked(globalThis.fetch).mockImplementation(((url: string,
                                                      init?: RequestInit) => {
       calls.push({ url: String(url), init })
+      if (String(url).endsWith('/approval-review')) {
+        return Promise.resolve(reviewResponse(notices([draft()])))
+      }
       const detail = 'notice … is \'approved\': an approval MOVES a draft'
       return Promise.resolve(new Response(
         JSON.stringify(String(url).includes('/approve')
@@ -665,15 +695,15 @@ describe('§7.5 — the hold IS the ceremony', () => {
       <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
     )
     await waitFor(() =>
-      expect(container.querySelector('.signhold')).toBeTruthy())
-    fireEvent.change(container.querySelector('.reasonin')!,
+      expect(container.querySelector('.theact:not(.refuseact) .signhold')).toBeTruthy())
+    fireEvent.change(container.querySelector('.theact:not(.refuseact) .reasonin')!,
                      { target: { value: 'a reason' } })
-    fireEvent.pointerDown(container.querySelector('.signhold')!)
+    fireEvent.pointerDown(container.querySelector('.theact:not(.refuseact) .signhold')!)
     await waitFor(() =>
-      expect(container.querySelector('.theact .refused')).toBeTruthy(),
+      expect(container.querySelector('.approval-review-status')).toBeTruthy(),
                   { timeout: HOLD_MS * 3 })
     // the server's own sentence, not narrowed — and never the alarm register.
-    expect(container.querySelector('.theact .refused')!.textContent)
+    expect(container.querySelector('.approval-review-status')!.textContent)
       .toContain('an approval MOVES a draft')
     expect(container.querySelector('.breakage')).toBeNull()
   })
@@ -726,6 +756,9 @@ function mockRefuseWire(read: unknown, status = 200) {
   vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string,
                                                      init?: RequestInit) => {
     calls.push({ url: String(url), init })
+    if (String(url).endsWith('/approval-review')) {
+      return Promise.resolve(reviewResponse(read))
+    }
     const refusing = String(url).includes('/reject')
     return Promise.resolve(new Response(
       JSON.stringify(refusing
@@ -754,6 +787,12 @@ async function withRefuse(n: CardNotice, seat: Seat | null = SEAT) {
   )
   await waitFor(() =>
     expect(view.container.querySelector('.casenote')).toBeTruthy())
+  if (seat && ['draft', 'pending_approval'].includes(n.state)) {
+    // Wait for the authenticated read to render either its sign panel or
+    // its honest error. Each test still asserts which act is available.
+    await waitFor(() => expect(view.container.querySelector(
+      '.theact:not(.refuseact)')).toBeTruthy())
+  }
   return { ...view, calls }
 }
 
@@ -765,8 +804,8 @@ describe('D-078 — the refusal is offered only where the schema accepts it', ()
     // …and the SIGNATURE is still there. The seat's two exits are EQUAL and
     // both are offered: a refusal that replaced the signature would be a
     // different ruling than the one he made.
-    expect(container.querySelector('.theact:not(.refuseact) .signhold'))
-      .toBeTruthy()
+    await waitFor(() => expect(container.querySelector(
+      '.theact:not(.refuseact) .signhold')).toBeTruthy())
   })
 
   it('offers the refusal on a DRAFT — D-081, the state a beat really makes',
@@ -780,8 +819,8 @@ describe('D-078 — the refusal is offered only where the schema accepts it', ()
     const { container } = await withRefuse(pending({ state: 'draft' }))
     expect(container.querySelector('.refuseact .signhold')).toBeTruthy()
     expect(container.textContent).toContain('Hold to refuse')
-    expect(container.querySelector('.theact:not(.refuseact) .signhold'))
-      .toBeTruthy()
+    await waitFor(() => expect(container.querySelector(
+      '.theact:not(.refuseact) .signhold')).toBeTruthy())
   })
 
   it('offers NO refusal on any state the schema refuses — approved and after',

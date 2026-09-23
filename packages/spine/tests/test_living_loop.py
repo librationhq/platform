@@ -667,7 +667,9 @@ class LivingLoop(unittest.TestCase):
         self._sign_in()
         signed = self.client.post(
             f"/api/console/notices/{notice}/approve",
-            json={"reason": "the outage affects every Loop Hall resident"})
+            json={"review_commitment": self.client.get(
+                f"/api/console/notices/{notice}/approval-review"
+            ).json()["commitment"], "reason": "the outage affects every Loop Hall resident"})
         self.assertEqual(signed.status_code, 200, signed.text)
         self.assertEqual(signed.json()["approved_by"], SEAT)
 
@@ -737,7 +739,9 @@ class LivingLoop(unittest.TestCase):
         self._sign_in()
         self.assertEqual(
             self.client.post(f"/api/console/notices/{followup}/approve",
-                             json={"reason": "the repair window is set and "
+                             json={"review_commitment": self.client.get(
+                f"/api/console/notices/{followup}/approval-review"
+            ).json()["commitment"], "reason": "the repair window is set and "
                                              "the hall must be told"}
                              ).status_code, 200)
         thrown = self.client.post(
@@ -1056,7 +1060,9 @@ class LivingLoop(unittest.TestCase):
         self._sign_in()
         self.assertEqual(
             self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the annex must be told"}
+                             json={"review_commitment": self.client.get(
+                f"/api/console/notices/{notice}/approval-review"
+            ).json()["commitment"], "reason": "the annex must be told"}
                              ).status_code, 200)
         # A beat to ARM · DISPATCH · FOLD: the correction below can only
         # point at a SEALED event, and the sweeper's half needs this notice
@@ -1159,7 +1165,9 @@ class LivingLoop(unittest.TestCase):
         self._sign_in()
         self.assertEqual(
             self.client.post(f"/api/console/notices/{held_notice}/approve",
-                             json={"reason": "the path is dark tonight"}
+                             json={"review_commitment": self.client.get(
+                f"/api/console/notices/{held_notice}/approval-review"
+            ).json()["commitment"], "reason": "the path is dark tonight"}
                              ).status_code, 200)
         with self.conn.cursor() as cur:
             # The ratified quiet-hours window, moved to cover the present
@@ -1234,7 +1242,9 @@ class LivingLoop(unittest.TestCase):
         self._sign_in()
         self.assertEqual(
             self.client.post(f"/api/console/notices/{notice}/approve",
-                             json={"reason": "the annex must be told"}
+                             json={"review_commitment": self.client.get(
+                f"/api/console/notices/{notice}/approval-review"
+            ).json()["commitment"], "reason": "the annex must be told"}
                              ).status_code, 200)
 
         # ① THE WORKER'S OWN ARM STILL WORKS — the fence must not have made
